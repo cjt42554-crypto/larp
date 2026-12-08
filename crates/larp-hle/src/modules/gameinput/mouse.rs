@@ -2957,36 +2957,36 @@ fn eval_buttons(
     wheel_open: bool,
     direct_active: bool,
 ) -> u32 {
-    // Horn / radio / headlights / lean / handbrake overrides act only at the wheel
-    // outside the radial weapon/equipment/radio wheel, so Tab + Q (RB) and wheel
-    // selections keep their normal bindings inside a vehicle.
-    let vehicle_buttons_active = driving && !wheel_open;
+    // Radio (`Q`) yields while the radial wheel is open so `Tab + Q` sends `RB`,
+    // while handbrake (`Space` -> `A`), lean (`Shift`/`Ctrl`), horn, and headlights remain active.
+    let in_vehicle = driving;
+    let radio_active = in_vehicle && !wheel_open;
     // At the wheel Shift / Ctrl lean, and the configurable handbrake key (default
     // Space) acts as Xbox A handbrake instead of its on-foot binding — yielding
     // back to its on-foot binding (Xbox X) in Cinematic Camera so holding Space
     // enables/disables Auto Drive as prompted on screen.
     let lean_key = |vk: u8| matches!(vk, 0x10 | 0x11 | 0xA0..=0xA3);
-    let handbrake_active = vehicle_buttons_active && !cinematic && cfg.handbrake_vk != 0;
+    let handbrake_active = driving && !cinematic && cfg.handbrake_vk != 0;
     let mut buttons = cfg
         .buttons
         .iter()
         .filter(|&&(vk, _)| {
-            !(vehicle_buttons_active && lean_key(vk))
+            !(driving && lean_key(vk))
                 && !(handbrake_active && vk == cfg.handbrake_vk)
-                // Horn / radio keys do that, not their on-foot action, at the wheel.
-                && !(vehicle_buttons_active
+                // Horn / radio / headlights keys do that, not their on-foot action, at the wheel.
+                && !(in_vehicle
                     && (cfg.horn_vks.contains(&vk)
-                        || cfg.radio_vks.contains(&vk)
                         || cfg.headlights_vks.contains(&vk)))
+                && !(radio_active && cfg.radio_vks.contains(&vk))
                 && bound_vk_held(keys, mb, vk)
         })
         .fold(0u32, |all, &(_, bit)| all | bit);
-    if vehicle_buttons_active {
+    if in_vehicle {
         if any_bound_vk_held(keys, mb, &cfg.horn_vks) {
             buttons |= LEFT_STICK;
         }
         // D-pad Left is radio on foot and the indicator / vehicle menu at the wheel.
-        if any_bound_vk_held(keys, mb, &cfg.radio_vks) {
+        if radio_active && any_bound_vk_held(keys, mb, &cfg.radio_vks) {
             buttons |= LEFT;
         }
         if any_bound_vk_held(keys, mb, &cfg.headlights_vks) {
@@ -3011,10 +3011,10 @@ fn eval_buttons(
             || cfg.walk_vks.contains(&vk)
             || cfg.left_drag_vks.contains(&vk)
             || cfg.right_drag_vks.contains(&vk)
-            || (vehicle_buttons_active
+            || (in_vehicle
                 && (cfg.horn_vks.contains(&vk)
-                    || cfg.radio_vks.contains(&vk)
                     || cfg.headlights_vks.contains(&vk)))
+            || (radio_active && cfg.radio_vks.contains(&vk))
     };
     if mb & MB_MIDDLE != 0 && !mouse_claimed(0x04) {
         buttons |= RIGHT_STICK;
@@ -3068,9 +3068,7 @@ fn apply_driving_overrides(
             *buttons |= RIGHT_SHOULDER;
         }
     }
-    if !radial_wheel_active {
-        *left_y = on(0x10) - on(0x11);
-    }
+    *left_y = on(0x10) - on(0x11);
 }
 
 /// The game's stick dead zone, cleared radially for the puzzle drag (as the
@@ -5336,13 +5334,13 @@ mod tests {
         assert_eq!(eval_buttons(&b, &[ks(b'Q')], 0, true, false, false, false), LEFT);
         assert_eq!(eval_buttons(&b, &[ks(0x20)], 0, true, false, false, false), A);
         assert_eq!(eval_buttons(&b, &[ks(0x10)], 0, true, false, false, false), 0);
-        // Driving with wheel open (#2773): Q restores RB (Tab + Q next inventory panel),
-        // Space restores X, G/H do not fire horn/headlights, and Shift is not suppressed as lean.
+        // Driving with wheel open (#2773): Q yields radio so Tab + Q sends RB,
+        // while Space keeps handbrake (A), G/H keep horn/headlights, and Shift stays suppressed for lean.
         assert_eq!(eval_buttons(&b, &[ks(0x09), ks(b'Q')], 0, true, false, true, false), LEFT_SHOULDER | RIGHT_SHOULDER);
-        assert_eq!(eval_buttons(&b, &[ks(0x20)], 0, true, false, true, false), X);
-        assert_eq!(eval_buttons(&b, &[ks(b'G')], 0, true, false, true, false), 0);
-        assert_eq!(eval_buttons(&b, &[ks(b'H')], 0, true, false, true, false), 0);
-        assert_eq!(eval_buttons(&b, &[ks(0x10)], 0, true, false, true, false), A);
+        assert_eq!(eval_buttons(&b, &[ks(0x20)], 0, true, false, true, false), A);
+        assert_eq!(eval_buttons(&b, &[ks(b'G')], 0, true, false, true, false), LEFT_STICK);
+        assert_eq!(eval_buttons(&b, &[ks(b'H')], 0, true, false, true, false), X);
+        assert_eq!(eval_buttons(&b, &[ks(0x10)], 0, true, false, true, false), 0);
     }
 
     #[test]
@@ -5355,13 +5353,13 @@ mod tests {
     }
 
     #[test]
-    fn apply_driving_overrides_preserves_left_y_and_triggers_while_radial_wheel_is_open() {
+    fn apply_driving_overrides_preserves_triggers_and_lean_while_radial_wheel_is_open() {
         let cfg = default_bindings();
-        let keys = [ks(b'W'), ks(0xA0)];
+        let keys_w = [ks(b'W')];
         let (mut buttons, mut lt, mut rt, mut ly) = (0u32, 1.0, 1.0, 0.25);
         apply_driving_overrides(
             &cfg,
-            &keys,
+            &keys_w,
             MB_LEFT | MB_RIGHT,
             true,
             false,
@@ -5373,6 +5371,21 @@ mod tests {
         assert_eq!(lt, 1.0, "RMB (LT) must stay active for radial wheel item cycling while driving");
         assert_eq!(rt, 1.0, "LMB/W (RT) must stay active while radial wheel is open");
         assert_eq!(buttons & RIGHT_SHOULDER, 0, "LMB must not fire RB while radial wheel is open");
-        assert!((ly - 0.25).abs() < 1e-6, "Shift/Ctrl lean must not clobber left_y while radial wheel is open");
+        assert!(ly.abs() < 1e-6, "holding W must not leak into left_y while radial wheel is open");
+
+        let keys_shift = [ks(b'W'), ks(0x10)];
+        let (mut buttons2, mut lt2, mut rt2, mut ly2) = (0u32, 1.0, 1.0, 0.25);
+        apply_driving_overrides(
+            &cfg,
+            &keys_shift,
+            MB_LEFT | MB_RIGHT,
+            true,
+            false,
+            &mut buttons2,
+            &mut lt2,
+            &mut rt2,
+            &mut ly2,
+        );
+        assert_eq!(ly2, 1.0, "Shift lean override must still apply while radial wheel is open");
     }
 }
