@@ -88,6 +88,9 @@ static LMB_MELEE: AtomicBool = AtomicBool::new(false);
 static ADS_SENS_BITS: AtomicU32 = AtomicU32::new(0);
 /// Aiming a weapon on foot now (set by `mnk_pad`).
 static ARMED_AIMING: AtomicBool = AtomicBool::new(false);
+/// True while the current hold of the vehicle radio key started before `LB`,
+/// keeping D-pad Left latched so opening/stepping the radio wheel does not cut itself off.
+static RADIO_WHEEL_LATCH: AtomicBool = AtomicBool::new(false);
 /// `walk_scale` / `LARP_WALK_SCALE`: the left stick's length while the walk key is held.
 static WALK_SCALE_BITS: AtomicU32 = AtomicU32::new(0);
 const DEFAULT_WALK_SCALE: f32 = 0.4;
@@ -1966,6 +1969,7 @@ pub(super) fn discard_motion() {
     // otherwise clears this. Leave it set and the F10 Controls row (and
     // `[` / `]` adjustment) would read the ADS-scaled sensitivity.
     ARMED_AIMING.store(false, Ordering::Relaxed);
+    RADIO_WHEEL_LATCH.store(false, Ordering::Relaxed);
     crate::mousehook::clear_motion();
     let mut f = LOOK_FILTER.lock().unwrap_or_else(|e| e.into_inner());
     f.vx = 0.0;
@@ -2948,19 +2952,41 @@ fn driving_active(keyboard_driving: bool, seat: crate::vehicle::Seat, menu_or_sh
     keyboard_driving && !menu_or_shop_open && seat == crate::vehicle::Seat::Driver
 }
 
+/// Returns whether the driving radio key (`Q` -> D-pad Left) stays active.
+/// If `radio_held` begins without `lb_held`, it latches active for that hold so
+/// the radio wheel stays open (`wheel_open` turns true) and pressing `Tab` (`LB`)
+/// while holding the radio key still steps stations without closing the wheel.
+/// When `LB` is already held with the radial wheel open, radio yields so `Tab + Q` sends `RB`.
+fn advance_radio_latch(
+    latched: &mut bool,
+    driving: bool,
+    wheel_open: bool,
+    radio_held: bool,
+    lb_held: bool,
+) -> bool {
+    if !driving || !radio_held {
+        *latched = false;
+        return driving && !(wheel_open && lb_held);
+    }
+    if !*latched && !lb_held {
+        *latched = true;
+    }
+    *latched || !(wheel_open && lb_held)
+}
+
 fn eval_buttons(
     cfg: &Bindings,
     keys: &[KeyState],
     mb: u32,
     driving: bool,
     cinematic: bool,
-    wheel_open: bool,
+    yield_radio: bool,
     direct_active: bool,
 ) -> u32 {
-    // Radio (`Q`) yields while the radial wheel is open so `Tab + Q` sends `RB`,
+    // Radio (`Q`) yields when `Tab + Q` is used inside an LB-opened radial wheel so it sends `RB`,
     // while handbrake (`Space` -> `A`), lean (`Shift`/`Ctrl`), horn, and headlights remain active.
     let in_vehicle = driving;
-    let radio_active = in_vehicle && !wheel_open;
+    let radio_active = in_vehicle && !yield_radio;
     // At the wheel Shift / Ctrl lean, and the configurable handbrake key (default
     // Space) acts as Xbox A handbrake instead of its on-foot binding — yielding
     // back to its on-foot binding (Xbox X) in Cinematic Camera so holding Space
@@ -3292,10 +3318,22 @@ pub(super) fn mnk_pad(keys: &[KeyState]) -> PadState {
     }
 
     let cinematic = driving && crate::vehicle::is_cinematic_camera_active();
+    let lb_held = cfg
+        .buttons
+        .iter()
+        .any(|&(vk, bit)| bit == LEFT_SHOULDER && bound_vk_held(keys, mb, vk));
+    let radio_held = any_bound_vk_held(keys, mb, &cfg.radio_vks);
+    let radio_active = {
+        let mut latched = RADIO_WHEEL_LATCH.load(Ordering::Relaxed);
+        let active = advance_radio_latch(&mut latched, driving, wheel_open, radio_held, lb_held);
+        RADIO_WHEEL_LATCH.store(latched, Ordering::Relaxed);
+        active
+    };
+    let yield_radio = driving && !radio_active;
     let mut buttons = if flying {
         eval_flight_buttons(&cfg, keys, mb, direct_active)
     } else {
-        eval_buttons(&cfg, keys, mb, driving, cinematic, wheel_open, direct_active)
+        eval_buttons(&cfg, keys, mb, driving, cinematic, yield_radio, direct_active)
     };
 
     let wheel = WHEEL_ACCUM.swap(0, Ordering::Relaxed);
@@ -5387,5 +5425,50 @@ mod tests {
             &mut ly2,
         );
         assert_eq!(ly2, 1.0, "Shift lean override must still apply while radial wheel is open");
+    }
+
+    #[test]
+    fn radio_latch_keeps_radio_wheel_open_and_yields_to_lb_radial_wheel() {
+        let _guard = MOUSE_TEST_LOCK
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
+        let mut b = default_bindings();
+        b.radio_vks = vec![b'Q'];
+
+        let mut latched = false;
+        // 1. Press Q at the wheel: latches active, sends D-pad Left.
+        let r1 = advance_radio_latch(&mut latched, true, false, true, false);
+        assert!(latched && r1);
+        assert_eq!(eval_buttons(&b, &[ks(b'Q')], 0, true, false, !r1, false), LEFT);
+
+        // 2. Radio wheel opens (`wheel_open = true`) while Q stays held: Q keeps sending D-pad Left.
+        let r2 = advance_radio_latch(&mut latched, true, true, true, false);
+        assert!(latched && r2);
+        assert_eq!(eval_buttons(&b, &[ks(b'Q')], 0, true, false, !r2, false), LEFT);
+
+        // 3. Pressing Tab (LB) while still holding Q keeps D-pad Left latched so Tab steps stations.
+        let r3 = advance_radio_latch(&mut latched, true, true, true, true);
+        assert!(latched && r3);
+        assert_eq!(
+            eval_buttons(&b, &[ks(0x09), ks(b'Q')], 0, true, false, !r3, false),
+            LEFT | LEFT_SHOULDER
+        );
+
+        // 4. Releasing Q clears the latch.
+        let r4 = advance_radio_latch(&mut latched, true, true, false, true);
+        assert!(!latched && !r4);
+
+        // 5. Holding Tab (LB) with radial wheel open then pressing Q yields radio -> RB (#2773).
+        let r5 = advance_radio_latch(&mut latched, true, true, true, true);
+        assert!(!latched && !r5);
+        assert_eq!(
+            eval_buttons(&b, &[ks(0x09), ks(b'Q')], 0, true, false, !r5, false),
+            LEFT_SHOULDER | RIGHT_SHOULDER
+        );
+
+        // 6. discard_motion clears RADIO_WHEEL_LATCH.
+        RADIO_WHEEL_LATCH.store(true, Ordering::Relaxed);
+        discard_motion();
+        assert!(!RADIO_WHEEL_LATCH.load(Ordering::Relaxed));
     }
 }
