@@ -127,12 +127,34 @@ pub fn active() -> bool {
     BASE.load(Ordering::Acquire) != 0
 }
 
-/// Refreshes the cached HUD state `(radial_wheel, menu_or_shop)` from the 8 ms input poll thread.
-pub fn refresh_hud_state_cache() -> (bool, bool) {
-    let (wheel, menu_or_shop) = query_hud_state();
+/// Result of probing the title's pause/shop HUD state.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum HudMenuState {
+    /// Direct-camera HUD probe is not installed (e.g. `LARP_MOUSE_CAMERA=stick`
+    /// or another build): do not suppress vehicle overrides.
+    Unavailable,
+    /// HUD table resolved and no pause/shop menu is open.
+    Closed,
+    /// Frontend/pause flag or `pause_menu` / `shop_menu` component is visible.
+    Open,
+    /// HUD probe is active on build 1.0.2.1, but the local player pointer is
+    /// null or `hud_table()` could not resolve: fail closed for vehicle overrides.
+    Unknown,
+}
+
+impl HudMenuState {
+    /// Whether vehicle keyboard overrides (`driving` / `flying`) must yield.
+    pub fn blocks_vehicle_overrides(self) -> bool {
+        matches!(self, Self::Open | Self::Unknown)
+    }
+}
+
+/// Refreshes the cached HUD state `(radial_wheel, hud_menu)` from the 8 ms input poll thread.
+pub fn refresh_hud_state_cache() -> (bool, HudMenuState) {
+    let (wheel, hud_menu) = query_hud_state();
     RADIAL_WHEEL_CACHED.store(wheel, Ordering::Relaxed);
     RADIAL_WHEEL_CACHED_US.store(now_us(), Ordering::Release);
-    (wheel, menu_or_shop)
+    (wheel, hud_menu)
 }
 
 /// Refreshes the cached radial-wheel state from the 8 ms input poll thread.
@@ -308,34 +330,57 @@ unsafe fn hud_table(base: usize) -> Option<(u64, usize)> {
     }
 }
 
-/// Queries `(radial_wheel_active, menu_or_shop_open)` from the title's HUD flags and table.
-fn query_hud_state() -> (bool, bool) {
+/// Classifies `(radial_wheel_active, HudMenuState)` from probe inputs so unit
+/// tests can cover every fallback path without live title memory.
+fn resolve_hud_state(
+    hook_active: bool,
+    pause_flag: bool,
+    has_local_player: bool,
+    table_result: Option<(bool, bool)>,
+) -> (bool, HudMenuState) {
+    if !hook_active {
+        return (false, HudMenuState::Unavailable);
+    }
+    if pause_flag {
+        return (false, HudMenuState::Open);
+    }
+    if !has_local_player {
+        return (false, HudMenuState::Unknown);
+    }
+    match table_result {
+        Some((_, true)) => (false, HudMenuState::Open),
+        Some((wheel, false)) => (wheel, HudMenuState::Closed),
+        None => (false, HudMenuState::Unknown),
+    }
+}
+
+/// Queries `(radial_wheel_active, hud_menu_state)` from the title's HUD flags and table.
+fn query_hud_state() -> (bool, HudMenuState) {
     let base = BASE.load(Ordering::Acquire);
     if base == 0 {
-        return (false, false);
+        return resolve_hud_state(false, false, false, None);
     }
     // SAFETY: `BASE` is set only for the known build; the RVAs lie in its `.data`.
     unsafe {
-        if *((base + UI_FRONTEND_ACTIVE) as *const u8) != 0
+        let pause_flag = *((base + UI_FRONTEND_ACTIVE) as *const u8) != 0
             || *((base + USER_PAUSE) as *const u8) != 0
             || *((base + MENU_PAUSE) as *const u8) != 0
-            || *((base + SYS_PAUSE) as *const u8) != 0
-        {
-            return (false, true);
+            || *((base + SYS_PAUSE) as *const u8) != 0;
+        if pause_flag {
+            return resolve_hud_state(true, true, false, None);
         }
-        if ((base + LOCAL_PLAYER) as *const u64).read_unaligned() == 0 {
-            return (false, false);
+        let has_local_player = ((base + LOCAL_PLAYER) as *const u64).read_unaligned() != 0;
+        if !has_local_player {
+            return resolve_hud_state(true, false, false, None);
         }
-        if let Some((entries, count)) = hud_table(base) {
-            if hud_comp_visible(base, entries, count, HUD_PAUSE_MENU)
-                || hud_comp_visible(base, entries, count, HUD_SHOP_MENU)
-            {
-                return (false, true);
-            }
-            return (hud_comp_visible(base, entries, count, HUD_QUICK_SELECT), false);
-        }
+        let table_result = hud_table(base).map(|(entries, count)| {
+            let menu_or_shop = hud_comp_visible(base, entries, count, HUD_PAUSE_MENU)
+                || hud_comp_visible(base, entries, count, HUD_SHOP_MENU);
+            let wheel = !menu_or_shop && hud_comp_visible(base, entries, count, HUD_QUICK_SELECT);
+            (wheel, menu_or_shop)
+        });
+        resolve_hud_state(true, false, true, table_result)
     }
-    (false, false)
 }
 
 /// Whether the title shows its weapon / equipment / radio wheel
@@ -386,7 +431,7 @@ pub unsafe fn install(base: usize) {
 
 #[cfg(test)]
 mod tests {
-    use super::parse_direct_camera;
+    use super::{HudMenuState, parse_direct_camera, resolve_hud_state};
 
     #[test]
     fn direct_camera_defaults_on_with_stick_opt_out() {
@@ -401,5 +446,45 @@ mod tests {
         assert!(!parse_direct_camera(Some("off")));
         assert!(!parse_direct_camera(Some("false")));
         assert!(!parse_direct_camera(Some(" OFF ")));
+    }
+
+    #[test]
+    fn resolve_hud_state_handles_unknown_table_and_uninstalled_hook() {
+        assert_eq!(
+            resolve_hud_state(false, false, false, None),
+            (false, HudMenuState::Unavailable)
+        );
+        assert!(!HudMenuState::Unavailable.blocks_vehicle_overrides());
+
+        assert_eq!(
+            resolve_hud_state(true, true, false, None),
+            (false, HudMenuState::Open)
+        );
+        assert!(HudMenuState::Open.blocks_vehicle_overrides());
+
+        assert_eq!(
+            resolve_hud_state(true, false, false, None),
+            (false, HudMenuState::Unknown)
+        );
+        assert!(HudMenuState::Unknown.blocks_vehicle_overrides());
+
+        assert_eq!(
+            resolve_hud_state(true, false, true, None),
+            (false, HudMenuState::Unknown)
+        );
+
+        assert_eq!(
+            resolve_hud_state(true, false, true, Some((false, true))),
+            (false, HudMenuState::Open)
+        );
+        assert_eq!(
+            resolve_hud_state(true, false, true, Some((true, false))),
+            (true, HudMenuState::Closed)
+        );
+        assert!(!HudMenuState::Closed.blocks_vehicle_overrides());
+        assert_eq!(
+            resolve_hud_state(true, false, true, Some((false, false))),
+            (false, HudMenuState::Closed)
+        );
     }
 }

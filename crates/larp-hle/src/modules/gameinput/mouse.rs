@@ -2948,8 +2948,12 @@ fn normalize_unit_circle(x: f32, y: f32) -> (f32, f32) {
     if len > 1.0 { (x / len, y / len) } else { (x, y) }
 }
 
-fn driving_active(keyboard_driving: bool, seat: crate::vehicle::Seat, menu_or_shop_open: bool) -> bool {
-    keyboard_driving && !menu_or_shop_open && seat == crate::vehicle::Seat::Driver
+fn driving_active(
+    keyboard_driving: bool,
+    seat: crate::vehicle::Seat,
+    hud_menu: crate::mousehook::HudMenuState,
+) -> bool {
+    keyboard_driving && !hud_menu.blocks_vehicle_overrides() && seat == crate::vehicle::Seat::Driver
 }
 
 /// Returns whether the driving radio key (`Q` -> D-pad Left) stays active.
@@ -3270,7 +3274,7 @@ pub(super) fn mnk_pad(keys: &[KeyState]) -> PadState {
     let map_open = crate::mapmouse::is_map_active();
     MAP_OPEN_HINT.store(map_open, Ordering::Relaxed);
     LAST_MAP_POLL_US.store(super::now(), Ordering::Release);
-    let (wheel_open, menu_or_shop_open) = crate::mousehook::refresh_hud_state_cache();
+    let (wheel_open, hud_menu) = crate::mousehook::refresh_hud_state_cache();
 
     let mb = if captured {
         MOUSE_BUTTONS.load(Ordering::Relaxed)
@@ -3292,8 +3296,10 @@ pub(super) fn mnk_pad(keys: &[KeyState]) -> PadState {
     } else {
         crate::vehicle::Seat::None
     };
-    let driving = driving_active(crate::vehicle::keyboard_driving(), seat, menu_or_shop_open);
-    let flying = !menu_or_shop_open && cfg.flight.any() && seat == crate::vehicle::Seat::AircraftPilot;
+    let driving = driving_active(crate::vehicle::keyboard_driving(), seat, hud_menu);
+    let flying = !hud_menu.blocks_vehicle_overrides()
+        && cfg.flight.any()
+        && seat == crate::vehicle::Seat::AircraftPilot;
     let flight_mouse = flying && captured && !map_open && FLIGHT_MOUSE.load(Ordering::Relaxed);
 
     // Right-Stick mouse hold (default Alt) for carjacking / lockpicking / fishing
@@ -5383,11 +5389,14 @@ mod tests {
 
     #[test]
     fn driving_active_yields_when_menu_or_shop_is_open() {
+        use crate::mousehook::HudMenuState;
         use crate::vehicle::Seat;
-        assert!(driving_active(true, Seat::Driver, false));
-        assert!(!driving_active(true, Seat::Driver, true));
-        assert!(!driving_active(false, Seat::Driver, false));
-        assert!(!driving_active(true, Seat::None, false));
+        assert!(driving_active(true, Seat::Driver, HudMenuState::Closed));
+        assert!(driving_active(true, Seat::Driver, HudMenuState::Unavailable));
+        assert!(!driving_active(true, Seat::Driver, HudMenuState::Open));
+        assert!(!driving_active(true, Seat::Driver, HudMenuState::Unknown));
+        assert!(!driving_active(false, Seat::Driver, HudMenuState::Closed));
+        assert!(!driving_active(true, Seat::None, HudMenuState::Closed));
     }
 
     #[test]
