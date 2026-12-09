@@ -1,0 +1,49 @@
+name: Persistent storage space on Windows
+on:
+  push:
+    branches: [verification/windows-pls-provider-20261209]
+permissions:
+  contents: read
+jobs:
+  compare:
+    runs-on: windows-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          path: harness
+          persist-credentials: false
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          path: parent
+          ref: 1243a7b09f00129114726d15fea8db49b944b666
+          persist-credentials: false
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          path: change
+          ref: 77005fc223937ac7928b463793ebf5b57bb3bd8d
+          persist-credentials: false
+      - name: Build the same provider caller at both commits
+        run: |
+          foreach ($variant in @('parent','change')) {
+              $examples = "$variant/crates/larp-hle/examples"
+              New-Item -Path $examples -ItemType Directory -Force | Out-Null
+              Copy-Item 'harness/.github/verification/storage-probe.rs' "$examples/pls_writable_probe.rs"
+              Push-Location $variant
+              git log -1 --format="%H %s"
+              cargo build --locked -p larp-hle --example pls_writable_probe
+              if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+              Pop-Location
+          }
+      - name: Read the volume and compare both asynchronous provider results
+        run: |
+          $dir = Join-Path $env:RUNNER_TEMP 'pls-empty-directory'
+          New-Item -Path $dir -ItemType Directory | Out-Null
+          $volume = [IO.DriveInfo]::new([IO.Path]::GetPathRoot($dir))
+          $quota = [uint64][Math]::Ceiling(4.0 * $volume.AvailableFreeSpace / 1MB)
+          Write-Output "Same synthetic quota in MiB for both callers: $quota"
+          & ./parent/target/debug/examples/pls_writable_probe.exe $dir $quota
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          & ./change/target/debug/examples/pls_writable_probe.exe $dir $quota --expect-fixed
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          if (@(Get-ChildItem -Force $dir).Count -ne 0) { throw 'Unexpected files in fixture' }
