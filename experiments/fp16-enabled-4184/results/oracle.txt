@@ -1,0 +1,4 @@
+Rational arithmetic agreed for 91,855 distinct triples, 183,710 mode results.
+All 32 triples in the enabled GPU fixture were included.
+All 26,440 archived gfx1036 results in keep-denorm mode also matched the Rust oracle.
+NaN payload and sign do not enter the hardware comparison. Other arithmetic values match exactly.
