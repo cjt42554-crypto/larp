@@ -26,6 +26,7 @@ parser = argparse.ArgumentParser(description=__doc__)
 parser.add_argument("--repo", type=Path, default=root.parents[1] / "larp")
 parser.add_argument("--build", type=Path, default=root / "build")
 parser.add_argument("--variant", choices=locks)
+parser.add_argument("--with-linear", action="store_true", help="include the mip-linear readback test")
 options = parser.parse_args()
 
 
@@ -59,6 +60,11 @@ for variant in (options.variant,) if options.variant else locks:
     test_module = source / emit / "buffer_tests/gpu/mip_samples.rs"
     test_module.parent.mkdir(parents=True, exist_ok=True)
     copyfile(root / test_module.name, test_module)
+    if options.with_linear:
+        test_module.write_text(test_module.read_text() + "\nmod mip_blend;\n", newline="\n")
+        child = test_module.with_suffix("") / "mip_blend.rs"
+        child.parent.mkdir(exist_ok=True)
+        copyfile(root / child.name, child)
     lowering = source / emit / "lower.rs"
     txt = lowering.read_text(encoding="utf-8")
     if variant in ("step", "review"):

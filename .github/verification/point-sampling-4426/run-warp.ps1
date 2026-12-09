@@ -1,4 +1,4 @@
-param([Parameter(Mandatory)][string]$Source)
+param([Parameter(Mandatory)][string]$Source, [switch]$Followup)
 $ErrorActionPreference = 'Stop'
 
 $variant = $env:MIP_VARIANT
@@ -17,9 +17,15 @@ $scratch = Join-Path $env:RUNNER_TEMP 'warp-point-sampling'
 $output = Join-Path $scratch 'output'
 $probe = Join-Path $scratch 'probe'
 New-Item -ItemType Directory $output -Force | Out-Null
-python (Join-Path $PSScriptRoot 'prepare.py') --repo $sourcePath --build $probe --variant $variant
+$prepareFlags = @()
+$caseFlags = @()
+if ($Followup) {
+    $prepareFlags += '--with-linear'
+    $caseFlags += '--stress'
+}
+python (Join-Path $PSScriptRoot 'prepare.py') --repo $sourcePath --build $probe --variant $variant @prepareFlags
 if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-python (Join-Path $PSScriptRoot 'cases.py')
+python (Join-Path $PSScriptRoot 'cases.py') @caseFlags
 if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
 $zip = Join-Path $scratch 'dxc.zip'
@@ -37,7 +43,8 @@ $dxv = Join-Path $tool 'bin/x64/dxv.exe'
 if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
 $env:MIP_ADAPTER = '1414:008c'
-$env:MIP_INPUT = Join-Path $PSScriptRoot 'cases.tsv'
+$caseFile = if ($Followup) { 'stress-cases.tsv' } else { 'cases.tsv' }
+$env:MIP_INPUT = Join-Path $PSScriptRoot $caseFile
 $env:MIP_OUTPUT = $output
 $env:LARP_DXIL = Join-Path $tool 'bin/x64/dxil.dll'
 if ($variant -eq 'base') {
@@ -58,24 +65,37 @@ Push-Location (Join-Path $probe $variant)
 try {
     rustc -Vv
     if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-    $test = 'emit::buffer_tests::gpu::mip_samples::sample_mip_matrix'
-    cargo test --target x86_64-pc-windows-msvc --locked -p larp-shader --lib $test -- --exact --ignored --nocapture
-    if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+    $tests = @('emit::buffer_tests::gpu::mip_samples::sample_mip_matrix')
+    if ($Followup) {
+        $tests += 'emit::buffer_tests::gpu::mip_samples::mip_blend::sample_linear_mips'
+    }
+    foreach ($test in $tests) {
+        cargo test --target x86_64-pc-windows-msvc --locked -p larp-shader --lib $test -- --exact --ignored --nocapture
+        if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+    }
 } finally {
     Pop-Location
 }
 
 $containers = @(Get-ChildItem -LiteralPath $output -Filter '*.dxil' -File)
-if ($containers.Count -ne 8) { throw "Incomplete guest DXIL matrix" }
+$expectedShaders = if ($Followup) { 9 } else { 8 }
+if ($containers.Count -ne $expectedShaders) { throw "Incomplete guest DXIL matrix" }
 foreach ($binary in $containers | Sort-Object Name) {
     & $dxv $binary.FullName
     if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
     Write-Host "GUEST_DXIL $($binary.Name) $($binary.Length) $((Get-FileHash -Algorithm SHA256 $binary.FullName).Hash)"
 }
 $table = Join-Path $output 'readback.tsv'
-$report = python (Join-Path $PSScriptRoot 'report.py') $env:MIP_INPUT $table $variant
+$expectedSamples = if ($Followup) { 366 } else { 286 }
+$report = python (Join-Path $PSScriptRoot 'report.py') $env:MIP_INPUT $table $variant --expect $expectedSamples
 if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 $report | Set-Content -Encoding utf8 (Join-Path $output 'summary.tsv')
 $report | Out-Host
 Write-Host "GUEST_READBACK $((Get-FileHash -Algorithm SHA256 $table).Hash)"
-Select-String -LiteralPath $table -Pattern '3effe99a|3effd99a' | ForEach-Object { Write-Host $_.Line }
+Select-String -LiteralPath $table -Pattern '3effe99a|3effd99a|3effeccd' | ForEach-Object { Write-Host $_.Line }
+if ($Followup) {
+    $linear = Join-Path $output 'mip-linear.tsv'
+    python (Join-Path $PSScriptRoot 'report-linear.py') $linear $variant
+    if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+    Write-Host "LINEAR_READBACK $((Get-FileHash -Algorithm SHA256 $linear).Hash)"
+}
