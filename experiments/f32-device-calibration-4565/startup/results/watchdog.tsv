@@ -1,0 +1,3 @@
+scenario	deadline_us	ordinary_returned_us	worker_retired_us
+slow_shader_generator	100000	100287	-
+submitted_gpu_work_delayed_by_fence	100000	100354	262141

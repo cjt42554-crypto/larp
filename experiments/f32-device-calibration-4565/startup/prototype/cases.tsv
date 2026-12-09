@@ -1,0 +1,4 @@
+case	a	b	c	fused	separate	product
+cancellation	3f800001	3f800001	bf800002	28800000	00000000	3f800002
+overflow_cancellation	7f7fffff	40000000	ff7fffff	7f7fffff	7f800000	7f800000
+sentinel	3f000000	c1000000	3e000000	c0780000	c0780000	c0800000

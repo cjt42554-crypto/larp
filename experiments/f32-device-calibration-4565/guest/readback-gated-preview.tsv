@@ -1,0 +1,3 @@
+capture	calibrated_selection	reference	rows	sha256
+gated-preview-radeon	true	patched-radeon	2640	b0b73671c3855109086ea3d0ada59bafe74090b1b68dd72d2c7d1b28ab7ae1a9
+gated-preview-nvidia	false	base-nvidia	2640	74bf1a009c0fbd400cd177d63ee225b7f3a3833a8ffba3a58b73c02da8988935

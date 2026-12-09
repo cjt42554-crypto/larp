@@ -1,0 +1,5 @@
+run	runtime_build	dxgi_pci	dxgi_flags	wine	precise	host_us	calibration_dxil_count
+ge-radeon	020fc9441762f67+	1002:13c0	0x0	true	true	169501	2
+ge-nvidia	020fc9441762f67+	10de:2d59	0x0	true	false	814304	0
+stock-radeon	4522cc1a8b1347f	1002:13c0	0x0	true	false	162910	2
+stock-nvidia	4522cc1a8b1347f	10de:2d59	0x0	true	false	778607	0
