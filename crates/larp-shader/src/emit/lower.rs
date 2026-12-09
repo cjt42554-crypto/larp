@@ -2279,9 +2279,26 @@ fn lane_constant_masks(st: &Structured) -> bool {
 /// [`set_host_max_wave`].
 static HOST_MAX_WAVE: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(0);
 
+/// Whether the active device's precision-marked FMad recovered fused results that its
+/// ordinary FMad missed. Offline translation and unprobed devices use the ordinary call.
+static PRECISE_F32_FMA: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+
+pub fn set_host_precise_f32_fma(enabled: bool) {
+    PRECISE_F32_FMA.store(enabled, std::sync::atomic::Ordering::Relaxed);
+}
+
+pub fn host_precise_f32_fma() -> bool {
+    #[cfg(test)]
+    if let Some(enabled) = TEST_PRECISE_F32_FMA.get() {
+        return enabled;
+    }
+    PRECISE_F32_FMA.load(std::sync::atomic::Ordering::Relaxed)
+}
+
 #[cfg(test)]
 thread_local! {
     static TEST_HOST_FLOAT_BITS: std::cell::Cell<Option<u32>> = const { std::cell::Cell::new(None) };
+    static TEST_PRECISE_F32_FMA: std::cell::Cell<Option<bool>> = const { std::cell::Cell::new(None) };
 }
 
 #[cfg(test)]
@@ -5149,6 +5166,15 @@ impl<'a> Lower<'a> {
             46,
             &[a, b, c],
         )
+    }
+
+    fn precise_fmad(&mut self, a: V, b: V, c: V) -> V {
+        let result = self.fmad(a, b, c);
+        // On affected vkd3d-proton/RADV devices the marked call stays fused (#4565).
+        if host_precise_f32_fma() {
+            self.s.m.mark_precise_call(result);
+        }
+        result
     }
 
     /// Whether a rounding to a whole number ([`RCP_QUANTIZERS`]) reads the reciprocal `inst`
@@ -10756,9 +10782,8 @@ impl<'a> Lower<'a> {
                 float(self, r)
             }
             "v_fma_f32" | "v_fmaak_f32" | "v_fmamk_f32" => {
-                // shortcut: DXIL has no fused f32 multiply-add; FMad lets the driver fuse.
                 let (a, bb, cc) = (f(self, 0)?, f(self, 1)?, f(self, 2)?);
-                let r = self.fmad(a, bb, cc);
+                let r = self.precise_fmad(a, bb, cc);
                 float(self, r)
             }
             "v_div_scale_f32" => {
@@ -10924,7 +10949,7 @@ impl<'a> Lower<'a> {
                     }
                 };
                 let r = match name {
-                    "v_fmac_f32" => self.fmad(a, bb, acc),
+                    "v_fmac_f32" => self.precise_fmad(a, bb, acc),
                     "v_mac_f32" => {
                         let m = self.s.m.bin(c, Bin::Mul, a, bb);
                         self.s.m.bin(c, Bin::Add, m, acc)
@@ -16175,6 +16200,56 @@ mod int_image_load_tests {
                 }
                 _ => break,
             }
+        }
+    }
+
+    #[test]
+    fn only_guest_fused_f32_multiply_adds_get_a_precise_dxil_call() {
+        let v1 = 257;
+        let v2 = 258;
+        let v3 = 259;
+        let mov_acc = vop1(0x001, 0, v3);
+        let literal = 0x3f80_0001;
+        for (name, body, fused) in [
+            ("fma", vop3(0x14b, 0, v1, v2, v3).to_vec(), true),
+            ("fmac", vec![mov_acc, vop2(0x2b, 0, 2, v1)], true),
+            ("fmamk", vec![vop2(0x2c, 0, 3, v1), literal], true),
+            ("fmaak", vec![vop2(0x2d, 0, 2, v1), literal], true),
+            ("mad", vop3(0x141, 0, v1, v2, v3).to_vec(), false),
+            ("mac", vec![mov_acc, vop2(0x1f, 0, 2, v1)], false),
+        ] {
+            for enabled in [false, true] {
+                let saved = super::TEST_PRECISE_F32_FMA.replace(Some(enabled));
+                let dxil = emit_image_load_cs(&body);
+                super::TEST_PRECISE_F32_FMA.set(saved);
+                assert_fma_attachment(name, &dxil, fused && enabled);
+            }
+        }
+    }
+
+    fn assert_fma_attachment(name: &str, dxil: &[u8], expected: bool) {
+        let mut decl_types = Vec::new();
+        let mut ternary = None;
+        let mut precise = None;
+        let mut calls = Vec::new();
+        let mut marked = Vec::new();
+        dxil_records(dxil, |block, code, args| {
+            let has_name = |s: &[u8]| args[1..].iter().copied().eq(s.iter().copied().map(u64::from));
+            match (block, code) {
+                (Some(8), 7 | 8) => decl_types.push(args[0]),
+                (Some(14), 1) if has_name(b"dx.op.tertiary.f32") => ternary = Some(decl_types[args[0] as usize]),
+                (Some(15), 6) if has_name(b"dx.precise") => precise = Some(args[0]),
+                // The attachment counts every instruction, including void calls and terminators.
+                (Some(12), 34) => calls.push(Some(args[2])),
+                (Some(12), 2..) => calls.push(None),
+                (Some(16), 11) if Some(args[1]) == precise => marked.push(args[0] as usize),
+                _ => {}
+            }
+        });
+        assert_eq!(marked.len(), usize::from(expected), "{name}");
+        if expected {
+            let ty = ternary.expect("dx.op.tertiary.f32 declaration");
+            assert_eq!(calls[marked[0]], Some(ty), "{name} marks its FMad");
         }
     }
 

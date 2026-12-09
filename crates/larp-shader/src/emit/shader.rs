@@ -5,6 +5,47 @@
 use super::bitcode::{Attr, Md, Module, Ty, V};
 use super::container::{self, Binding, Psv, SigElement};
 
+/// A one-thread compute probe of host FMad behavior. Root constants are
+/// `[a_bits, b_bits, c_bits, output_byte_offset]` at `b0, space0`.
+/// The raw root UAV at `u0, space1` receives `[asuint(a*b+c), asuint(a*b)]`.
+/// Reading the rounded product too checks that it can stay live beside the FMad.
+pub fn f32_fma_probe(precise: bool) -> Vec<u8> {
+    use super::bitcode::{Bin, Cast, Term};
+
+    let mut shader = Shader::new(false);
+    shader.threads = Some([1, 1, 1]);
+    shader.user_data = 4;
+    let entry = shader.entry;
+    let input = shader.user_data_handle();
+    let output = shader.root_uav_handle(0);
+    let zero = shader.m.i32(0);
+    let row = shader.op(entry, "cbufferLoadLegacy.i32", Attr::ReadOnly, shader.t.cbuf_ret, 59, &[input, zero]);
+    let [a, b, c] = [0, 1, 2].map(|i| {
+        let bits = shader.m.extract(entry, row, i);
+        shader.m.cast(entry, Cast::Bitcast, bits, shader.t.f32)
+    });
+    let offset = shader.m.extract(entry, row, 3);
+    let fmad = shader.op(entry, "tertiary.f32", Attr::ReadNone, shader.t.f32, 46, &[a, b, c]);
+    if precise {
+        shader.m.mark_precise_call(fmad);
+    }
+    let product = shader.m.bin(entry, Bin::Mul, a, b);
+    let fmad = shader.m.cast(entry, Cast::Bitcast, fmad, shader.t.i32);
+    let product = shader.m.cast(entry, Cast::Bitcast, product, shader.t.i32);
+    let undef = shader.m.undef(shader.t.i32);
+    let (mask, alignment) = (shader.m.i8(3), shader.m.i32(4));
+    shader.op(
+        entry,
+        "rawBufferStore.i32",
+        Attr::NoUnwind,
+        shader.t.void,
+        140,
+        &[output, offset, undef, fmad, product, undef, undef, mask, alignment],
+    );
+    shader.m.terminate(entry, Term::Ret);
+    shader.finish()
+}
+
 #[cfg(test)]
 thread_local! {
     /// `(sampler, nonuniform)` of each view-heap handle made on this thread

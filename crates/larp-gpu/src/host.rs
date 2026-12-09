@@ -621,6 +621,7 @@ impl Spans {
 }
 
 mod copy_stream;
+mod fma_calibration;
 
 /// The copies `copies` in the order they were taken, as the copy
 /// queue's runs: indices into `copies`, in order. The same bytes are the
@@ -3212,11 +3213,21 @@ fn create() -> windows::core::Result<Host> {
         // NVIDIA's graphics stages read user data at rows the driver cannot know
         // (`larp_shader::emit::USER_ZERO`), whichever way the device was chosen;
         // `LARP_HOST_FLOAT` only acts there too.
-        let nvidia = adapter
-            .as_ref()
-            .and_then(|a| a.GetDesc1().ok())
-            .is_some_and(|d| d.VendorId == 0x10de);
+        let desc = adapter.as_ref().and_then(|a| a.GetDesc1().ok());
+        let nvidia = desc.as_ref().is_some_and(|d| d.VendorId == 0x10de);
         larp_shader::emit::set_host_nvidia(nvidia);
+        // On AMD under Wine, the result of marking FMad depends on the installed
+        // shader compiler and driver. Probe the selected physical device (#4565).
+        let precise_fma = !native
+            && desc.as_ref().is_some_and(|d| {
+                d.VendorId == 0x1002
+                    && d.Flags & (DXGI_ADAPTER_FLAG_SOFTWARE.0 | DXGI_ADAPTER_FLAG_REMOTE.0) as u32 == 0
+            })
+            && fma_calibration::needs_precise(&device);
+        larp_shader::emit::set_host_precise_f32_fma(precise_fma);
+        if precise_fma {
+            tracing::info!("host device: precise FMad recovered fused guest FP32 results");
+        }
         if nvidia && larp_shader::emit::host_float_bits() != 0 {
             tracing::info!(
                 bits = larp_shader::emit::host_float_bits(),

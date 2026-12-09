@@ -446,7 +446,8 @@ fn identity_now(dir: &Path) -> Option<[u8; IDENTITY]> {
 /// slot (`view_heap_limit`) and the end of the title's slots there
 /// (`view_title_limit`), whether the host runs waves of 32
 /// (`host_uses_wave32`), the host's float lowering mode
-/// (`host_float_bits`), whether the host is NVIDIA's (`host_nvidia`),
+/// (`host_float_bits`), whether the host is NVIDIA's (`host_nvidia`), the
+/// measured FP32 multiply-add mode (`host_precise_f32_fma`),
 /// every switch a translation reads
 /// (`larp_shader::SWITCHES`) and the clean-up passes (`shader_opt`). This
 /// hashes the same settings, by the same accessors, the switches by name
@@ -455,17 +456,15 @@ fn identity_now(dir: &Path) -> Option<[u8; IDENTITY]> {
 /// ([`Parts::exe`]). Not `build`'s hash itself: that file is left as it is.
 /// An input added to `build` is to be added here.
 fn translation_settings() -> [u8; 32] {
-    translation_settings_for(larp_shader::emit::host_float_bits())
+    // The heap probe makes the host device before we snapshot its arithmetic settings.
+    crate::descriptor::host::probe_view_limit();
+    translation_settings_for(larp_shader::emit::host_float_bits(), larp_shader::emit::host_precise_f32_fma())
 }
 
-/// [`translation_settings`], with the host's float bits given so a test can
-/// prove they change the identity.
-fn translation_settings_for(float_bits: u32) -> [u8; 32] {
+/// [`translation_settings`] for the given host arithmetic settings.
+fn translation_settings_for(float_bits: u32, precise_f32_fma: bool) -> [u8; 32] {
     let mut hash = blake3::Hasher::new();
     hash.update(&larp_shader::emit::loop_limit().to_le_bytes());
-    // The view heap's limits follow from the host's regions, known once
-    // they are probed (as the shader cache's identity probes them).
-    crate::descriptor::host::probe_view_limit();
     hash.update(&larp_shader::emit::view_heap_limit().to_le_bytes());
     hash.update(&larp_shader::emit::view_title_limit().to_le_bytes());
     hash.update(&[u8::from(larp_shader::emit::host_uses_wave32())]);
@@ -473,6 +472,7 @@ fn translation_settings_for(float_bits: u32) -> [u8; 32] {
     // under another mode must not be reused.
     hash.update(&float_bits.to_le_bytes());
     hash.update(&[u8::from(larp_shader::emit::host_nvidia())]);
+    hash.update(&[u8::from(precise_f32_fma)]);
     hash.update(&larp_shader::emit::shader_opt().to_le_bytes());
     hash.update(&(larp_shader::SWITCHES.len() as u64).to_le_bytes());
     for name in larp_shader::SWITCHES {
@@ -577,9 +577,10 @@ mod tests {
     fn a_host_float_mode_changes_the_translation_identity() {
         // `shader_cache::build` hashes the same bits; a warm entry made under
         // one mode must not be reused under another.
-        assert_ne!(translation_settings_for(0), translation_settings_for(1));
-        assert_ne!(translation_settings_for(1), translation_settings_for(0b111));
-        assert_eq!(translation_settings_for(0b101), translation_settings_for(0b101));
+        assert_ne!(translation_settings_for(0, false), translation_settings_for(1, false));
+        assert_ne!(translation_settings_for(1, false), translation_settings_for(0b111, false));
+        assert_eq!(translation_settings_for(0b101, false), translation_settings_for(0b101, false));
+        assert_ne!(translation_settings_for(0, false), translation_settings_for(0, true));
     }
 
     #[test]

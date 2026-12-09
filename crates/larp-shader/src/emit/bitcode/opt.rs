@@ -153,7 +153,8 @@ fn inst_key_hash(insts: &[Inst], types: &[TypeDef], i: u32) -> Option<u64> {
         }
         Op::Call(f, args) => {
             h.add(5);
-            h.add(u64::from(*f));
+            // Precision is part of the call's identity. Keep the ordinary call hash.
+            h.add(u64::from(*f) | (u64::from(inst.precise) << 32));
             h.add(args.len() as u64);
             for a in args {
                 a.hash(&mut h);
@@ -198,7 +199,9 @@ fn inst_key_eq(insts: &[Inst], types: &[TypeDef], a_idx: u32, b_idx: u32) -> boo
         (Op::Cmp(p1, x1, y1), Op::Cmp(p2, x2, y2)) => p1 == p2 && x1 == x2 && y1 == y2,
         (Op::Select(c1, t1, f1), Op::Select(c2, t2, f2)) => c1 == c2 && t1 == t2 && f1 == f2,
         (Op::Extract(x1, n1), Op::Extract(x2, n2)) => x1 == x2 && n1 == n2,
-        (Op::Call(f1, args1), Op::Call(f2, args2)) => f1 == f2 && args1 == args2,
+        (Op::Call(f1, args1), Op::Call(f2, args2)) => {
+            f1 == f2 && ia.precise == ib.precise && args1 == args2
+        }
         (Op::Gep(ty1, p1, idx1), Op::Gep(ty2, p2, idx2)) => {
             ty1 == ty2 && p1 == p2 && idx1 == idx2
         }
@@ -2190,7 +2193,7 @@ mod tests {
         Cmp(u8, V, V),
         Select(V, V, V),
         Extract(V, u32),
-        Call(u32, Vec<V>),
+        Call(u32, Vec<V>, bool),
         Gep(Ty, V, Vec<V>),
         Load(V),
     }
@@ -2208,7 +2211,7 @@ mod tests {
             Op::Cmp(p, a, b) => RefKey::Cmp(*p, *a, *b),
             Op::Select(c, t, f) => RefKey::Select(*c, *t, *f),
             Op::Extract(a, n) => RefKey::Extract(*a, *n),
-            Op::Call(f, args) => RefKey::Call(*f, args.clone()),
+            Op::Call(f, args) => RefKey::Call(*f, args.clone(), inst.precise),
             Op::Gep(ty, p, idx) => RefKey::Gep(*ty, *p, idx.clone()),
             Op::Load(p) => RefKey::Load(*p),
             _ => return None,
@@ -2221,7 +2224,7 @@ mod tests {
         let (i32t, f32t, i1t) = (Ty(0), Ty(1), Ty(2));
 
         // Build a diverse pool of instructions covering all 8 keyable Op variants
-        // (including commutative int vs non-commutative float Bin, duplicate Calls/Geps)
+        // (including commutative int vs non-commutative float Bin, and calls of either precision)
         // plus unkeyable Phi/Store.
         let mut insts = Vec::new();
         let vals = [V::Const(0), V::Const(1), V::Const(2), V::Const(3), V::Const(4), V::Const(5)];
@@ -2230,24 +2233,26 @@ mod tests {
                 for &b in &vals {
                     // Commutative int Add (reversed on round 1 -> must collide!)
                     let (x, y) = if round == 1 { (b, a) } else { (a, b) };
-                    insts.push(Inst { ty: i32t, op: Op::Bin(Bin::Add, x, y) });
+                    insts.push(Inst::new(i32t, Op::Bin(Bin::Add, x, y)));
                     // Non-commutative float Add (reversed -> must NOT collide when a != b!)
-                    insts.push(Inst { ty: f32t, op: Op::Bin(Bin::Add, x, y) });
+                    insts.push(Inst::new(f32t, Op::Bin(Bin::Add, x, y)));
                     // Non-commutative int Sub
-                    insts.push(Inst { ty: i32t, op: Op::Bin(Bin::Sub, x, y) });
+                    insts.push(Inst::new(i32t, Op::Bin(Bin::Sub, x, y)));
                 }
             }
             for k in 0..16u32 {
-                insts.push(Inst { ty: f32t, op: Op::Cast(Cast::Bitcast, vals[(k % 6) as usize]) });
-                insts.push(Inst { ty: i1t, op: Op::Cmp(pred::EQ, vals[(k % 6) as usize], vals[((k + 1) % 6) as usize]) });
-                insts.push(Inst { ty: i32t, op: Op::Select(vals[0], vals[(k % 6) as usize], vals[((k + 2) % 6) as usize]) });
-                insts.push(Inst { ty: i32t, op: Op::Extract(vals[(k % 6) as usize], k % 4) });
-                insts.push(Inst { ty: i32t, op: Op::Call(k % 3, vec![vals[0], vals[(k % 6) as usize], vals[((k + 3) % 6) as usize]]) });
-                insts.push(Inst { ty: i32t, op: Op::Gep(i32t, V::Global(0), vec![vals[0], vals[(k % 6) as usize]]) });
-                insts.push(Inst { ty: i32t, op: Op::Load(vals[(k % 6) as usize]) });
+                insts.push(Inst::new(f32t, Op::Cast(Cast::Bitcast, vals[(k % 6) as usize])));
+                insts.push(Inst::new(i1t, Op::Cmp(pred::EQ, vals[(k % 6) as usize], vals[((k + 1) % 6) as usize])));
+                insts.push(Inst::new(i32t, Op::Select(vals[0], vals[(k % 6) as usize], vals[((k + 2) % 6) as usize])));
+                insts.push(Inst::new(i32t, Op::Extract(vals[(k % 6) as usize], k % 4)));
+                let args = vec![vals[0], vals[(k % 6) as usize], vals[((k + 3) % 6) as usize]];
+                let call = Inst::new(i32t, Op::Call(k % 3, args));
+                insts.push(Inst { precise: round == 1, ..call });
+                insts.push(Inst::new(i32t, Op::Gep(i32t, V::Global(0), vec![vals[0], vals[(k % 6) as usize]])));
+                insts.push(Inst::new(i32t, Op::Load(vals[(k % 6) as usize])));
             }
-            insts.push(Inst { ty: i32t, op: Op::Phi(vec![(vals[0], 0)]) });
-            insts.push(Inst { ty: i32t, op: Op::Store(vals[0], vals[1]) });
+            insts.push(Inst::new(i32t, Op::Phi(vec![(vals[0], 0)])));
+            insts.push(Inst::new(i32t, Op::Store(vals[0], vals[1])));
         }
 
         let mut set = InstSet::default();

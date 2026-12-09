@@ -458,8 +458,12 @@ impl Module {
 
     /// A new instruction at the end of `out`.
     fn make(&mut self, out: &mut Vec<u32>, ty: Ty, op: Op) -> V {
+        self.place(out, Inst::new(ty, op))
+    }
+
+    fn place(&mut self, out: &mut Vec<u32>, inst: Inst) -> V {
         let i = self.insts.len() as u32;
-        self.insts.push(Inst { ty, op });
+        self.insts.push(inst);
         out.push(i);
         V::Inst(i)
     }
@@ -566,7 +570,7 @@ impl Pairing<'_> {
                 self.later.push((i, 0));
                 if self.var[i as usize] {
                     let inst = self.m.insts[i as usize].clone();
-                    let V::Inst(second) = self.m.make(&mut phis, inst.ty, inst.op) else { unreachable!() };
+                    let V::Inst(second) = self.m.place(&mut phis, inst) else { unreachable!() };
                     self.later.push((second, 1));
                     self.map.insert(i, [V::Inst(i), V::Inst(second)]);
                 }
@@ -601,7 +605,7 @@ impl Pairing<'_> {
             for i in self.m.blocks[x].phis.clone() {
                 let inst = self.m.insts[i as usize].clone();
                 let mut phis = std::mem::take(&mut self.m.blocks[cx].phis);
-                local.insert(i, self.m.make(&mut phis, inst.ty, inst.op));
+                local.insert(i, self.m.place(&mut phis, inst));
                 self.m.blocks[cx].phis = phis;
             }
             for i in self.m.blocks[x].body.clone() {
@@ -610,7 +614,7 @@ impl Pairing<'_> {
                 }
                 let inst = self.m.insts[i as usize].clone();
                 let mut body = std::mem::take(&mut self.m.blocks[cx].body);
-                local.insert(i, self.m.make(&mut body, inst.ty, inst.op));
+                local.insert(i, self.m.place(&mut body, inst));
                 self.m.blocks[cx].body = body;
             }
         }
@@ -706,7 +710,7 @@ impl Pairing<'_> {
         self.m.insts[i as usize].op = a;
         out.push(i);
         if twice {
-            let second = self.m.make(out, inst.ty, b);
+            let second = self.m.place(out, Inst { op: b, ..inst });
             self.map.insert(i, [V::Inst(i), second]);
         }
         Ok(())
@@ -825,5 +829,47 @@ impl Pairing<'_> {
             _ => return Err(NOT_KNOWN),
         }
         Ok(())
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::emit::bitcode::Cast;
+
+    #[test]
+    fn precise_fmad_is_preserved_in_both_lanes_and_both_region_copies() {
+        let mut m = Module::default();
+        let i32t = m.int(32);
+        let f32t = m.float();
+        let entry = m.new_block();
+        let body = m.new_block();
+        let exit = m.new_block();
+        let lane_fn = V::Func(m.dx_func("waveGetLaneIndex", Attr::ReadOnly, i32t, &[]));
+        let fmad_fn = V::Func(m.dx_func("tertiary.f32", Attr::ReadNone, f32t, &[f32t; 3]));
+        let wave_lane_index = m.i32(WAVE_LANE_INDEX as u32);
+        let fmad = m.i32(46);
+        let zero = m.i32(0);
+        let lane = m.call(entry, lane_fn, vec![wave_lane_index]);
+        let x = m.cast(entry, Cast::Bitcast, lane, f32t);
+        let c = m.cmp(entry, pred::NE, lane, zero);
+        m.terminate(entry, Term::CondBr(c, body, exit));
+        m.terminate(body, Term::Br(exit));
+        m.terminate(exit, Term::Ret);
+
+        for block in [entry, body] {
+            let precise = m.call(block, fmad_fn, vec![fmad, x, x, x]);
+            m.mark_precise_call(precise);
+            m.call(block, fmad_fn, vec![fmad, x, x, x]);
+        }
+
+        m.pair_lanes(None).unwrap();
+        let mut calls = [0; 2];
+        for &i in m.blocks.iter().flat_map(|b| &b.body) {
+            if m.dx_code(i) == Some(46) {
+                calls[usize::from(m.insts[i as usize].precise)] += 1;
+            }
+        }
+        assert_eq!(calls, [4, 4]);
     }
 }

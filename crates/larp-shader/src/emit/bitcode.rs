@@ -233,6 +233,13 @@ enum Op {
 struct Inst {
     ty: Ty,
     op: Op,
+    precise: bool,
+}
+
+impl Inst {
+    fn new(ty: Ty, op: Op) -> Self {
+        Self { ty, op, precise: false }
+    }
 }
 
 #[derive(Debug, Clone, Copy)]
@@ -247,6 +254,16 @@ struct Block {
     phis: Vec<u32>,
     body: Vec<u32>,
     term: Option<Term>,
+}
+
+impl Block {
+    fn written_insts<'a>(&'a self, live: &'a [bool]) -> impl Iterator<Item = u32> + 'a {
+        self.phis
+            .iter()
+            .copied()
+            .filter(|&i| live[i as usize])
+            .chain(self.body.iter().copied())
+    }
 }
 
 /// Function attributes of a `dx.op` declaration.
@@ -296,6 +313,8 @@ pub(crate) struct Module {
     blocks: Vec<Block>,
     mds: Vec<MdDef>,
     named: Vec<(String, Vec<Md>)>,
+    /// Allows the writer to skip looking for markers in shaders that never had any.
+    has_precise_calls: bool,
 }
 
 impl Module {
@@ -605,7 +624,7 @@ impl Module {
 
     fn push(&mut self, block: usize, ty: Ty, op: Op) -> V {
         let i = self.insts.len() as u32;
-        self.insts.push(Inst { ty, op });
+        self.insts.push(Inst::new(ty, op));
         // Terminators are kept apart, so a block can still grow at its end.
         self.blocks[block].body.push(i);
         V::Inst(i)
@@ -643,13 +662,20 @@ impl Module {
         };
         self.push(block, ret, Op::Call(i, args))
     }
+
+    /// Apply DXIL's `!dx.precise` to this specific call.
+    pub fn mark_precise_call(&mut self, call: V) {
+        let V::Inst(i) = call else { panic!("precise marker on a non-call") };
+        let inst = &mut self.insts[i as usize];
+        assert!(matches!(inst.op, Op::Call(..)), "precise marker on a non-call");
+        inst.precise = true;
+        self.has_precise_calls = true;
+    }
+
     /// A phi at the top of `block`; incoming values come with [`Module::set_phi`].
     pub fn phi(&mut self, block: usize, ty: Ty) -> V {
         let i = self.insts.len() as u32;
-        self.insts.push(Inst {
-            ty,
-            op: Op::Phi(Vec::new()),
-        });
+        self.insts.push(Inst::new(ty, Op::Phi(Vec::new())));
         self.blocks[block].phis.push(i);
         V::Inst(i)
     }
@@ -933,7 +959,7 @@ impl Module {
         (rpo, preds, idom)
     }
 
-    pub fn write(&self) -> Vec<u8> {
+    pub fn write(&mut self) -> Vec<u8> {
         let est_words = self
             .insts
             .len()
@@ -1054,30 +1080,6 @@ impl Module {
             );
         }
 
-        // Value ids: globals, functions, constants, instructions.
-        let globals = self.globals.len() as u32;
-        let funcs = globals + self.funcs.len() as u32;
-        let const_id = |i: u32| u64::from(funcs + i);
-        w.enter(CONSTANTS_BLOCK, 4);
-        let mut current = None;
-        for (ty, c) in &self.consts {
-            if current != Some(*ty) {
-                w.record(1, &[u64::from(ty.0)]);
-                current = Some(*ty);
-            }
-            match c {
-                Const::Undef => w.record(3, &[]),
-                Const::Int(v) => w.record(4, &[signed(*v)]),
-                Const::Float(bits) => w.record(6, &[u64::from(*bits)]),
-                Const::Aggregate(ids) => {
-                    r.clear();
-                    r.extend(ids.iter().map(|&i| const_id(i)));
-                    w.record(7, &r);
-                }
-            }
-        }
-        w.exit();
-
         // Phis nothing reads are left out (one register per phi makes many).
         let live = self.live();
 
@@ -1143,12 +1145,59 @@ impl Module {
         let target = |t: usize| fold[t].map_or(pos[t], |(_, h)| pos[h]);
         let from = |b: usize| fold[b].map_or(pos[b], |(p, _)| pos[p]);
 
+        // LLVM metadata attachment indices count every emitted instruction,
+        // including phis, void instructions, and each block's terminator.
+        let mut precise_calls = Vec::new();
+        if self.has_precise_calls {
+            let mut index = 0;
+            for &b in &layout {
+                for i in self.blocks[b].written_insts(&live) {
+                    if self.insts[i as usize].precise {
+                        precise_calls.push(index);
+                    }
+                    index += 1;
+                }
+                index += 1;
+            }
+        }
+        let precise_one = (!precise_calls.is_empty()).then(|| {
+            let ty = self.ty_i32.expect("a precise DXIL call has an i32 opcode");
+            self.int_const(ty, 1)
+        });
+        // A metadata value and then the shared !{i32 1} node.
+        let precise_value = self.mds.len() as u64;
+        let precise_node = precise_value + 1;
+
+        // Value ids: globals, functions, constants, instructions.
+        let globals = self.globals.len() as u32;
+        let funcs = globals + self.funcs.len() as u32;
+        let const_id = |i: u32| u64::from(funcs + i);
+        w.enter(CONSTANTS_BLOCK, 4);
+        let mut current = None;
+        for (ty, c) in &self.consts {
+            if current != Some(*ty) {
+                w.record(1, &[u64::from(ty.0)]);
+                current = Some(*ty);
+            }
+            match c {
+                Const::Undef => w.record(3, &[]),
+                Const::Int(v) => w.record(4, &[signed(*v)]),
+                Const::Float(bits) => w.record(6, &[u64::from(*bits)]),
+                Const::Aggregate(ids) => {
+                    r.clear();
+                    r.extend(ids.iter().map(|&i| const_id(i)));
+                    w.record(7, &r);
+                }
+            }
+        }
+        w.exit();
+
         // Instruction value ids, in layout order.
         let base = funcs + self.consts.len() as u32;
         let mut ids = vec![u32::MAX; self.insts.len()];
         let mut next = base;
         for b in layout.iter().map(|&b| &self.blocks[b]) {
-            for &i in b.phis.iter().filter(|&&i| live[i as usize]).chain(&b.body) {
+            for i in b.written_insts(&live) {
                 if !self.is_void(self.insts[i as usize].ty) {
                     ids[i as usize] = next;
                     next += 1;
@@ -1180,6 +1229,11 @@ impl Module {
                 }
             }
         }
+        if let Some(one) = precise_one {
+            w.record(2, &[u64::from(self.type_of(one).0), u64::from(abs(one))]);
+            // Node operands use one-based metadata indices, with zero as null.
+            w.record(3, &[precise_value + 1]);
+        }
         for (name, nodes) in &self.named {
             w.record_bytes(4, &[], name.as_bytes());
             r.clear();
@@ -1210,6 +1264,9 @@ impl Module {
         {
             w.record_bytes(6, &[id as u64], kind.as_bytes());
         }
+        if precise_one.is_some() {
+            w.record_bytes(6, &[DX_PRECISE_KIND], b"dx.precise");
+        }
         w.exit();
 
         w.enter(VALUE_SYMTAB_BLOCK, 4);
@@ -1223,7 +1280,7 @@ impl Module {
         w.record(1, &[layout.len() as u64]);
         let mut inst_id = base;
         for b in layout.iter().map(|&b| &self.blocks[b]) {
-            for &i in b.phis.iter().filter(|&&i| live[i as usize]).chain(&b.body) {
+            for i in b.written_insts(&live) {
                 let inst = &self.insts[i as usize];
                 let rel = |v: V| {
                     let a = abs(v);
@@ -1283,6 +1340,13 @@ impl Module {
                 }
             }
         }
+        if precise_one.is_some() {
+            w.enter(METADATA_ATTACHMENT_BLOCK, 3);
+            for index in precise_calls {
+                w.record(11, &[index, DX_PRECISE_KIND, precise_node]);
+            }
+            w.exit();
+        }
         w.exit();
         w.exit();
         w.finish()
@@ -1296,7 +1360,10 @@ const CONSTANTS_BLOCK: u64 = 11;
 const FUNCTION_BLOCK: u64 = 12;
 const VALUE_SYMTAB_BLOCK: u64 = 14;
 const METADATA_BLOCK: u64 = 15;
+const METADATA_ATTACHMENT_BLOCK: u64 = 16;
 const TYPE_BLOCK: u64 = 17;
+
+const DX_PRECISE_KIND: u64 = 14;
 
 /// Calls `f` with every value `op` reads, in operand order.
 fn for_each_operand(op: &Op, mut f: impl FnMut(V)) {
