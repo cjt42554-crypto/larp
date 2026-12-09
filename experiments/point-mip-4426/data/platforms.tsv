@@ -1,0 +1,5 @@
+platform	test_suites	adapter_pci	software	os	adapter_or_rasterizer	driver_or_dll	vkd3d_build	dxgi_or_dxvk	workflow_head	public_run
+radeon	point,wide-point,mip-linear	1002:13c0	false	Linux	AMD Radeon (RADV RAPHAEL_MENDOCINO)	RADV 26.2.4	020fc9441762f67+	DXVK a541938e36e0587	-	-
+nvidia	point,wide-point,mip-linear	10de:2d59	false	Linux	NVIDIA GeForce RTX 5060 Laptop GPU	NVIDIA 580.178.04	020fc9441762f67+	DXVK a541938e36e0587	-	-
+warp	point	1414:008c	true	Windows Server 2025 Datacenter build 26100	Microsoft WARP	d3d10warp.dll 10.0.26100.33648	-	dxgi.dll 10.0.26100.33822	d065e2e95392197f9e72adf34738b6636084c529	https://github.com/cjt42554-crypto/larp/actions/runs/48296569918
+warp	wide-point,mip-linear	1414:008c	true	Windows Server 2025 Datacenter build 26100	Microsoft WARP	d3d10warp.dll 10.0.26100.33648	-	dxgi.dll 10.0.26100.33822	09fae6c94dd53843e2f5dc144252154ad6aedd33	https://github.com/cjt42554-crypto/larp/actions/runs/48298500080

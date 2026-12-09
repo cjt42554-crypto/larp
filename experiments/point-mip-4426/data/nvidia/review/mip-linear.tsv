@@ -1,0 +1,7 @@
+case	path	u_bits	lod_bits	value_bits	fine_x	coarse_x	want_bits	want_fine_x	want_coarse_x
+well_below	guest	3effd99a	3e800000	43910000	39	19	43910000	39	19
+well_below	guest	3effd99a	3f400000	44460000	39	19	44460000	39	19
+near_shared_edge	guest	3effe99a	3e800000	43910000	39	19	43912000	39	20
+near_shared_edge	guest	3effe99a	3f400000	44464000	40	20	44463000	39	20
+well_above	guest	3f001333	3e800000	43918000	40	20	43918000	40	20
+well_above	guest	3f001333	3f400000	44464000	40	20	44464000	40	20
