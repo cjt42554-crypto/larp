@@ -1,0 +1,58 @@
+name: Ray extent comparison on native Windows
+on:
+  push:
+    branches: [verification/windows-ray-extents-20261209]
+permissions:
+  contents: read
+jobs:
+  ray:
+    name: ${{ matrix.variant }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - variant: baseline
+            sha: 1243a7b09f00129114726d15fea8db49b944b666
+          - variant: candidate
+            sha: f67d7abc7577e1c7e7173f492679d9a6425c480f
+    runs-on: windows-latest
+    timeout-minutes: 35
+    env:
+      CARGO_TERM_COLOR: never
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          path: harness
+          persist-credentials: false
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          ref: ${{ matrix.sha }}
+          path: source
+          persist-credentials: false
+      - name: Run committed ray-query tests
+        working-directory: source
+        run: cargo test --locked -p larp-shader --lib emit::lower::rayquery::tests -- --nocapture
+      - name: Check workspace tests, diagnostics and release on the candidate
+        if: matrix.variant == 'candidate'
+        working-directory: source
+        run: |
+          cargo test --locked --workspace
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          cargo check --locked --workspace --features diagnostics
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          cargo test --locked -p larp-shader --features diagnostics
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          cargo build --locked --release -p larp
+      - name: Run a 16 by 16 range matrix through the production guard
+        if: ${{ !cancelled() }}
+        env:
+          RAY_PROBE_MATRIX: '1'
+          VARIANT: ${{ matrix.variant }}
+        run: |
+          python harness/.github/verification/ray-instrument.py source
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          Push-Location source
+          cargo test --locked -p larp-shader --lib emit::lower::rayquery::tests::ray_valid_clamps_negative_tmin_and_rejects_nan_or_negative_tmax_on_gpu -- --exact --nocapture | Tee-Object -FilePath ../readback.txt
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          Pop-Location
+          python harness/.github/verification/ray-check.py readback.txt $env:VARIANT
