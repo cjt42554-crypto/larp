@@ -1,0 +1,138 @@
+--- a/src/synthetic_pitch.rs
++++ b/src/synthetic_pitch.rs
+@@ -7,6 +7,17 @@
+ const OUTPUT_AT: usize = 0x8000;
+ const CANARY: u32 = 0x7f80_0000;
+ 
++// One period of a 1 kHz tone at 48 kHz, amplitude 1/4. Both zeroes are
++// explicit +0.0. A 24 kHz input takes every second sample from the same cycle.
++const TONE_CYCLE: [u32; 48] = [
++    0x00000000, 0x3d05a8a8, 0x3d8483ee, 0x3dc3ef15, 0x3e000000, 0x3e1bd7ca, 0x3e3504f3, 0x3e4b1934,
++    0x3e5db3d7, 0x3e6c835e, 0x3e7746ea, 0x3e7dcf55, 0x3e800000, 0x3e7dcf55, 0x3e7746ea, 0x3e6c835e,
++    0x3e5db3d7, 0x3e4b1934, 0x3e3504f3, 0x3e1bd7ca, 0x3e000000, 0x3dc3ef15, 0x3d8483ee, 0x3d05a8a8,
++    0x00000000, 0xbd05a8a8, 0xbd8483ee, 0xbdc3ef15, 0xbe000000, 0xbe1bd7ca, 0xbe3504f3, 0xbe4b1934,
++    0xbe5db3d7, 0xbe6c835e, 0xbe7746ea, 0xbe7dcf55, 0xbe800000, 0xbe7dcf55, 0xbe7746ea, 0xbe6c835e,
++    0xbe5db3d7, 0xbe4b1934, 0xbe3504f3, 0xbe1bd7ca, 0xbe000000, 0xbdc3ef15, 0xbd8483ee, 0xbd05a8a8,
++];
++
+ struct VoiceFixture {
+     handle: *mut Connection,
+     base: *mut u8,
+@@ -136,6 +147,26 @@
+ }
+ 
+ fn tone(rate: u32, frames: usize) -> Vec<f32> {
++    match std::env::var("XAPU_TONE_FIXTURE").as_deref() {
++        Ok("generated") => generated_tone(rate, frames),
++        Ok("fixed") => fixed_tone(rate, frames),
++        other => panic!("expected generated or fixed XAPU_TONE_FIXTURE, got {other:?}"),
++    }
++}
++
++fn fixed_tone(rate: u32, frames: usize) -> Vec<f32> {
++    assert!(matches!(rate, 24_000 | 48_000));
++    let step = (RATE / rate) as usize;
++    TONE_CYCLE
++        .iter()
++        .step_by(step)
++        .cycle()
++        .take(frames)
++        .map(|&word| f32::from_bits(word))
++        .collect()
++}
++
++fn generated_tone(rate: u32, frames: usize) -> Vec<f32> {
+     (0..frames)
+         .map(|index| {
+             (std::f64::consts::TAU * 1000.0 * index as f64 / f64::from(rate)).sin() as f32 * 0.25
+@@ -159,6 +190,19 @@
+         })
+ }
+ 
++fn record_pcm(case: &str, samples: &[f32]) {
++    let dir = std::env::var_os("XAPU_TONE_BITS_DIR").expect("missing XAPU_TONE_BITS_DIR");
++    let path = std::path::PathBuf::from(dir).join(format!("{case}.f32le"));
++    std::fs::write(&path, bytes(samples)).unwrap_or_else(|error| {
++        panic!("failed to save {}: {error}", path.display());
++    });
++    println!(
++        "TONE_BITS case={case} frames={} fnv1a64={:016x}",
++        samples.len(),
++        pcm_hash(samples)
++    );
++}
++
+ fn measure(samples: &[f32]) -> (f64, f64) {
+     let rising: Vec<f64> = samples
+         .windows(2)
+@@ -184,7 +228,9 @@
+         (48_000, 1.0, 1000.0),
+         (48_000, 1.5, 1500.0),
+     ] {
+-        let input = bytes(&tone(source_rate, 7501));
++        let input = tone(source_rate, 7501);
++        record_pcm(&format!("pcm-{source_rate}-{ratio:.3}-in"), &input);
++        let input = bytes(&input);
+         let mut voice = VoiceFixture::open(CONVERT_PCM, ratio);
+         let mut pcm = Vec::new();
+         for index in 0..10 {
+@@ -204,6 +250,7 @@
+             (0.173..0.179).contains(&rms),
+             "source {source_rate}, ratio {ratio}, got {rms}"
+         );
++        record_pcm(&format!("pcm-{source_rate}-{ratio:.3}-out"), &pcm);
+         println!(
+             "PCM_PITCH source_hz={source_rate} ratio={ratio:.3} frames={} frequency_hz={frequency:.5} rms={rms:.8} fnv1a64={:016x}",
+             pcm.len(),
+@@ -217,7 +264,9 @@
+     init_trace();
+     let mut opus = OpusEncoder::new(RATE as i32, 1, Application::Audio).unwrap();
+     let mut packet = [0u8; 1500];
+-    let n = opus.encode(&tone(RATE, 960), 960, &mut packet).unwrap();
++    let input = tone(RATE, 960);
++    record_pcm("opus-decode-in", &input);
++    let n = opus.encode(&input, 960, &mut packet).unwrap();
+     let mut baseline = None;
+     for (initial, target) in [(1.0, 1.0), (0.5, 2.0)] {
+         let mut voice = VoiceFixture::open(DECODE_OPUS, initial);
+@@ -231,6 +280,7 @@
+             assert!(pcm.iter().any(|v| v.abs() > 0.04));
+             baseline = Some(bytes(&pcm));
+         }
++        record_pcm(&format!("opus-decode-{initial}-{target}-out"), &pcm);
+         println!(
+             "OPUS_DECODE_ONLY initial={initial} target={target} frames={} reported_pitch={pitch} fnv1a64={:016x}",
+             pcm.len(),
+@@ -243,6 +293,7 @@
+ fn fifo_result_pitch_can_lead_the_queued_output() {
+     init_trace();
+     let input = tone(RATE, 2501);
++    record_pcm("fifo-in", &input);
+     let mut voice = VoiceFixture::open(CONVERT_PCM, 1.0);
+     let (head, first) = voice.submit(&bytes(&input[..1921]), CHUNK, 1.0);
+     assert_eq!(bytes(&head), bytes(&input[..CHUNK]));
+@@ -252,6 +303,8 @@
+     let pitch = second.pitch;
+     assert_eq!(pitch, 2.0);
+     assert_eq!(bytes(&next), bytes(&input[CHUNK..2 * CHUNK]));
++    record_pcm("fifo-head-out", &head);
++    record_pcm("fifo-next-out", &next);
+     let (frequency, rms) = measure(&next);
+     assert!((frequency - 1000.0).abs() < 1.0);
+     println!(
+@@ -264,6 +317,7 @@
+ fn process2_opus_conversion_accepts_finite_pitch() {
+     init_trace();
+     let input = tone(RATE, 10 * 960);
++    record_pcm("opus-convert-in", &input);
+     let mut opus = OpusEncoder::new(RATE as i32, 1, Application::Audio).unwrap();
+     let mut voice = VoiceFixture::open(DECODE_CONVERT_OPUS, 0.5);
+     let mut captured = Vec::new();
+@@ -279,6 +333,7 @@
+     let (frequency, rms) = measure(&captured[2 * CHUNK..]);
+     assert!((frequency - 500.0).abs() < 8.0, "observed {frequency}");
+     assert!((0.12..0.23).contains(&rms), "observed {rms}");
++    record_pcm("opus-convert-out", &captured);
+     println!(
+         "OPUS_CONVERT frames={} pitch=0.5 frequency_hz={frequency:.5} rms={rms:.8} fnv1a64={:016x}",
+         captured.len(),

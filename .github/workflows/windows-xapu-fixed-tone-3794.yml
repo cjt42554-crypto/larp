@@ -1,0 +1,65 @@
+name: Verify fixed XApu pitch inputs on native Windows
+
+on:
+  push:
+    branches: [verification/windows-xapu-fixed-tone-3794]
+
+permissions:
+  contents: read
+
+jobs:
+  fixed-tone:
+    if: github.repository == 'cjt42554-crypto/larp'
+    runs-on: windows-latest
+    timeout-minutes: 12
+    env:
+      EVIDENCE_SHA: '01ec56a39e70f1568ec3a61307ee162be6026cde'
+      LARP_SOURCE_SHA: '26f9a8e2b399cefb8937544d9692dfecd45c3feb'
+      RUSTUP_TOOLCHAIN: '1.98.1-x86_64-pc-windows-msvc'
+      CARGO_BUILD_JOBS: '2'
+
+    steps:
+      - name: Checkout fixed-tone fixture
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          ref: ${{ github.sha }}
+          path: verification
+          sparse-checkout: experiments/xapu-fixed-tone-3794
+          persist-credentials: false
+      - name: Checkout immutable evidence
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          ref: ${{ env.EVIDENCE_SHA }}
+          path: evidence
+          sparse-checkout: experiments/xapu-pitch-3794
+          persist-credentials: false
+      - name: Checkout original Larp implementation
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          repository: larpcity/larp
+          ref: ${{ env.LARP_SOURCE_SHA }}
+          path: upstream
+          sparse-checkout: crates/larp-hle/src/modules
+          persist-credentials: false
+      - name: Replay generated and fixed inputs with the pinned MSVC toolchain
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          if ((git -C upstream rev-parse HEAD) -cne $env:LARP_SOURCE_SHA) { throw 'Unexpected original revision' }
+          if ((git -C evidence rev-parse HEAD) -cne $env:EVIDENCE_SHA) { throw 'Unexpected evidence revision' }
+          rustup toolchain install $env:RUSTUP_TOOLCHAIN --profile minimal
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          $testSource = 'verification/experiments/xapu-fixed-tone-3794'
+          $out = Join-Path $env:RUNNER_TEMP 'xapu-tone-results'
+          python -B "$testSource/run.py" evidence upstream $out
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          python -B "$testSource/compare.py" (Join-Path $out 'data')
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - name: Upload only synthetic samples and test logs
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: xapu-fixed-tone-native
+          path: ${{ runner.temp }}/xapu-tone-results/data
+          if-no-files-found: warn
+          retention-days: 7
