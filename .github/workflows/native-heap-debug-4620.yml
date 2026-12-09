@@ -88,6 +88,8 @@ jobs:
             'healthy_placed_buffer_control'
           )
           $availability = @()
+          $incompleteStartup = @()
+          $counts = 'D3D12_DEBUG_COUNTS phase={0} corruption=0 error=0 warning=\d+ info=\d+ message=\d+ unknown=0 stored=(\d+) retrievable=\1 denied=(\d+) discarded=0\b'
           foreach ($scenario in $scenarios) {
             $test = "heaps::heap_recovery_fixture::$scenario"
             Write-Host "Running $test"
@@ -111,11 +113,21 @@ jobs:
             }
             if ($text -match 'D3D12_DEBUG_LAYER enabled') {
               $availability += 'enabled'
-              foreach ($phase in @('startup', 'fixture')) {
-                $counts = "D3D12_DEBUG_COUNTS phase=$phase corruption=0 error=0 warning=\d+ info=\d+ message=\d+ unknown=0 stored=(\d+) retrievable=\1 denied=0 discarded=0"
-                if ($text -notmatch $counts) {
-                  throw "$scenario has Debug Layer errors or incomplete InfoQueue coverage during $phase"
+              $startup = [regex]::Match($text, ($counts -f 'startup'))
+              if (!$startup.Success) {
+                throw "$scenario has Debug Layer errors or incomplete InfoQueue retrieval during startup"
+              }
+              if ($startup.Groups[2].Value -ne '0') {
+                if ($text -match 'D3D12_DEBUG_FILTER phase=startup covers_warnings_and_errors=true\b') {
+                  Write-Host "$scenario startup default filter excluded $($startup.Groups[2].Value) INFO/MESSAGE entries"
+                } else {
+                  $incompleteStartup += $scenario
+                  Write-Warning "$scenario startup default filter excluded entries whose severity could not be verified"
                 }
+              }
+              $fixture = [regex]::Match($text, ($counts -f 'fixture'))
+              if (!$fixture.Success -or $fixture.Groups[2].Value -ne '0') {
+                throw "$scenario has Debug Layer errors or incomplete InfoQueue coverage during the fixture"
               }
             } elseif ($text -match 'D3D12_DEBUG_LAYER unavailable hr=0x([0-9a-f]{8})') {
               $availability += "unavailable (0x$($Matches[1]))"
@@ -127,3 +139,7 @@ jobs:
           $coverage = @($availability | Select-Object -Unique)
           if ($coverage.Count -ne 1) { throw 'Inconsistent Debug Layer state across WARP processes' }
           "Windows WARP Debug Layer coverage: $($coverage[0])" | Add-Content -LiteralPath $env:GITHUB_STEP_SUMMARY
+          if ($incompleteStartup.Count -ne 0) {
+            "Startup InfoQueue coverage unverified: $($incompleteStartup -join ', ')" | Add-Content -LiteralPath $env:GITHUB_STEP_SUMMARY
+            throw 'The startup storage filter could hide diagnostics above INFO/MESSAGE'
+          }

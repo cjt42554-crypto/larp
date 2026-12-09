@@ -111,10 +111,72 @@ fn enable_debug_layer() -> bool {
     true
 }
 
-fn report_debug_queue(phase: &str, queue: &Option<ID3D12InfoQueue>) {
-    let Some(queue) = queue else {
-        return;
-    };
+struct DebugQueue {
+    queue: ID3D12InfoQueue,
+    denied_before: u64,
+    discarded_before: u64,
+}
+
+fn report_startup_storage_filter(queue: &ID3D12InfoQueue) {
+    // SAFETY: The retained queue is live. The filter and its lists are read
+    // from the aligned buffer filled by the API and before it is dropped.
+    unsafe {
+        let mut size = 0;
+        queue.GetStorageFilter(None, &mut size).unwrap();
+        assert!(size >= std::mem::size_of::<D3D12_INFO_QUEUE_FILTER>());
+        let mut storage = vec![0_usize; size.div_ceil(std::mem::size_of::<usize>())];
+        let filter = storage.as_mut_ptr().cast::<D3D12_INFO_QUEUE_FILTER>();
+        queue.GetStorageFilter(Some(filter), &mut size).unwrap();
+        let filter = &*filter;
+        let read_severities = |list: &D3D12_INFO_QUEUE_FILTER_DESC| match list.NumSeverities {
+            0 => &[][..],
+            n => std::slice::from_raw_parts(list.pSeverityList, n as usize),
+        };
+        let allow = read_severities(&filter.AllowList);
+        let deny = read_severities(&filter.DenyList);
+        let high_severities = [
+            D3D12_MESSAGE_SEVERITY_CORRUPTION,
+            D3D12_MESSAGE_SEVERITY_ERROR,
+            D3D12_MESSAGE_SEVERITY_WARNING,
+        ];
+        let covers_warnings_and_errors = filter.AllowList.NumCategories == 0
+            && filter.AllowList.NumIDs == 0
+            && filter.DenyList.NumCategories == 0
+            && filter.DenyList.NumIDs == 0
+            && (allow.is_empty() || high_severities.iter().all(|level| allow.contains(level)))
+            && deny.iter().all(|level| {
+                *level == D3D12_MESSAGE_SEVERITY_INFO || *level == D3D12_MESSAGE_SEVERITY_MESSAGE
+            });
+        println!(
+            "D3D12_DEBUG_FILTER phase=startup covers_warnings_and_errors={covers_warnings_and_errors} allow_severities={allow:?} deny_severities={deny:?} allow_categories={} allow_ids={} deny_categories={} deny_ids={}",
+            filter.AllowList.NumCategories,
+            filter.AllowList.NumIDs,
+            filter.DenyList.NumCategories,
+            filter.DenyList.NumIDs,
+        );
+    }
+}
+
+fn start_debug_queue(device: &ID3D12Device) -> DebugQueue {
+    let queue: ID3D12InfoQueue = device.cast().expect("D3D12 InfoQueue");
+    report_startup_storage_filter(&queue);
+    // SAFETY: These operations act on a live per-device InfoQueue. The empty
+    // retrieval filter exposes all stored startup messages. The empty storage
+    // filter then retains all messages generated during the fixture.
+    unsafe {
+        queue.PushEmptyRetrievalFilter().unwrap();
+        report_debug_queue("startup", &queue, 0, 0);
+        queue.ClearStoredMessages();
+        queue.PushEmptyStorageFilter().unwrap();
+        DebugQueue {
+            denied_before: queue.GetNumMessagesDeniedByStorageFilter(),
+            discarded_before: queue.GetNumMessagesDiscardedByMessageCountLimit(),
+            queue,
+        }
+    }
+}
+
+fn report_debug_queue(phase: &str, queue: &ID3D12InfoQueue, denied_before: u64, discarded_before: u64) {
     let names = ["CORRUPTION", "ERROR", "WARNING", "INFO", "MESSAGE", "UNKNOWN"];
     let mut counts = [0_u64; 6];
     // SAFETY: The retained queue is live. Each call fills the byte count or
@@ -148,17 +210,29 @@ fn report_debug_queue(phase: &str, queue: &Option<ID3D12InfoQueue>) {
                 description.trim_end_matches('\0')
             );
         }
+        let denied_total = queue.GetNumMessagesDeniedByStorageFilter();
+        let discarded_total = queue.GetNumMessagesDiscardedByMessageCountLimit();
+        let denied = denied_total.checked_sub(denied_before).unwrap();
+        let discarded = discarded_total.checked_sub(discarded_before).unwrap();
         println!(
-            "D3D12_DEBUG_COUNTS phase={phase} corruption={} error={} warning={} info={} message={} unknown={} stored={stored} retrievable={retrievable} denied={} discarded={}",
+            "D3D12_DEBUG_COUNTS phase={phase} corruption={} error={} warning={} info={} message={} unknown={} stored={stored} retrievable={retrievable} denied={denied} discarded={discarded} denied_total={denied_total} discarded_total={discarded_total}",
             counts[0], counts[1], counts[2], counts[3], counts[4], counts[5],
-            queue.GetNumMessagesDeniedByStorageFilter(),
-            queue.GetNumMessagesDiscardedByMessageCountLimit(),
         );
-        queue.ClearStoredMessages();
     }
 }
 
-fn device() -> (ID3D12Device, Option<ID3D12InfoQueue>) {
+fn report_fixture_debug_queue(capture: Option<DebugQueue>) {
+    if let Some(capture) = capture {
+        report_debug_queue(
+            "fixture",
+            &capture.queue,
+            capture.denied_before,
+            capture.discarded_before,
+        );
+    }
+}
+
+fn device() -> (ID3D12Device, Option<DebugQueue>) {
     let vendor = std::env::var("HEAP_FAULT_VENDOR").expect("hex DXGI vendor ID");
     let vendor = u32::from_str_radix(&vendor, 16).expect("hex DXGI vendor ID");
     let debug = enable_debug_layer();
@@ -182,8 +256,7 @@ fn device() -> (ID3D12Device, Option<ID3D12InfoQueue>) {
             "DEVICE {:04x}:{:04x} software={software}",
             desc.VendorId, desc.DeviceId
         );
-        let queue = debug.then(|| device.cast().expect("D3D12 InfoQueue"));
-        report_debug_queue("startup", &queue);
+        let queue = debug.then(|| start_debug_queue(&device));
         (device, queue)
     }
 }
@@ -303,7 +376,7 @@ fn injected_transient_oom_then_retry() {
         drop((placed, another, first));
     }
     release_probe_pool(usize::from(expected));
-    report_debug_queue("fixture", &queue);
+    report_fixture_debug_queue(queue);
 }
 
 #[test]
@@ -347,7 +420,7 @@ fn existing_fit_survives_transient_oom() {
     assert_eq!(totals(), (1, 1));
     drop((reused, fill));
     release_probe_pool(1);
-    report_debug_queue("fixture", &queue);
+    report_fixture_debug_queue(queue);
 }
 
 #[test]
@@ -366,5 +439,5 @@ fn healthy_placed_buffer_control() {
     report("real_placed_buffer", start, true);
     drop((placed, second, first));
     release_probe_pool(1);
-    report_debug_queue("fixture", &queue);
+    report_fixture_debug_queue(queue);
 }
