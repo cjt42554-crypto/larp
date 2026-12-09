@@ -12957,8 +12957,14 @@ impl<'a> Lower<'a> {
                         f = self.unary(7, f);
                     }
                     let lo = to_f16(self, f);
-                    // A pixel interpolates in every lane; guards only hide inactive ones.
-                    return self.write_half(inst, lo, None);
+                    if v.opsel >> 3 & 1 == 0 {
+                        // The low half: the shared write below, keeping the
+                        // emitted bytes (and so drivers' caches) as before.
+                        self.low_half(inst, reg, lo)
+                    } else {
+                        // A pixel interpolates in every lane; guards only hide inactive ones.
+                        return self.write_half(inst, lo, None);
+                    }
                 } else if matches!(eval, Eval::Mode(1)) {
                     // The whole dword of a flat input: both halves.
                     let h = 2 * attribute.channel;
