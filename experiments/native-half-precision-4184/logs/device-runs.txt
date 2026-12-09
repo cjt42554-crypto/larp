@@ -1,0 +1,32 @@
+[radeon]
+info:  Found device: AMD Ryzen 9 9955HX 16-Core Processor (RADV RAPHAEL_MENDOCINO) (radv 26.2.4)
+17868.941:00f4:00fc:info:vkd3d-proton:vkd3d_config_flags_init_once: VKD3D_CONFIG=''.
+17868.941:00f4:00fc:info:vkd3d-proton:vkd3d_instance_init: vkd3d-proton - build: 020fc9441762f67+ (v3.1-102-g020fc9441-GE-Proton(dirty)+).
+ADAPTER 1002:13c0 flags=0x0 native16=true wave_min=32 wave_max=64
+READ wave32 mad 3305
+READ wave32 precise-mad 3305
+READ wave32 precise-separate 3305
+READ wave64 mad 3305
+READ wave64 precise-mad 3305
+READ wave64 precise-separate 3305
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 131 filtered out; finished in 0.35s
+
+[nvidia]
+info:  Found device: NVIDIA GeForce RTX 5060 Laptop GPU (NVIDIA 580.178.4)
+17869.435:01a8:01b0:info:vkd3d-proton:vkd3d_config_flags_init_once: VKD3D_CONFIG=''.
+17869.435:01a8:01b0:info:vkd3d-proton:vkd3d_instance_init: vkd3d-proton - build: 020fc9441762f67+ (v3.1-102-g020fc9441-GE-Proton(dirty)+).
+ADAPTER 10de:2d59 flags=0x0 native16=true wave_min=32 wave_max=32
+READ wave32 mad 3305
+READ wave32 precise-mad 3305
+READ wave32 precise-separate 3305
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 131 filtered out; finished in 0.99s
+
+[nvidia-explicit-denorm]
+info:  Found device: NVIDIA GeForce RTX 5060 Laptop GPU (NVIDIA 580.178.4)
+18134.477:00f4:00fc:info:vkd3d-proton:vkd3d_config_flags_init_once: VKD3D_CONFIG='skip_driver_workarounds'.
+18134.478:00f4:00fc:info:vkd3d-proton:vkd3d_instance_init: vkd3d-proton - build: 020fc9441762f67+ (v3.1-102-g020fc9441-GE-Proton(dirty)+).
+ADAPTER 10de:2d59 flags=0x0 native16=true wave_min=32 wave_max=32
+READ wave32 mad 3305
+READ wave32 precise-mad 3305
+READ wave32 precise-separate 3305
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 131 filtered out; finished in 1.05s
