@@ -1,0 +1,119 @@
+[v32-radeon-default]
+info:  Found device: AMD Ryzen 9 9955HX 16-Core Processor (RADV RAPHAEL_MENDOCINO) (radv 26.2.4)
+19834.701:00f4:00f8:info:vkd3d-proton:vkd3d_config_flags_init_once: VKD3D_CONFIG=''.
+19834.702:00f4:00f8:info:vkd3d-proton:vkd3d_get_vk_version: vkd3d-proton - applicationVersion: 3.2.0.
+19834.702:00f4:00f8:info:vkd3d-proton:vkd3d_instance_init: vkd3d-proton - build: 16ff748bd71a866.
+ADAPTER 1002:13c0 FLAGS 0x0 AMD Ryzen 9 9955HX 16-Core Processor (RADV RAPHAEL_MENDOCINO)
+MODULE d3d12.dll C:\windows\system32\d3d12.dll
+MODULE d3d12core.dll C:\windows\system32\d3d12core.dll
+MODULE dxgi.dll C:\windows\system32\dxgi.dll
+
+[v32-radeon-capture]
+info:  Found device: AMD Ryzen 9 9955HX 16-Core Processor (RADV RAPHAEL_MENDOCINO) (radv 26.2.4)
+19834.968:0194:0198:info:vkd3d-proton:vkd3d_config_flags_init_once: VKD3D_CONFIG=''.
+19834.968:0194:0198:info:vkd3d-proton:vkd3d_get_vk_version: vkd3d-proton - applicationVersion: 3.2.0.
+19834.968:0194:0198:info:vkd3d-proton:vkd3d_instance_init: vkd3d-proton - build: 16ff748bd71a866.
+ADAPTER 1002:13c0 FLAGS 0x0 AMD Ryzen 9 9955HX 16-Core Processor (RADV RAPHAEL_MENDOCINO)
+MODULE d3d12.dll C:\windows\system32\d3d12.dll
+MODULE d3d12core.dll C:\windows\system32\d3d12core.dll
+MODULE dxgi.dll C:\windows\system32\dxgi.dll
+
+[v32-nvidia-default]
+info:  Found device: NVIDIA GeForce RTX 5060 Laptop GPU (NVIDIA 580.178.4)
+19870.226:00f4:00f8:info:vkd3d-proton:vkd3d_config_flags_init_once: VKD3D_CONFIG=''.
+19870.227:00f4:00f8:info:vkd3d-proton:vkd3d_get_vk_version: vkd3d-proton - applicationVersion: 3.2.0.
+19870.227:00f4:00f8:info:vkd3d-proton:vkd3d_instance_init: vkd3d-proton - build: 16ff748bd71a866.
+ADAPTER 10de:2d59 FLAGS 0x0 NVIDIA GeForce RTX 5060 Laptop GPU
+MODULE d3d12.dll C:\windows\system32\d3d12.dll
+MODULE d3d12core.dll C:\windows\system32\d3d12core.dll
+MODULE dxgi.dll C:\windows\system32\dxgi.dll
+
+[v32-nvidia-capture]
+info:  Found device: NVIDIA GeForce RTX 5060 Laptop GPU (NVIDIA 580.178.4)
+19871.140:017c:0180:info:vkd3d-proton:vkd3d_config_flags_init_once: VKD3D_CONFIG=''.
+19871.141:017c:0180:info:vkd3d-proton:vkd3d_get_vk_version: vkd3d-proton - applicationVersion: 3.2.0.
+19871.141:017c:0180:info:vkd3d-proton:vkd3d_instance_init: vkd3d-proton - build: 16ff748bd71a866.
+ADAPTER 10de:2d59 FLAGS 0x0 NVIDIA GeForce RTX 5060 Laptop GPU
+MODULE d3d12.dll C:\windows\system32\d3d12.dll
+MODULE d3d12core.dll C:\windows\system32\d3d12core.dll
+MODULE dxgi.dll C:\windows\system32\dxgi.dll
+
+[ge-radeon-default]
+info:  Found device: AMD Ryzen 9 9955HX 16-Core Processor (RADV RAPHAEL_MENDOCINO) (radv 26.2.4)
+19895.992:00f4:00f8:info:vkd3d-proton:vkd3d_config_flags_init_once: VKD3D_CONFIG=''.
+19895.993:00f4:00f8:info:vkd3d-proton:vkd3d_get_vk_version: vkd3d-proton - applicationVersion: 3.2.0.
+19895.993:00f4:00f8:info:vkd3d-proton:vkd3d_instance_init: vkd3d-proton - build: 020fc9441762f67+ (v3.1-102-g020fc9441-GE-Proton(dirty)+).
+ADAPTER 1002:13c0 FLAGS 0x0 AMD Ryzen 9 9955HX 16-Core Processor (RADV RAPHAEL_MENDOCINO)
+MODULE d3d12.dll C:\windows\system32\d3d12.dll
+MODULE d3d12core.dll C:\windows\system32\d3d12core.dll
+MODULE dxgi.dll C:\windows\system32\dxgi.dll
+
+[ge-radeon-capture]
+info:  Found device: AMD Ryzen 9 9955HX 16-Core Processor (RADV RAPHAEL_MENDOCINO) (radv 26.2.4)
+19896.218:017c:0180:info:vkd3d-proton:vkd3d_config_flags_init_once: VKD3D_CONFIG=''.
+19896.219:017c:0180:info:vkd3d-proton:vkd3d_get_vk_version: vkd3d-proton - applicationVersion: 3.2.0.
+19896.219:017c:0180:info:vkd3d-proton:vkd3d_instance_init: vkd3d-proton - build: 020fc9441762f67+ (v3.1-102-g020fc9441-GE-Proton(dirty)+).
+ADAPTER 1002:13c0 FLAGS 0x0 AMD Ryzen 9 9955HX 16-Core Processor (RADV RAPHAEL_MENDOCINO)
+MODULE d3d12.dll C:\windows\system32\d3d12.dll
+MODULE d3d12core.dll C:\windows\system32\d3d12core.dll
+MODULE dxgi.dll C:\windows\system32\dxgi.dll
+
+[ge-nvidia-default]
+info:  Found device: NVIDIA GeForce RTX 5060 Laptop GPU (NVIDIA 580.178.4)
+19872.508:00f4:00f8:info:vkd3d-proton:vkd3d_config_flags_init_once: VKD3D_CONFIG=''.
+19872.509:00f4:00f8:info:vkd3d-proton:vkd3d_get_vk_version: vkd3d-proton - applicationVersion: 3.2.0.
+19872.509:00f4:00f8:info:vkd3d-proton:vkd3d_instance_init: vkd3d-proton - build: 020fc9441762f67+ (v3.1-102-g020fc9441-GE-Proton(dirty)+).
+ADAPTER 10de:2d59 FLAGS 0x0 NVIDIA GeForce RTX 5060 Laptop GPU
+MODULE d3d12.dll C:\windows\system32\d3d12.dll
+MODULE d3d12core.dll C:\windows\system32\d3d12core.dll
+MODULE dxgi.dll C:\windows\system32\dxgi.dll
+
+[ge-nvidia-capture]
+info:  Found device: NVIDIA GeForce RTX 5060 Laptop GPU (NVIDIA 580.178.4)
+19873.311:0194:0198:info:vkd3d-proton:vkd3d_config_flags_init_once: VKD3D_CONFIG=''.
+19873.312:0194:0198:info:vkd3d-proton:vkd3d_get_vk_version: vkd3d-proton - applicationVersion: 3.2.0.
+19873.312:0194:0198:info:vkd3d-proton:vkd3d_instance_init: vkd3d-proton - build: 020fc9441762f67+ (v3.1-102-g020fc9441-GE-Proton(dirty)+).
+ADAPTER 10de:2d59 FLAGS 0x0 NVIDIA GeForce RTX 5060 Laptop GPU
+MODULE d3d12.dll C:\windows\system32\d3d12.dll
+MODULE d3d12core.dll C:\windows\system32\d3d12core.dll
+MODULE dxgi.dll C:\windows\system32\dxgi.dll
+
+[v31-radeon-default]
+info:  Found device: AMD Ryzen 9 9955HX 16-Core Processor (RADV RAPHAEL_MENDOCINO) (radv 26.2.4)
+19896.784:00f4:00f8:info:vkd3d-proton:vkd3d_config_flags_init_once: VKD3D_CONFIG=''.
+19896.784:00f4:00f8:info:vkd3d-proton:vkd3d_get_vk_version: vkd3d-proton - applicationVersion: 3.1.0.
+19896.784:00f4:00f8:info:vkd3d-proton:vkd3d_instance_init: vkd3d-proton - build: 4522cc1a8b1347f.
+ADAPTER 1002:13c0 FLAGS 0x0 AMD Ryzen 9 9955HX 16-Core Processor (RADV RAPHAEL_MENDOCINO)
+MODULE d3d12.dll C:\windows\system32\d3d12.dll
+MODULE d3d12core.dll C:\windows\system32\d3d12core.dll
+MODULE dxgi.dll C:\windows\system32\dxgi.dll
+
+[v31-radeon-capture]
+info:  Found device: AMD Ryzen 9 9955HX 16-Core Processor (RADV RAPHAEL_MENDOCINO) (radv 26.2.4)
+19897.072:017c:0180:info:vkd3d-proton:vkd3d_config_flags_init_once: VKD3D_CONFIG=''.
+19897.072:017c:0180:info:vkd3d-proton:vkd3d_get_vk_version: vkd3d-proton - applicationVersion: 3.1.0.
+19897.072:017c:0180:info:vkd3d-proton:vkd3d_instance_init: vkd3d-proton - build: 4522cc1a8b1347f.
+ADAPTER 1002:13c0 FLAGS 0x0 AMD Ryzen 9 9955HX 16-Core Processor (RADV RAPHAEL_MENDOCINO)
+MODULE d3d12.dll C:\windows\system32\d3d12.dll
+MODULE d3d12core.dll C:\windows\system32\d3d12core.dll
+MODULE dxgi.dll C:\windows\system32\dxgi.dll
+
+[v31-nvidia-default]
+info:  Found device: NVIDIA GeForce RTX 5060 Laptop GPU (NVIDIA 580.178.4)
+19874.637:00f4:00f8:info:vkd3d-proton:vkd3d_config_flags_init_once: VKD3D_CONFIG=''.
+19874.637:00f4:00f8:info:vkd3d-proton:vkd3d_get_vk_version: vkd3d-proton - applicationVersion: 3.1.0.
+19874.637:00f4:00f8:info:vkd3d-proton:vkd3d_instance_init: vkd3d-proton - build: 4522cc1a8b1347f.
+ADAPTER 10de:2d59 FLAGS 0x0 NVIDIA GeForce RTX 5060 Laptop GPU
+MODULE d3d12.dll C:\windows\system32\d3d12.dll
+MODULE d3d12core.dll C:\windows\system32\d3d12core.dll
+MODULE dxgi.dll C:\windows\system32\dxgi.dll
+
+[v31-nvidia-capture]
+info:  Found device: NVIDIA GeForce RTX 5060 Laptop GPU (NVIDIA 580.178.4)
+19875.479:0194:0198:info:vkd3d-proton:vkd3d_config_flags_init_once: VKD3D_CONFIG=''.
+19875.480:0194:0198:info:vkd3d-proton:vkd3d_get_vk_version: vkd3d-proton - applicationVersion: 3.1.0.
+19875.480:0194:0198:info:vkd3d-proton:vkd3d_instance_init: vkd3d-proton - build: 4522cc1a8b1347f.
+ADAPTER 10de:2d59 FLAGS 0x0 NVIDIA GeForce RTX 5060 Laptop GPU
+MODULE d3d12.dll C:\windows\system32\d3d12.dll
+MODULE d3d12core.dll C:\windows\system32\d3d12core.dll
+MODULE dxgi.dll C:\windows\system32\dxgi.dll
