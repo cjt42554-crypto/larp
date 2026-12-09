@@ -1,0 +1,9 @@
+adapter	revision	shape	vkd3d_id	fma	fmul	fadd	fsub	fabs	ord_lt	select
+radeon	reference	dependent	924601945905491c	64	2	64	256	64	0	517
+radeon	reference	independent	083c3402e8e0b401	64	2	64	256	64	0	517
+radeon	ordered	dependent	96425a3a4a4187bb	64	2	0	128	130	64	645
+radeon	ordered	independent	92b5aaffb7fe85f4	64	2	0	128	130	64	645
+nvidia	reference	dependent	c316cba1a15aa8b4	64	2	64	256	64	0	515
+nvidia	reference	independent	933cf070a96e64ab	64	2	64	256	64	0	515
+nvidia	ordered	dependent	2934f0f885f1af13	64	2	0	128	130	64	643
+nvidia	ordered	independent	7a0d2240847d8e6a	64	2	0	128	130	64	643

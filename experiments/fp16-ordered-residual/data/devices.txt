@@ -1,0 +1,39 @@
+Physical timing devices
+
+AMD 1002:13c0, RADV RAPHAEL_MENDOCINO, Mesa 26.2.4
+DXGI software flags 0x0, WaveLaneCountMin=32 and WaveLaneCountMax=64
+RADV NIR diagnostic: api_subgroup_size=64, min_subgroup_size=64, max_subgroup_size=64
+D3D12 queue timestamp frequency 100000000 Hz
+Timed launch groups=512, threads=64, packed FP16 FMA per thread=32
+
+NVIDIA 10de:2d59, GeForce RTX 5060 Laptop GPU, driver 580.178.04
+DXGI software flags 0x0, WaveLaneCountMin=32 and WaveLaneCountMax=32
+D3D12 queue timestamp frequency 1000000000 Hz
+Timed launch groups=1024, threads=32, packed FP16 FMA per thread=32
+
+GE-Proton 11-16 and VKD3D-Proton 020fc9441762f67+ on both devices.
+All eight timing DXIL containers validate and have WaveSize=64 or WaveSize=32
+as appropriate, with a live waveGetLaneIndex in the output address.
+
+Untimed readback SHA-256
+
+Every result checked 32,768 addresses of four little-endian dwords each
+after clearing the buffer to a sentinel. Baseline and candidate outputs
+matched the exact binary16 oracle and each other on both devices.
+
+8610b85449013dd1d13ada9e50a303a9bcd1df68b082ef17a00ab29a2ca746e4  dependent chain
+7edb98b679288d1839e84fbbe6f70a18a3d168c1667402e2c61ec12ddcba77b4  independent accumulators
+
+Source provenance
+
+Public main: c63f5980c2b0a03781ec5b8a0fb6079ca1138ec4
+Public PR head: 11f4b76bfd87e1c6b56855521bc1007c8aa5037b
+Stable PR patch ID: 735e0b2426e238af4bd60bf5a8e22ee6ca38b8a7
+Measured local replay: a557e21a4f34e14f40a1d75dbaa6e3c96ad8c4b9
+Reconstructed reference lower.rs blob: 548145ab25b3b4220eba7b26b19cfb12878bccf0
+Reconstructed candidate lower.rs blob: 8ba072a36e204cfc7bbb954390a8ab8249bcc20f
+Patch used for the measurement SHA-256: 8b9fcb57743b74a01c869984ec5b9cbf397c4f4db0233cff4c7b01b15773f6fb
+Included patch SHA-256: f6e40194bebe3737b39663417fcc7c0dfad1e7e35062d719c90dda14bcece0ff
+
+The patch files differ in the whitespace on two blank diff context lines.
+Both apply to the same lower.rs contents.

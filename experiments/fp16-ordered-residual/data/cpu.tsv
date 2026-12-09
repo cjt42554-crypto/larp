@@ -1,0 +1,9 @@
+suite	triples	finite	nonzero_residual	neg_zero_sum	pos_zero_sum	addend_first	abs_equal
+issue	3	3	3	0	0	0	0
+specials	8000	2744	736	26	122	1664	192
+midpoint	6144	6144	1664	0	0	0	0
+exact_product	1008	1008	256	0	8	72	16
+random_full	24000	21780	12179	0	0	10632	0
+random_moderate	24000	24000	4509	0	0	11226	0
+extra_full	1000000	909237	510979	0	0	442536	0
+half_boundaries	23400	23400	7820	58	322	14208	528
