@@ -1,0 +1,17 @@
+run	shape	profile	upstream_us	structured_us	median_delta_pct	p10_delta_pct	p90_delta_pct
+nvidia-0	dependent	finite	7.936	12.032	51.613	44.714	59.478
+nvidia-0	dependent	snan	7.952	14.112	77.823	76.707	114.977
+nvidia-0	throughput	finite	7.968	10.048	31.366	25.200	60.205
+nvidia-0	throughput	snan	7.936	14.080	77.419	72.896	90.419
+nvidia-1	dependent	finite	7.968	12.048	51.406	44.806	58.354
+nvidia-1	dependent	snan	7.968	14.112	77.108	76.655	115.043
+nvidia-1	throughput	finite	7.952	10.016	33.027	25.703	60.476
+nvidia-1	throughput	snan	7.936	14.112	77.108	72.863	90.715
+radeon-0	dependent	finite	157.680	148.280	-5.983	-7.913	-4.464
+radeon-0	dependent	snan	173.360	272.760	58.193	53.668	63.950
+radeon-0	throughput	finite	149.540	140.320	-6.190	-7.037	-6.056
+radeon-0	throughput	snan	150.100	244.260	62.030	56.589	66.485
+radeon-1	dependent	finite	182.480	171.600	-5.971	-6.350	-4.006
+radeon-1	dependent	snan	200.100	316.340	58.173	55.181	66.135
+radeon-1	throughput	finite	173.980	163.800	-6.167	-6.309	-2.859
+radeon-1	throughput	snan	182.180	292.100	62.076	56.809	66.466

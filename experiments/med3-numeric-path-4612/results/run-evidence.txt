@@ -1,0 +1,35 @@
+[nvidia-0]
+info:  Found device: NVIDIA GeForce RTX 5060 Laptop GPU (NVIDIA 580.178.4)
+DEVICE 10de:2d59 flags=0x0 wave_min=32 wave_max=32
+RESULT throughput-finite frequency=1000000000 verified_lanes_per_variant=65536
+RESULT dependent-finite frequency=1000000000 verified_lanes_per_variant=65536
+RESULT throughput-snan frequency=1000000000 verified_lanes_per_variant=65536
+RESULT dependent-snan frequency=1000000000 verified_lanes_per_variant=65536
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 136 filtered out; finished in 2.35s
+
+[nvidia-1]
+info:  Found device: NVIDIA GeForce RTX 5060 Laptop GPU (NVIDIA 580.178.4)
+DEVICE 10de:2d59 flags=0x0 wave_min=32 wave_max=32
+RESULT throughput-finite frequency=1000000000 verified_lanes_per_variant=65536
+RESULT dependent-finite frequency=1000000000 verified_lanes_per_variant=65536
+RESULT throughput-snan frequency=1000000000 verified_lanes_per_variant=65536
+RESULT dependent-snan frequency=1000000000 verified_lanes_per_variant=65536
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 136 filtered out; finished in 2.05s
+
+[radeon-0]
+info:  Found device: AMD Ryzen 9 9955HX 16-Core Processor (RADV RAPHAEL_MENDOCINO) (radv 26.2.4)
+DEVICE 1002:13c0 flags=0x0 wave_min=32 wave_max=64
+RESULT throughput-finite frequency=100000000 verified_lanes_per_variant=65536
+RESULT dependent-finite frequency=100000000 verified_lanes_per_variant=65536
+RESULT throughput-snan frequency=100000000 verified_lanes_per_variant=65536
+RESULT dependent-snan frequency=100000000 verified_lanes_per_variant=65536
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 136 filtered out; finished in 0.97s
+
+[radeon-1]
+info:  Found device: AMD Ryzen 9 9955HX 16-Core Processor (RADV RAPHAEL_MENDOCINO) (radv 26.2.4)
+DEVICE 1002:13c0 flags=0x0 wave_min=32 wave_max=64
+RESULT throughput-finite frequency=100000000 verified_lanes_per_variant=65536
+RESULT dependent-finite frequency=100000000 verified_lanes_per_variant=65536
+RESULT throughput-snan frequency=100000000 verified_lanes_per_variant=65536
+RESULT dependent-snan frequency=100000000 verified_lanes_per_variant=65536
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 136 filtered out; finished in 0.94s

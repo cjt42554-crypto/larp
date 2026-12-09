@@ -1,0 +1,5 @@
+run	pci	wave_min	wave_max
+nvidia-0	10de:2d59	32	32
+nvidia-1	10de:2d59	32	32
+radeon-0	1002:13c0	32	64
+radeon-1	1002:13c0	32	64
