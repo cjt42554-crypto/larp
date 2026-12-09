@@ -1,0 +1,36 @@
+name: Larp guest FP32 multiply-add on Microsoft WARP
+on:
+  push:
+    branches: [verification/windows-guest-precise-fma-4565]
+permissions:
+  contents: read
+jobs:
+  warp:
+    name: Native WARP ${{ matrix.role }}
+    runs-on: windows-latest
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - role: baseline
+            sha: aad75b9e7399280b8c1227e45706cc50b20812e0
+          - role: candidate
+            sha: 0f8ee0a1dc7eb77f44d06e1cacd9aa663c3fa449
+    env:
+      CARGO_TERM_COLOR: never
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          path: harness
+          persist-credentials: false
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          ref: ${{ matrix.sha }}
+          path: source
+          persist-credentials: false
+      - name: Translate guest arithmetic and execute on native WARP
+        shell: pwsh
+        env:
+          LARP_PROBE_SHA: ${{ matrix.sha }}
+        run: ./harness/.github/verification/guest-precise-fma/run-guest.ps1 source
