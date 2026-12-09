@@ -1,0 +1,10 @@
+DEVICE 1002:13c0 wave_min=32 wave_max=64 groups=2048 threads=128 rays=16 first=3
+FREQ timestamp_hz=100000000
+COMPLETE wave32-constant-zero
+FREQ timestamp_hz=100000000
+COMPLETE wave32-dynamic
+FREQ timestamp_hz=100000000
+COMPLETE wave64-constant-zero
+FREQ timestamp_hz=100000000
+COMPLETE wave64-dynamic
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 125 filtered out; finished in 0.66s
