@@ -1,0 +1,10 @@
+__pycache__/
+target/
+baseline/
+cursor/
+*.bin
+*.wav
+*.pcm
+voicebench-baseline
+voicebench-cursor
+build-*.jsonl
