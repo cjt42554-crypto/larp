@@ -1,0 +1,16 @@
+test heaps::heap_recovery_fixture::injected_transient_oom_then_retry ... DEVICE 1414:008c software=true
+CALL initial_oom elapsed_us=156 present=false injected=1 driver=0
+CALL immediate_card_retry elapsed_us=195 present=false injected=1 driver=0
+CALL first_other_kind elapsed_us=208 present=false injected=2 driver=0
+CALL eligible_card_retry elapsed_us=1101615 present=true injected=2 driver=1
+CALL eligible_other_kind_retry elapsed_us=1101629 present=false injected=2 driver=1
+CALL existing_heap_fit elapsed_us=1101765 present=true injected=2 driver=1
+CALL real_placed_buffer elapsed_us=1101873 present=true injected=2 driver=1
+TEARDOWN released=1 held=0
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 489 filtered out; finished in 1.18s
+test heaps::heap_recovery_fixture::existing_fit_survives_transient_oom ... DEVICE 1414:008c software=true
+CALL one_heap_full elapsed_us=582 present=true injected=0 driver=1
+CALL oom_after_heap_full elapsed_us=613 present=false injected=1 driver=1
+CALL existing_fit_during_refusal elapsed_us=642 present=true injected=1 driver=1
+TEARDOWN released=1 held=0
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 489 filtered out; finished in 0.01s

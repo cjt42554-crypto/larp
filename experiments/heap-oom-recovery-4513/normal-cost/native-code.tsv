@@ -1,0 +1,3 @@
+variant	executable_sha256	take_stack_bytes	indexed_pool_stride_bytes
+base	63891da03277713f985e2280f2945aa66c55b77ba8328959b551d17b319ccd7b	264	32
+candidate	8a316d77fb969714577f28f2b37da8a047efc827438d63e3e9e2088b4f40d171	328	48

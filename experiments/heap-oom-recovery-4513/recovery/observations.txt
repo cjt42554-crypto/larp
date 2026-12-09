@@ -1,0 +1,101 @@
+[baseline-nvidia injected_transient_oom_then_retry]
+20213.614:00f4:017c:info:vkd3d-proton:vkd3d_instance_init: vkd3d-proton - build: 020fc9441762f67+ (v3.1-102-g020fc9441-GE-Proton(dirty)+).
+DEVICE 10de:2d59 software=false
+HEAP attempt=1 kind=0 bytes=134217728 source=injected hr=0x8007000e
+CALL initial_oom elapsed_us=36 present=false injected=1 driver=0
+CALL immediate_card_retry elapsed_us=56 present=false injected=1 driver=0
+HEAP attempt=2 kind=1 bytes=134217728 source=injected hr=0x887a0004
+CALL first_other_kind elapsed_us=74 present=false injected=2 driver=0
+CALL eligible_card_retry elapsed_us=1100241 present=false injected=2 driver=0
+CALL eligible_other_kind_retry elapsed_us=1100312 present=false injected=2 driver=0
+TEARDOWN released=0 held=0
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 486 filtered out; finished in 2.00s
+
+[baseline-nvidia existing_fit_survives_transient_oom]
+20215.792:0190:01dc:info:vkd3d-proton:vkd3d_instance_init: vkd3d-proton - build: 020fc9441762f67+ (v3.1-102-g020fc9441-GE-Proton(dirty)+).
+DEVICE 10de:2d59 software=false
+HEAP attempt=1 kind=0 bytes=134217728 source=driver hr=0x00000000 object=true
+CALL one_heap_full elapsed_us=2098 present=true injected=0 driver=1
+HEAP attempt=2 kind=0 bytes=134217728 source=injected hr=0x8007000e
+CALL oom_after_heap_full elapsed_us=2148 present=false injected=1 driver=1
+CALL existing_fit_during_refusal elapsed_us=2168 present=true injected=1 driver=1
+TEARDOWN released=1 held=0
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 486 filtered out; finished in 0.82s
+
+[baseline-radeon injected_transient_oom_then_retry]
+20219.964:02e0:0344:info:vkd3d-proton:vkd3d_instance_init: vkd3d-proton - build: 020fc9441762f67+ (v3.1-102-g020fc9441-GE-Proton(dirty)+).
+DEVICE 1002:13c0 software=false
+HEAP attempt=1 kind=0 bytes=134217728 source=injected hr=0x8007000e
+CALL initial_oom elapsed_us=25 present=false injected=1 driver=0
+CALL immediate_card_retry elapsed_us=35 present=false injected=1 driver=0
+HEAP attempt=2 kind=1 bytes=134217728 source=injected hr=0x887a0004
+CALL first_other_kind elapsed_us=51 present=false injected=2 driver=0
+CALL eligible_card_retry elapsed_us=1100332 present=false injected=2 driver=0
+CALL eligible_other_kind_retry elapsed_us=1100433 present=false injected=2 driver=0
+TEARDOWN released=0 held=0
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 486 filtered out; finished in 1.21s
+
+[baseline-radeon existing_fit_survives_transient_oom]
+20221.380:0358:03bc:info:vkd3d-proton:vkd3d_instance_init: vkd3d-proton - build: 020fc9441762f67+ (v3.1-102-g020fc9441-GE-Proton(dirty)+).
+DEVICE 1002:13c0 software=false
+HEAP attempt=1 kind=0 bytes=134217728 source=driver hr=0x00000000 object=true
+CALL one_heap_full elapsed_us=181 present=true injected=0 driver=1
+HEAP attempt=2 kind=0 bytes=134217728 source=injected hr=0x8007000e
+CALL oom_after_heap_full elapsed_us=202 present=false injected=1 driver=1
+CALL existing_fit_during_refusal elapsed_us=216 present=true injected=1 driver=1
+TEARDOWN released=1 held=0
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 486 filtered out; finished in 0.09s
+
+[fixed-nvidia injected_transient_oom_then_retry]
+20216.847:01f0:0254:info:vkd3d-proton:vkd3d_instance_init: vkd3d-proton - build: 020fc9441762f67+ (v3.1-102-g020fc9441-GE-Proton(dirty)+).
+DEVICE 10de:2d59 software=false
+HEAP attempt=1 kind=0 bytes=134217728 source=injected hr=0x8007000e
+CALL initial_oom elapsed_us=27 present=false injected=1 driver=0
+CALL immediate_card_retry elapsed_us=43 present=false injected=1 driver=0
+HEAP attempt=2 kind=1 bytes=134217728 source=injected hr=0x887a0004
+CALL first_other_kind elapsed_us=68 present=false injected=2 driver=0
+HEAP attempt=3 kind=0 bytes=134217728 source=driver hr=0x00000000 object=true
+CALL eligible_card_retry elapsed_us=1102167 present=true injected=2 driver=1
+CALL eligible_other_kind_retry elapsed_us=1102202 present=false injected=2 driver=1
+CALL existing_heap_fit elapsed_us=1102239 present=true injected=2 driver=1
+CALL real_placed_buffer elapsed_us=1102272 present=true injected=2 driver=1
+TEARDOWN released=1 held=0
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 489 filtered out; finished in 1.91s
+
+[fixed-nvidia existing_fit_survives_transient_oom]
+20218.987:0268:02cc:info:vkd3d-proton:vkd3d_instance_init: vkd3d-proton - build: 020fc9441762f67+ (v3.1-102-g020fc9441-GE-Proton(dirty)+).
+DEVICE 10de:2d59 software=false
+HEAP attempt=1 kind=0 bytes=134217728 source=driver hr=0x00000000 object=true
+CALL one_heap_full elapsed_us=2380 present=true injected=0 driver=1
+HEAP attempt=2 kind=0 bytes=134217728 source=injected hr=0x8007000e
+CALL oom_after_heap_full elapsed_us=2424 present=false injected=1 driver=1
+CALL existing_fit_during_refusal elapsed_us=2440 present=true injected=1 driver=1
+TEARDOWN released=1 held=0
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 489 filtered out; finished in 0.81s
+
+[fixed-radeon injected_transient_oom_then_retry]
+20221.682:03d0:0418:info:vkd3d-proton:vkd3d_instance_init: vkd3d-proton - build: 020fc9441762f67+ (v3.1-102-g020fc9441-GE-Proton(dirty)+).
+DEVICE 1002:13c0 software=false
+HEAP attempt=1 kind=0 bytes=134217728 source=injected hr=0x8007000e
+CALL initial_oom elapsed_us=22 present=false injected=1 driver=0
+CALL immediate_card_retry elapsed_us=33 present=false injected=1 driver=0
+HEAP attempt=2 kind=1 bytes=134217728 source=injected hr=0x887a0004
+CALL first_other_kind elapsed_us=47 present=false injected=2 driver=0
+HEAP attempt=3 kind=0 bytes=134217728 source=driver hr=0x00000000 object=true
+CALL eligible_card_retry elapsed_us=1100765 present=true injected=2 driver=1
+CALL eligible_other_kind_retry elapsed_us=1100785 present=false injected=2 driver=1
+CALL existing_heap_fit elapsed_us=1100816 present=true injected=2 driver=1
+CALL real_placed_buffer elapsed_us=1100854 present=true injected=2 driver=1
+TEARDOWN released=1 held=0
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 489 filtered out; finished in 1.20s
+
+[fixed-radeon existing_fit_survives_transient_oom]
+20223.089:0430:047c:info:vkd3d-proton:vkd3d_instance_init: vkd3d-proton - build: 020fc9441762f67+ (v3.1-102-g020fc9441-GE-Proton(dirty)+).
+DEVICE 1002:13c0 software=false
+HEAP attempt=1 kind=0 bytes=134217728 source=driver hr=0x00000000 object=true
+CALL one_heap_full elapsed_us=195 present=true injected=0 driver=1
+HEAP attempt=2 kind=0 bytes=134217728 source=injected hr=0x8007000e
+CALL oom_after_heap_full elapsed_us=244 present=false injected=1 driver=1
+CALL existing_fit_during_refusal elapsed_us=259 present=true injected=1 driver=1
+TEARDOWN released=1 held=0
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 489 filtered out; finished in 0.09s

@@ -1,0 +1,8 @@
+adapter=1002:13c0
+cpu=31
+pairs=32
+steps=100000
+warmups=4
+max_simultaneous_bytes=268435456
+second_executable=base
+first_worker=base
