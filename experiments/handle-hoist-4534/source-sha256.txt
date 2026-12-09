@@ -1,0 +1,3 @@
+198da7688f8e33b8cfba4fc8da367d0803025b151cb5588f9f1744b7c86b99dc  Cargo.lock
+e7afb70865a8ab1c811602c46cfbd3574263a5c6c612c401c59aad735287d8f2  crates/larp-shader/src/emit/bitcode/opt.rs
+f4841df3ca9ba431e277eaa88c22d15fd89fc961d9460bca02e94bb8e78d0193  crates/larp-shader/src/emit/mod.rs

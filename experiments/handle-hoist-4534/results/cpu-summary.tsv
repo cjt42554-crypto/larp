@@ -1,0 +1,17 @@
+suite	case	wave	off_B	on_B	same_bytes	off_uniform	on_uniform	off_nonuniform	on_nonuniform	off_first_us	on_first_us	paired_first_delta_pct	off_warm_us	on_warm_us	paired_warm_delta_pct
+audit	diamond-nonuniform	32	2328	2328	True	0	0	2	2	68.74	68.83	0.3	19.38	19.41	0.0
+audit	diamond-nonuniform	64	2328	2328	True	0	0	2	2	68.67	68.01	-1.3	19.39	19.46	0.6
+audit	diamond-uniform	32	2468	2420	False	2	1	0	0	71.18	84.31	14.9	20.99	23.98	14.2
+audit	diamond-uniform	64	2468	2420	False	2	1	0	0	71.2	80.91	14.5	20.98	24.01	14.5
+audit	loop-invariant	32	2428	2428	False	1	1	0	0	66.86	75.79	13.6	19.72	22.05	11.8
+audit	loop-invariant	64	2428	2428	False	1	1	0	0	67.11	76.38	13.2	19.74	22.06	11.9
+audit	loop-mixed	32	2680	2680	False	2	2	1	1	76.3	88.72	15.8	23.08	26.12	12.9
+audit	loop-mixed	64	2680	2680	False	2	2	1	1	76.94	87.99	15.5	23.13	26.15	13.0
+audit	tile8	32	3116	3076	False	2	1	0	0	88.04	98.56	11.8	29.12	32.41	11.2
+audit	tile8	64	3120	3080	False	2	1	0	0	87.51	98.79	11.7	28.96	32.5	12.2
+audit-native	native-diamond	32	2688	2688	True	2	2	0	0	173.69	182.68	5.4	38.43	41.67	10.2
+audit-native	native-diamond	64	2688	2688	True	2	2	0	0	178.85	186.56	2.6	38.29	41.37	8.9
+audit-native	native-loop	32	2484	2484	True	1	1	0	0	174.45	191.04	2.7	36.59	38.66	5.4
+audit-native	native-loop	64	2484	2484	True	1	1	0	0	182.72	181.9	-3.7	35.49	37.15	4.6
+audit-native	native-tile8	32	3432	3432	True	2	2	0	0	218.34	228.15	1.9	63.57	66.72	5.7
+audit-native	native-tile8	64	3432	3432	True	2	2	0	0	212.14	226.04	4.7	63.62	67.3	6.0

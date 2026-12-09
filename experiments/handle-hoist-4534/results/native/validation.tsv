@@ -1,0 +1,13 @@
+file	result	diagnostic
+native-diamond-w32-opt127.dxil	0	Validation succeeded.
+native-diamond-w32-opt255.dxil	0	Validation succeeded.
+native-diamond-w64-opt127.dxil	0	Validation succeeded.
+native-diamond-w64-opt255.dxil	0	Validation succeeded.
+native-loop-w32-opt127.dxil	0	Validation succeeded.
+native-loop-w32-opt255.dxil	0	Validation succeeded.
+native-loop-w64-opt127.dxil	0	Validation succeeded.
+native-loop-w64-opt255.dxil	0	Validation succeeded.
+native-tile8-w32-opt127.dxil	0	Validation succeeded.
+native-tile8-w32-opt255.dxil	0	Validation succeeded.
+native-tile8-w64-opt127.dxil	0	Validation succeeded.
+native-tile8-w64-opt255.dxil	0	Validation succeeded.

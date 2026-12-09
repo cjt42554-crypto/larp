@@ -1,0 +1,6 @@
+test_methods=17
+mask=127 finals=61 attempts=61 unique=31 bytes_repeated=164168 bytes_unique=85168 outputs_with_moves=0 moved_handles=0 valid=31 invalid=0
+mask=255 finals=61 attempts=61 unique=31 bytes_repeated=164168 bytes_unique=85168 outputs_with_moves=2 moved_handles=4 valid=31 invalid=0
+changed_finals=2 validation_union=33
+heap_atomics_go_typed_through_integer_views_and_raw_elsewhere	0	3020	3020	2
+heap_atomics_go_typed_through_integer_views_and_raw_elsewhere	2	3036	3036	2

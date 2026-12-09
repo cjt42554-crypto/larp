@@ -1,0 +1,13 @@
+adapter	case	words	writes	sentinels	mismatches
+radeon	diamond-uniform	768	768	0	0
+radeon	diamond-nonuniform	768	768	0	0
+radeon	loop-invariant	12288	4608	7680	0
+radeon	loop-mixed	12288	4608	7680	0
+radeon	tile8	768	768	0	0
+radeon	region-uniform	64	64	0	0
+nvidia	diamond-uniform	256	256	0	0
+nvidia	diamond-nonuniform	256	256	0	0
+nvidia	loop-invariant	4096	1536	2560	0
+nvidia	loop-mixed	4096	1536	2560	0
+nvidia	tile8	256	256	0	0
+nvidia	region-uniform	64	64	0	0

@@ -1,0 +1,5 @@
+fixture	mask	heap_calls	heap_blocks	annotations	U32_annotation_block	I32_annotation_block
+add	127	2	entry,48	8	40	44
+add	255	2	entry,48	8	entry	entry
+compare_exchange	127	2	entry,48	8	40	44
+compare_exchange	255	2	entry,48	8	entry	entry
