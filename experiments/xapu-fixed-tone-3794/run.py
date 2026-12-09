@@ -108,7 +108,7 @@ def main():
     print(host, end="", flush=True)
     archive = out / "fixture.tar"
     subprocess.run(
-        ["git", "-C", str(args.evidence), "archive", "--format=tar", f"--output={archive}", EVIDENCE, PACKAGE.as_posix()],
+        ["git", "-C", str(args.evidence), "-c", "core.autocrlf=false", "archive", "--format=tar", f"--output={archive}", EVIDENCE, PACKAGE.as_posix()],
         check=True,
     )
     shutil.unpack_archive(archive, out)
