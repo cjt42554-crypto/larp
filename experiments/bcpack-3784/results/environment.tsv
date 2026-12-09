@@ -1,0 +1,4 @@
+tool	version
+rustc	rustc 1.99.1 (58cf8f9c3 2026-10-13)
+qemu	qemu-x86_64 version 10.2.1 (Debian 1:10.2.1+ds-1ubuntu3.4)
+system	Linux x86_64

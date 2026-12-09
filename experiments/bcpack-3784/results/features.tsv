@@ -1,0 +1,4 @@
+run	avx2	bmi1	popcnt	lzcnt
+native	true	true	true	true
+qemu-avx2-on	true	true	true	true
+qemu-avx2-off	false	true	true	true
