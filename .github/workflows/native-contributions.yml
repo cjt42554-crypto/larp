@@ -1,0 +1,51 @@
+name: Native Windows contribution checks
+on:
+  push:
+    branches: [verification/windows-contributions-20261209]
+permissions:
+  contents: read
+jobs:
+  windows:
+    name: ${{ matrix.name }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: "4499 pipeline headroom"
+            sha: 4ab43c8abd1de0a74a3cc0cd856bf7142ede9a9e
+          - name: "4516 stereo fixture"
+            sha: 8de22307a21a3a2e75461f6c06ce7e3582e39877
+          - name: "4524 WARP adapter"
+            sha: d8c422fa3f5a03ae8d284dbbf27d79c720ee01cb
+    runs-on: windows-latest
+    timeout-minutes: 40
+    env:
+      CARGO_TERM_COLOR: never
+      RUST_BACKTRACE: '1'
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          ref: ${{ matrix.sha }}
+          persist-credentials: false
+      - name: Verify checkout and compiler
+        id: verify
+        env:
+          EXPECTED_COMMIT: ${{ matrix.sha }}
+        run: |
+          if ((git rev-parse HEAD) -ne $env:EXPECTED_COMMIT) { throw "Unexpected checkout" }
+          git log -1 --format="%H %s"
+          rustc -Vv
+      - name: Run workspace unit and documentation tests
+        run: cargo test --locked --workspace
+      - name: Check legacy PSO blob scoping
+        if: ${{ !cancelled() && steps.verify.outcome == 'success' }}
+        run: cargo test --locked -p larp-gpu --lib legacy_windows_blobs_are_ignored_and_incomplete_identity_reuses_only_memory
+      - name: Check diagnostics feature build
+        if: ${{ !cancelled() && steps.verify.outcome == 'success' }}
+        run: cargo check --locked --workspace --features diagnostics
+      - name: Run shader tests with diagnostics
+        if: ${{ !cancelled() && steps.verify.outcome == 'success' }}
+        run: cargo test --locked -p larp-shader --features diagnostics
+      - name: Build release binary
+        if: ${{ !cancelled() && steps.verify.outcome == 'success' }}
+        run: cargo build --locked --release -p larp
