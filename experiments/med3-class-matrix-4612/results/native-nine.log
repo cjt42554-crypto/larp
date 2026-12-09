@@ -1,0 +1,7 @@
+HIP 70152801, AMD Ryzen 9 9955HX 16-Core Processor, 0000:05:00.0 AMD 1002:13c0
+w32-i0-x0-d0-set0: MODE=000000c0 ieee/dx10/denorm=(0, 0, 0) lane span=0..31
+w32-i1-x0-d0-set1: MODE=000002c0 ieee/dx10/denorm=(1, 0, 0) lane span=0..31
+w64-i0-x0-d0-set0: MODE=000000c0 ieee/dx10/denorm=(0, 0, 0) lane span=0..63
+w64-i1-x0-d0-set1: MODE=000002c0 ieee/dx10/denorm=(1, 0, 0) lane span=0..63
+4 code objects × 64 ordered inputs
+Both full wave lane patterns, fixed MODE bits, and all nine expectation classes verified.

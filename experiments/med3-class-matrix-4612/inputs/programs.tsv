@@ -1,0 +1,4 @@
+shape	words	assembly
+dynamic	ba800901 00000000 bf800007 d5570000 040e0501	s_setreg_imm32_b32 hwreg(HW_REG_MODE, 4, 2), 0 | s_nop 7 | v_med3_f32 v0, v1, v2, v3
+zero-first	ba800901 00000000 bf800007 7e0802ff 80000000 d5570000 02020901	s_setreg_imm32_b32 hwreg(HW_REG_MODE, 4, 2), 0 | s_nop 7 | v_mov_b32 v4, 0x80000000 | v_med3_f32 v0, v1, v4, 0
+zero-last	ba800901 00000000 bf800007 7e0802ff 80000000 d5570000 04050104	s_setreg_imm32_b32 hwreg(HW_REG_MODE, 4, 2), 0 | s_nop 7 | v_mov_b32 v4, 0x80000000 | v_med3_f32 v0, v4, 0, v1

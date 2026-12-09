@@ -1,0 +1,17 @@
+device	guest_wave	ieee	shape	samples	base_matches	base_nan_class	base_zero_sign	base_finite_sign	base_infinity_sign	base_other_value	base_nan_bits_ignored	base_nan_quiet_bit_ignored	final_matches	final_nan_class	final_zero_sign	final_finite_sign	final_infinity_sign	final_other_value	final_nan_bits_ignored	final_nan_quiet_bit_ignored
+amd	32	0	dynamic	149	149	0	0	0	0	0	12	4	149	0	0	0	0	0	12	4
+amd	32	0	literal-zero-bounds	32	12	0	20	0	0	0	0	0	12	0	20	0	0	0	0	0
+amd	32	1	dynamic	149	121	18	4	4	2	0	10	2	149	0	0	0	0	0	0	0
+amd	32	1	literal-zero-bounds	32	14	2	16	0	0	0	0	0	16	0	16	0	0	0	0	0
+amd	64	0	dynamic	149	149	0	0	0	0	0	12	4	149	0	0	0	0	0	12	4
+amd	64	0	literal-zero-bounds	32	12	0	20	0	0	0	0	0	12	0	20	0	0	0	0	0
+amd	64	1	dynamic	149	121	18	4	4	2	0	10	2	149	0	0	0	0	0	0	0
+amd	64	1	literal-zero-bounds	32	14	2	16	0	0	0	0	0	16	0	16	0	0	0	0	0
+nv	32	0	dynamic	149	149	0	0	0	0	0	10	2	149	0	0	0	0	0	10	2
+nv	32	0	literal-zero-bounds	32	32	0	0	0	0	0	0	0	32	0	0	0	0	0	0	0
+nv	32	1	dynamic	149	121	18	4	4	2	0	10	0	149	0	0	0	0	0	0	0
+nv	32	1	literal-zero-bounds	32	28	2	2	0	0	0	0	0	32	0	0	0	0	0	0	0
+nv	64	0	dynamic	149	149	0	0	0	0	0	10	2	149	0	0	0	0	0	10	2
+nv	64	0	literal-zero-bounds	32	32	0	0	0	0	0	0	0	32	0	0	0	0	0	0	0
+nv	64	1	dynamic	149	121	18	4	4	2	0	10	0	149	0	0	0	0	0	0	0
+nv	64	1	literal-zero-bounds	32	28	2	2	0	0	0	0	0	32	0	0	0	0	0	0	0
