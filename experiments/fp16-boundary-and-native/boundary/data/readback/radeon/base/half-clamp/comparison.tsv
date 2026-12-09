@@ -1,0 +1,3 @@
+opcode	rounding	cases	arithmetic_checks	preserved_checks	low_mismatch	high_mismatch	preserved_mismatch	nan_bits_low	nan_bits_high
+v_fma_f16	rne	3305	211520	211520	0	0	0	0	0
+v_fma_f16	rtz	3305	211520	211520	0	0	0	0	0

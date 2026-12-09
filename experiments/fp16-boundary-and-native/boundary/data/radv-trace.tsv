@@ -1,0 +1,5 @@
+shape	variant	capture_id	api_wave	max_wave	min_wave	nir_if	aco_p_cbranch_z	disassembly_s_cbranch
+dependent	base	924601945905491c	64	64	64	0	0	0
+dependent	candidate	e1f44bfed0fdab06	64	64	64	64	128	0
+independent	base	083c3402e8e0b401	64	64	64	0	0	0
+independent	candidate	05bcb954a14ca2ae	64	64	64	64	128	0

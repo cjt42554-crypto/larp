@@ -1,0 +1,118 @@
+diff --git a/crates/larp-shader/src/emit/lower.rs b/crates/larp-shader/src/emit/lower.rs
+index 548145a..552f5f1 100644
+--- a/crates/larp-shader/src/emit/lower.rs
++++ b/crates/larp-shader/src/emit/lower.rs
+@@ -5209,10 +5209,48 @@ impl<'a> Lower<'a> {
+     /// Multiply two half inputs and add a third without losing the side of a half
+     /// rounding boundary. The product is exact in f32 (at most 22 significant
+     /// bits). TwoSum recovers the signed error of adding the two f32 terms.
+-    fn fused_half_sum(&mut self, a: V, b: V, addend: V) -> V {
+-        let c = self.cur;
+-        let product = self.s.m.bin(c, Bin::Mul, a, b);
++    fn fused_half_sum(&mut self, a: V, b: V, addend: V, omod: u8) -> V {
++        let entry = self.cur;
+         let sum = self.fmad(a, b, addend);
++        let bits = self.as_int(sum);
++
++        // A binary32 rounding cell can cross a half decision boundary only
++        // when its rounded point is that boundary. Power-of-two output
++        // scaling shifts the exponent without changing the low mantissa bits.
++        let exponent = [0, 1 << 23, 2 << 23, -(1 << 23)][usize::from(omod)];
++        let before_scale = |word: u32| word.wrapping_add_signed(-exponent);
++        let rtz = self.mode16 == Some(3);
++        let (first, last) = if rtz {
++            (0x3380_0000, 0x477f_e000) // 2^-24 and 65504
++        } else {
++            (0x3300_0000, 0x477f_f000) // 2^-25 and 65520
++        };
++        let abs_mask = self.s.m.i32(0x7fff_ffff);
++        let mag = self.s.m.bin(entry, Bin::And, bits, abs_mask);
++        let width = self.s.m.i32(last - first);
++        let first = self.s.m.i32(before_scale(first));
++        let from_first = self.s.m.bin(entry, Bin::Sub, mag, first);
++        let in_range = self.s.m.cmp(entry, pred::IULE, from_first, width);
++        let mask = self.s.m.i32(0x1fff);
++        let fraction = self.s.m.bin(entry, Bin::And, bits, mask);
++        let zero = self.s.m.i32(0);
++        // RTZ boundaries and all subnormal RNE boundaries end in thirteen
++        // zero bits. Normal RNE boundaries are midpoints with bit 12 set.
++        let tail = if rtz {
++            zero
++        } else {
++            let min_normal = self.s.m.i32(before_scale(0x3880_0000));
++            let normal = self.s.m.cmp(entry, pred::IUGE, mag, min_normal);
++            let midpoint = self.s.m.i32(0x1000);
++            self.s.m.select(entry, normal, midpoint, zero)
++        };
++        let on_grid = self.s.m.cmp(entry, pred::EQ, fraction, tail);
++        let needs_residual = self.s.m.bin(entry, Bin::And, in_range, on_grid);
++        let c = self.s.m.new_block();
++        let done = self.s.m.new_block();
++        self.s.m.terminate(entry, Term::CondBr(needs_residual, c, done));
++        self.cur = c;
++        let product = self.s.m.bin(c, Bin::Mul, a, b);
+         let addend_part = self.s.m.bin(c, Bin::Sub, sum, product);
+         let product_part = self.s.m.bin(c, Bin::Sub, sum, addend_part);
+         let product_error = self.s.m.bin(c, Bin::Sub, product, product_part);
+@@ -5221,7 +5259,6 @@ impl<'a> Lower<'a> {
+
+         // Round to odd before narrowing. For an inexact sum, set its low bit
+         // on the side toward the exact value. An already odd sum stays put.
+-        let bits = self.as_int(sum);
+         let error_bits = self.as_int(error);
+         let signs = self.s.m.bin(c, Bin::Xor, bits, error_bits);
+         let shift = self.s.m.i32(31);
+@@ -5234,7 +5271,11 @@ impl<'a> Lower<'a> {
+         // Ordered comparison also preserves the original result for infinities and NaNs.
+         let inexact = self.s.m.cmp(c, pred::OGT, magnitude, zero);
+         let result = self.s.m.select(c, inexact, odd, bits);
+-        self.as_float(result)
++        self.s.m.terminate(c, Term::Br(done));
++        let joined = self.s.m.phi(done, self.s.t.i32);
++        self.s.m.set_phi(joined, vec![(bits, entry), (result, c)]);
++        self.cur = done;
++        self.as_float(joined)
+     }
+
+     /// `r`, the host's quotient `1 / a` (within a few ULP), moved to the reciprocal rounded
+@@ -11932,7 +11973,7 @@ impl<'a> Lower<'a> {
+                 self.half_fsrc(inst, 2)?
+             };
+             let r = match name {
+-                "v_fma_f16" | "v_fmac_f16" => self.fused_half_sum(a, b, acc),
++                "v_fma_f16" | "v_fmac_f16" => self.fused_half_sum(a, b, acc, v.omod),
+                 "v_mad_f16" | "v_mac_f16" => self.fmad(a, b, acc),
+                 "v_max3_f16" => {
+                     let t = self.max_min(true, a, b);
+@@ -12187,10 +12228,10 @@ impl<'a> Lower<'a> {
+         if v.omod != 0 || !float && (v.clamp || v.neg != 0 || v.neg_hi != 0) {
+             return Err("modifiers on a packed integer operation");
+         }
+-        let c = self.cur;
+         let f32t = self.s.t.f32;
+         let mut halves = Vec::new();
+         for high in [false, true] {
++            let c = self.cur;
+             let mut xs = Vec::new();
+             for k in 0..n {
+                 let h = self.packed_src(inst, k, high, float)?;
+@@ -12214,7 +12255,7 @@ impl<'a> Lower<'a> {
+                     "mul_f16" => self.s.m.bin(c, Bin::Mul, xs[0], xs[1]),
+                     "min_f16" => self.max_min(false, xs[0], xs[1]),
+                     "max_f16" => self.max_min(true, xs[0], xs[1]),
+-                    _ => self.fused_half_sum(xs[0], xs[1], xs[2]),
++                    _ => self.fused_half_sum(xs[0], xs[1], xs[2], 0),
+                 };
+                 if v.clamp {
+                     f = self.unary(7, f);
+@@ -12267,8 +12308,9 @@ impl<'a> Lower<'a> {
+                 }
+             };
+             let m = self.s.m.i32(0xFFFF);
+-            halves.push(self.s.m.bin(c, Bin::And, r, m));
++            halves.push(self.s.m.bin(self.cur, Bin::And, r, m));
+         }
++        let c = self.cur;
+         let k16 = self.s.m.i32(16);
+         let hi = self.s.m.bin(c, Bin::Shl, halves[1], k16);
+         let r = self.s.m.bin(c, Bin::Or, halves[0], hi);

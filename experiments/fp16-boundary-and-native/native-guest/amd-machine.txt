@@ -1,0 +1,23 @@
+[baseline v_fma_f16-uniform-rne]
+v_mul_f16_e64 v0, s8, s9                                    ; d5350000 02001208
+v_add_f16_sdwa v1, s10, v0 dst_sel:WORD_0 dst_unused:UNUSED_PAD src0_sel:DWORD src1_sel:WORD_0 ; 640200f9 0486040a
+
+[baseline v_fmac_f16-uniform-rne]
+v_mul_f16_e64 v0, s8, s9                                    ; d5350000 02001208
+v_add_f16_sdwa v1, s10, v0 dst_sel:WORD_0 dst_unused:UNUSED_PAD src0_sel:DWORD src1_sel:WORD_0 ; 640200f9 0486040a
+
+[baseline v_pk_fma_f16-uniform-rne]
+v_mul_f16_e64 v0, s8, s9                                    ; d5350000 02001208
+v_mul_f16_sdwa v2, s8, s9 dst_sel:WORD_0 dst_unused:UNUSED_PRESERVE src0_sel:WORD_1 src1_sel:DWORD ; 6a0412f9 86851408
+v_add_f16_e32 v1, s10, v0                                   ; 6402000a
+v_add_f16_sdwa v1, s10, v2 dst_sel:WORD_1 dst_unused:UNUSED_PRESERVE src0_sel:WORD_1 src1_sel:WORD_0 ; 640204f9 0485150a
+
+[marked v_fma_f16-uniform-rne]
+v_fma_f16 v1, s8, s9, v0                                    ; d74b0001 04001208
+
+[marked v_fmac_f16-uniform-rne]
+v_fma_f16 v1, s8, s9, v0                                    ; d74b0001 04001208
+
+[marked v_pk_fma_f16-uniform-rne]
+v_fma_f16 v1, s8, s9, v0                                    ; d74b0001 04001208
+v_fma_f16 v1, s8, s9, v2 op_sel:[1,0,0,1]                   ; d74b4801 04081208

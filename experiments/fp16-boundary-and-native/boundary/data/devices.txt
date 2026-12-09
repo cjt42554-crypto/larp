@@ -1,0 +1,17 @@
+Device and driver strings from the physical adapter and VKD3D logs.
+
+radeon:
+info:  Found device: AMD Ryzen 9 9955HX 16-Core Processor (RADV RAPHAEL_MENDOCINO) (radv 26.2.4)
+vkd3d-proton - build: 020fc9441762f67+ (v3.1-102-g020fc9441-GE-Proton(dirty)+).
+DEVICE 1002:13c0 flags=0x0 wave_min=32 wave_max=64
+RESULT dependent hz=100000000 groups=8 threads=64 packed_fma_per_thread=32 warmups=12 pairs=48 readback_checked_per_variant=512 dxil_bytes=25640/29964
+RESULT independent hz=100000000 groups=8 threads=64 packed_fma_per_thread=32 warmups=12 pairs=48 readback_checked_per_variant=512 dxil_bytes=25660/29984
+
+nvidia:
+info:  Found device: NVIDIA GeForce RTX 5060 Laptop GPU (NVIDIA 580.178.4)
+vkd3d-proton - build: 020fc9441762f67+ (v3.1-102-g020fc9441-GE-Proton(dirty)+).
+DEVICE 10de:2d59 flags=0x0 wave_min=32 wave_max=32
+RESULT dependent hz=1000000000 groups=8 threads=32 packed_fma_per_thread=32 warmups=12 pairs=48 readback_checked_per_variant=256 dxil_bytes=25572/29892
+RESULT independent hz=1000000000 groups=8 threads=32 packed_fma_per_thread=32 warmups=12 pairs=48 readback_checked_per_variant=256 dxil_bytes=25592/29912
+
+The diagnostic dispatch uses 8 groups. The paired timing tables use 32,768 invocations. Exact named RADV shader subgroup and ACO records are in radv-trace.tsv.

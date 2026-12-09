@@ -1,0 +1,471 @@
+diff --git a/crates/larp-shader/src/emit/bitcode.rs b/crates/larp-shader/src/emit/bitcode.rs
+index f03d567..3651205 100644
+--- a/crates/larp-shader/src/emit/bitcode.rs
++++ b/crates/larp-shader/src/emit/bitcode.rs
+@@ -237,6 +237,13 @@ enum Op {
+ struct Inst {
+     ty: Ty,
+     op: Op,
++    precise: bool,
++}
++
++impl Inst {
++    fn new(ty: Ty, op: Op) -> Self {
++        Self { ty, op, precise: false }
++    }
+ }
+
+ #[derive(Debug, Clone, Copy)]
+@@ -253,6 +260,16 @@ struct Block {
+     term: Option<Term>,
+ }
+
++impl Block {
++    fn written_insts<'a>(&'a self, live: &'a [bool]) -> impl Iterator<Item = u32> + 'a {
++        self.phis
++            .iter()
++            .copied()
++            .filter(|&i| live[i as usize])
++            .chain(self.body.iter().copied())
++    }
++}
++
+ /// Function attributes of a `dx.op` declaration.
+ #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+ pub(crate) enum Attr {
+@@ -305,6 +322,8 @@ pub(crate) struct Module {
+     blocks: Vec<Block>,
+     mds: Vec<MdDef>,
+     named: Vec<(String, Vec<Md>)>,
++    /// Allows the writer to skip looking for markers in shaders that never had any.
++    has_precise_calls: bool,
+ }
+
+ impl Module {
+@@ -631,7 +650,7 @@ impl Module {
+
+     fn push(&mut self, block: usize, ty: Ty, op: Op) -> V {
+         let i = self.insts.len() as u32;
+-        self.insts.push(Inst { ty, op });
++        self.insts.push(Inst::new(ty, op));
+         // Terminators are kept apart, so a block can still grow at its end.
+         self.blocks[block].body.push(i);
+         V::Inst(i)
+@@ -669,13 +688,20 @@ impl Module {
+         };
+         self.push(block, ret, Op::Call(i, args))
+     }
++
++    /// Apply DXIL's `!dx.precise` to this specific call.
++    pub fn mark_precise_call(&mut self, call: V) {
++        let V::Inst(i) = call else { panic!("precise marker on a non-call") };
++        let inst = &mut self.insts[i as usize];
++        assert!(matches!(inst.op, Op::Call(..)), "precise marker on a non-call");
++        inst.precise = true;
++        self.has_precise_calls = true;
++    }
++
+     /// A phi at the top of `block`; incoming values come with [`Module::set_phi`].
+     pub fn phi(&mut self, block: usize, ty: Ty) -> V {
+         let i = self.insts.len() as u32;
+-        self.insts.push(Inst {
+-            ty,
+-            op: Op::Phi(Vec::new()),
+-        });
++        self.insts.push(Inst::new(ty, Op::Phi(Vec::new())));
+         self.blocks[block].phis.push(i);
+         V::Inst(i)
+     }
+@@ -959,7 +985,7 @@ impl Module {
+         (rpo, preds, idom)
+     }
+
+-    pub fn write(&self) -> Vec<u8> {
++    pub fn write(&mut self) -> Vec<u8> {
+         let est_words = self
+             .insts
+             .len()
+@@ -1085,31 +1111,6 @@ impl Module {
+             );
+         }
+
+-        // Value ids: globals, functions, constants, instructions.
+-        let globals = self.globals.len() as u32;
+-        let funcs = globals + self.funcs.len() as u32;
+-        let const_id = |i: u32| u64::from(funcs + i);
+-        w.enter(CONSTANTS_BLOCK, 4);
+-        let mut current = None;
+-        for (ty, c) in &self.consts {
+-            if current != Some(*ty) {
+-                w.record(1, &[u64::from(ty.0)]);
+-                current = Some(*ty);
+-            }
+-            match c {
+-                Const::Undef => w.record(3, &[]),
+-                Const::Int(v) => w.record(4, &[signed(*v)]),
+-                Const::Half(bits) => w.record(6, &[u64::from(*bits)]),
+-                Const::Float(bits) => w.record(6, &[u64::from(*bits)]),
+-                Const::Aggregate(ids) => {
+-                    r.clear();
+-                    r.extend(ids.iter().map(|&i| const_id(i)));
+-                    w.record(7, &r);
+-                }
+-            }
+-        }
+-        w.exit();
+-
+         // Phis nothing reads are left out (one register per phi makes many).
+         let live = self.live();
+
+@@ -1175,12 +1176,60 @@ impl Module {
+         let target = |t: usize| fold[t].map_or(pos[t], |(_, h)| pos[h]);
+         let from = |b: usize| fold[b].map_or(pos[b], |(p, _)| pos[p]);
+
++        // LLVM metadata attachment indices count every emitted instruction,
++        // including phis, void instructions, and each block's terminator.
++        let mut precise_calls = Vec::new();
++        if self.has_precise_calls {
++            let mut index = 0;
++            for &b in &layout {
++                for i in self.blocks[b].written_insts(&live) {
++                    if self.insts[i as usize].precise {
++                        precise_calls.push(index);
++                    }
++                    index += 1;
++                }
++                index += 1;
++            }
++        }
++        let precise_one = (!precise_calls.is_empty()).then(|| {
++            let ty = self.ty_i32.expect("a precise DXIL call has an i32 opcode");
++            self.int_const(ty, 1)
++        });
++        // A metadata value and then the shared !{i32 1} node.
++        let precise_value = self.mds.len() as u64;
++        let precise_node = precise_value + 1;
++
++        // Value ids: globals, functions, constants, instructions.
++        let globals = self.globals.len() as u32;
++        let funcs = globals + self.funcs.len() as u32;
++        let const_id = |i: u32| u64::from(funcs + i);
++        w.enter(CONSTANTS_BLOCK, 4);
++        let mut current = None;
++        for (ty, c) in &self.consts {
++            if current != Some(*ty) {
++                w.record(1, &[u64::from(ty.0)]);
++                current = Some(*ty);
++            }
++            match c {
++                Const::Undef => w.record(3, &[]),
++                Const::Int(v) => w.record(4, &[signed(*v)]),
++                Const::Half(bits) => w.record(6, &[u64::from(*bits)]),
++                Const::Float(bits) => w.record(6, &[u64::from(*bits)]),
++                Const::Aggregate(ids) => {
++                    r.clear();
++                    r.extend(ids.iter().map(|&i| const_id(i)));
++                    w.record(7, &r);
++                }
++            }
++        }
++        w.exit();
++
+         // Instruction value ids, in layout order.
+         let base = funcs + self.consts.len() as u32;
+         let mut ids = vec![u32::MAX; self.insts.len()];
+         let mut next = base;
+         for b in layout.iter().map(|&b| &self.blocks[b]) {
+-            for &i in b.phis.iter().filter(|&&i| live[i as usize]).chain(&b.body) {
++            for i in b.written_insts(&live) {
+                 if !self.is_void(self.insts[i as usize].ty) {
+                     ids[i as usize] = next;
+                     next += 1;
+@@ -1212,6 +1261,11 @@ impl Module {
+                 }
+             }
+         }
++        if let Some(one) = precise_one {
++            w.record(2, &[u64::from(self.type_of(one).0), u64::from(abs(one))]);
++            // Node operands use one-based metadata indices, with zero as null.
++            w.record(3, &[precise_value + 1]);
++        }
+         for (name, nodes) in &self.named {
+             w.record_bytes(4, &[], name.as_bytes());
+             r.clear();
+@@ -1242,6 +1296,9 @@ impl Module {
+         {
+             w.record_bytes(6, &[id as u64], kind.as_bytes());
+         }
++        if precise_one.is_some() {
++            w.record_bytes(6, &[DX_PRECISE_KIND], b"dx.precise");
++        }
+         w.exit();
+
+         w.enter(VALUE_SYMTAB_BLOCK, 4);
+@@ -1255,7 +1312,7 @@ impl Module {
+         w.record(1, &[layout.len() as u64]);
+         let mut inst_id = base;
+         for b in layout.iter().map(|&b| &self.blocks[b]) {
+-            for &i in b.phis.iter().filter(|&&i| live[i as usize]).chain(&b.body) {
++            for i in b.written_insts(&live) {
+                 let inst = &self.insts[i as usize];
+                 let rel = |v: V| {
+                     let a = abs(v);
+@@ -1315,6 +1372,13 @@ impl Module {
+                 }
+             }
+         }
++        if precise_one.is_some() {
++            w.enter(METADATA_ATTACHMENT_BLOCK, 3);
++            for index in precise_calls {
++                w.record(11, &[index, DX_PRECISE_KIND, precise_node]);
++            }
++            w.exit();
++        }
+         w.exit();
+         w.exit();
+         w.finish()
+@@ -1328,8 +1392,11 @@ const CONSTANTS_BLOCK: u64 = 11;
+ const FUNCTION_BLOCK: u64 = 12;
+ const VALUE_SYMTAB_BLOCK: u64 = 14;
+ const METADATA_BLOCK: u64 = 15;
++const METADATA_ATTACHMENT_BLOCK: u64 = 16;
+ const TYPE_BLOCK: u64 = 17;
+
++const DX_PRECISE_KIND: u64 = 14;
++
+ /// Calls `f` with every value `op` reads, in operand order.
+ fn for_each_operand(op: &Op, mut f: impl FnMut(V)) {
+     match op {
+diff --git a/crates/larp-shader/src/emit/bitcode/opt.rs b/crates/larp-shader/src/emit/bitcode/opt.rs
+index 43baff8..0cb3c4e 100644
+--- a/crates/larp-shader/src/emit/bitcode/opt.rs
++++ b/crates/larp-shader/src/emit/bitcode/opt.rs
+@@ -155,7 +155,8 @@ fn inst_key_hash(insts: &[Inst], types: &[TypeDef], i: u32) -> Option<u64> {
+         }
+         Op::Call(f, args) => {
+             h.add(5);
+-            h.add(u64::from(*f));
++            // Precision is part of the call's identity. Keep the ordinary call hash.
++            h.add(u64::from(*f) | (u64::from(inst.precise) << 32));
+             h.add(args.len() as u64);
+             for a in args {
+                 a.hash(&mut h);
+@@ -200,7 +201,9 @@ fn inst_key_eq(insts: &[Inst], types: &[TypeDef], a_idx: u32, b_idx: u32) -> boo
+         (Op::Cmp(p1, x1, y1), Op::Cmp(p2, x2, y2)) => p1 == p2 && x1 == x2 && y1 == y2,
+         (Op::Select(c1, t1, f1), Op::Select(c2, t2, f2)) => c1 == c2 && t1 == t2 && f1 == f2,
+         (Op::Extract(x1, n1), Op::Extract(x2, n2)) => x1 == x2 && n1 == n2,
+-        (Op::Call(f1, args1), Op::Call(f2, args2)) => f1 == f2 && args1 == args2,
++        (Op::Call(f1, args1), Op::Call(f2, args2)) => {
++            f1 == f2 && ia.precise == ib.precise && args1 == args2
++        }
+         (Op::Gep(ty1, p1, idx1), Op::Gep(ty2, p2, idx2)) => {
+             ty1 == ty2 && p1 == p2 && idx1 == idx2
+         }
+@@ -1570,7 +1573,7 @@ mod tests {
+         Cmp(u8, V, V),
+         Select(V, V, V),
+         Extract(V, u32),
+-        Call(u32, Vec<V>),
++        Call(u32, Vec<V>, bool),
+         Gep(Ty, V, Vec<V>),
+         Load(V),
+     }
+@@ -1588,7 +1591,7 @@ mod tests {
+             Op::Cmp(p, a, b) => RefKey::Cmp(*p, *a, *b),
+             Op::Select(c, t, f) => RefKey::Select(*c, *t, *f),
+             Op::Extract(a, n) => RefKey::Extract(*a, *n),
+-            Op::Call(f, args) => RefKey::Call(*f, args.clone()),
++            Op::Call(f, args) => RefKey::Call(*f, args.clone(), inst.precise),
+             Op::Gep(ty, p, idx) => RefKey::Gep(*ty, *p, idx.clone()),
+             Op::Load(p) => RefKey::Load(*p),
+             _ => return None,
+@@ -1601,7 +1604,7 @@ mod tests {
+         let (i32t, f32t, i1t) = (Ty(0), Ty(1), Ty(2));
+
+         // Build a diverse pool of instructions covering all 8 keyable Op variants
+-        // (including commutative int vs non-commutative float Bin, duplicate Calls/Geps)
++        // (including commutative int vs non-commutative float Bin, and calls of either precision)
+         // plus unkeyable Phi/Store.
+         let mut insts = Vec::new();
+         let vals = [V::Const(0), V::Const(1), V::Const(2), V::Const(3), V::Const(4), V::Const(5)];
+@@ -1610,24 +1613,26 @@ mod tests {
+                 for &b in &vals {
+                     // Commutative int Add (reversed on round 1 -> must collide!)
+                     let (x, y) = if round == 1 { (b, a) } else { (a, b) };
+-                    insts.push(Inst { ty: i32t, op: Op::Bin(Bin::Add, x, y) });
++                    insts.push(Inst::new(i32t, Op::Bin(Bin::Add, x, y)));
+                     // Non-commutative float Add (reversed -> must NOT collide when a != b!)
+-                    insts.push(Inst { ty: f32t, op: Op::Bin(Bin::Add, x, y) });
++                    insts.push(Inst::new(f32t, Op::Bin(Bin::Add, x, y)));
+                     // Non-commutative int Sub
+-                    insts.push(Inst { ty: i32t, op: Op::Bin(Bin::Sub, x, y) });
++                    insts.push(Inst::new(i32t, Op::Bin(Bin::Sub, x, y)));
+                 }
+             }
+             for k in 0..16u32 {
+-                insts.push(Inst { ty: f32t, op: Op::Cast(Cast::Bitcast, vals[(k % 6) as usize]) });
+-                insts.push(Inst { ty: i1t, op: Op::Cmp(pred::EQ, vals[(k % 6) as usize], vals[((k + 1) % 6) as usize]) });
+-                insts.push(Inst { ty: i32t, op: Op::Select(vals[0], vals[(k % 6) as usize], vals[((k + 2) % 6) as usize]) });
+-                insts.push(Inst { ty: i32t, op: Op::Extract(vals[(k % 6) as usize], k % 4) });
+-                insts.push(Inst { ty: i32t, op: Op::Call(k % 3, vec![vals[0], vals[(k % 6) as usize], vals[((k + 3) % 6) as usize]]) });
+-                insts.push(Inst { ty: i32t, op: Op::Gep(i32t, V::Global(0), vec![vals[0], vals[(k % 6) as usize]]) });
+-                insts.push(Inst { ty: i32t, op: Op::Load(vals[(k % 6) as usize]) });
++                insts.push(Inst::new(f32t, Op::Cast(Cast::Bitcast, vals[(k % 6) as usize])));
++                insts.push(Inst::new(i1t, Op::Cmp(pred::EQ, vals[(k % 6) as usize], vals[((k + 1) % 6) as usize])));
++                insts.push(Inst::new(i32t, Op::Select(vals[0], vals[(k % 6) as usize], vals[((k + 2) % 6) as usize])));
++                insts.push(Inst::new(i32t, Op::Extract(vals[(k % 6) as usize], k % 4)));
++                let args = vec![vals[0], vals[(k % 6) as usize], vals[((k + 3) % 6) as usize]];
++                let call = Inst::new(i32t, Op::Call(k % 3, args));
++                insts.push(Inst { precise: round == 1, ..call });
++                insts.push(Inst::new(i32t, Op::Gep(i32t, V::Global(0), vec![vals[0], vals[(k % 6) as usize]])));
++                insts.push(Inst::new(i32t, Op::Load(vals[(k % 6) as usize])));
+             }
+-            insts.push(Inst { ty: i32t, op: Op::Phi(vec![(vals[0], 0)]) });
+-            insts.push(Inst { ty: i32t, op: Op::Store(vals[0], vals[1]) });
++            insts.push(Inst::new(i32t, Op::Phi(vec![(vals[0], 0)])));
++            insts.push(Inst::new(i32t, Op::Store(vals[0], vals[1])));
+         }
+
+         let mut set = InstSet::default();
+diff --git a/crates/larp-shader/src/emit/bitcode/pairs.rs b/crates/larp-shader/src/emit/bitcode/pairs.rs
+index 0a108c5..7eece61 100644
+--- a/crates/larp-shader/src/emit/bitcode/pairs.rs
++++ b/crates/larp-shader/src/emit/bitcode/pairs.rs
+@@ -458,8 +458,12 @@ impl Module {
+
+     /// A new instruction at the end of `out`.
+     fn make(&mut self, out: &mut Vec<u32>, ty: Ty, op: Op) -> V {
++        self.place(out, Inst::new(ty, op))
++    }
++
++    fn place(&mut self, out: &mut Vec<u32>, inst: Inst) -> V {
+         let i = self.insts.len() as u32;
+-        self.insts.push(Inst { ty, op });
++        self.insts.push(inst);
+         out.push(i);
+         V::Inst(i)
+     }
+@@ -566,7 +570,7 @@ impl Pairing<'_> {
+                 self.later.push((i, 0));
+                 if self.var[i as usize] {
+                     let inst = self.m.insts[i as usize].clone();
+-                    let V::Inst(second) = self.m.make(&mut phis, inst.ty, inst.op) else { unreachable!() };
++                    let V::Inst(second) = self.m.place(&mut phis, inst) else { unreachable!() };
+                     self.later.push((second, 1));
+                     self.map.insert(i, [V::Inst(i), V::Inst(second)]);
+                 }
+@@ -601,7 +605,7 @@ impl Pairing<'_> {
+             for i in self.m.blocks[x].phis.clone() {
+                 let inst = self.m.insts[i as usize].clone();
+                 let mut phis = std::mem::take(&mut self.m.blocks[cx].phis);
+-                local.insert(i, self.m.make(&mut phis, inst.ty, inst.op));
++                local.insert(i, self.m.place(&mut phis, inst));
+                 self.m.blocks[cx].phis = phis;
+             }
+             for i in self.m.blocks[x].body.clone() {
+@@ -610,7 +614,7 @@ impl Pairing<'_> {
+                 }
+                 let inst = self.m.insts[i as usize].clone();
+                 let mut body = std::mem::take(&mut self.m.blocks[cx].body);
+-                local.insert(i, self.m.make(&mut body, inst.ty, inst.op));
++                local.insert(i, self.m.place(&mut body, inst));
+                 self.m.blocks[cx].body = body;
+             }
+         }
+@@ -706,7 +710,7 @@ impl Pairing<'_> {
+         self.m.insts[i as usize].op = a;
+         out.push(i);
+         if twice {
+-            let second = self.m.make(out, inst.ty, b);
++            let second = self.m.place(out, Inst { op: b, ..inst });
+             self.map.insert(i, [V::Inst(i), second]);
+         }
+         Ok(())
+@@ -827,3 +831,45 @@ impl Pairing<'_> {
+         Ok(())
+     }
+ }
++
++#[cfg(test)]
++mod tests {
++    use super::*;
++    use crate::emit::bitcode::Cast;
++
++    #[test]
++    fn precise_fmad_is_preserved_in_both_lanes_and_both_region_copies() {
++        let mut m = Module::default();
++        let i32t = m.int(32);
++        let f32t = m.float();
++        let entry = m.new_block();
++        let body = m.new_block();
++        let exit = m.new_block();
++        let lane_fn = V::Func(m.dx_func("waveGetLaneIndex", Attr::ReadOnly, i32t, &[]));
++        let fmad_fn = V::Func(m.dx_func("tertiary.f32", Attr::ReadNone, f32t, &[f32t; 3]));
++        let wave_lane_index = m.i32(WAVE_LANE_INDEX as u32);
++        let fmad = m.i32(46);
++        let zero = m.i32(0);
++        let lane = m.call(entry, lane_fn, vec![wave_lane_index]);
++        let x = m.cast(entry, Cast::Bitcast, lane, f32t);
++        let c = m.cmp(entry, pred::NE, lane, zero);
++        m.terminate(entry, Term::CondBr(c, body, exit));
++        m.terminate(body, Term::Br(exit));
++        m.terminate(exit, Term::Ret);
++
++        for block in [entry, body] {
++            let precise = m.call(block, fmad_fn, vec![fmad, x, x, x]);
++            m.mark_precise_call(precise);
++            m.call(block, fmad_fn, vec![fmad, x, x, x]);
++        }
++
++        m.pair_lanes(None).unwrap();
++        let mut calls = [0; 2];
++        for &i in m.blocks.iter().flat_map(|b| &b.body) {
++            if m.dx_code(i) == Some(46) {
++                calls[usize::from(m.insts[i as usize].precise)] += 1;
++            }
++        }
++        assert_eq!(calls, [4, 4]);
++    }
++}
+diff --git a/crates/larp-shader/src/emit/lower.rs b/crates/larp-shader/src/emit/lower.rs
+index 42a1c2b..36cd272 100644
+--- a/crates/larp-shader/src/emit/lower.rs
++++ b/crates/larp-shader/src/emit/lower.rs
+@@ -5334,10 +5334,15 @@ impl<'a> Lower<'a> {
+         self.s.op(self.cur, "unary.f16", Attr::ReadNone, f16t, op, &[h])
+     }
+
+-    fn fmad_f16(&mut self, a: V, b: V, c: V) -> V {
++    fn fmad_f16(&mut self, a: V, b: V, c: V, fused: bool) -> V {
+         let f16t = self.s.m.half();
+-        self.s
+-            .op(self.cur, "tertiary.f16", Attr::ReadNone, f16t, 46, &[a, b, c])
++        let r = self
++            .s
++            .op(self.cur, "tertiary.f16", Attr::ReadNone, f16t, 46, &[a, b, c]);
++        if fused && self.mode16 == Some(0) {
++            self.s.m.mark_precise_call(r);
++        }
++        r
+     }
+
+     fn f16_bits(&mut self, f: V, rtz: bool) -> V {
+@@ -12021,7 +12026,8 @@ impl<'a> Lower<'a> {
+             } else {
+                 self.half_f16_src(inst, 2)?
+             };
+-            let r = self.fmad_f16(a, b, acc);
++            let fused = matches!(name, "v_fma_f16" | "v_fmac_f16");
++            let r = self.fmad_f16(a, b, acc, fused);
+             return half_result(self, r);
+         }
+         if float3.contains(&name) {
+@@ -12324,7 +12330,7 @@ impl<'a> Lower<'a> {
+                 let mut r = match op {
+                     "add_f16" => self.s.m.bin(c, Bin::Add, xs[0], xs[1]),
+                     "mul_f16" => self.s.m.bin(c, Bin::Mul, xs[0], xs[1]),
+-                    _ => self.fmad_f16(xs[0], xs[1], xs[2]),
++                    _ => self.fmad_f16(xs[0], xs[1], xs[2], true),
+                 };
+                 if v.clamp {
+                     r = self.unary_f16(7, r);

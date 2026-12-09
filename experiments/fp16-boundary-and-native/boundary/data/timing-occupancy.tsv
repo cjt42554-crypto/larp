@@ -1,0 +1,5 @@
+profile	shape	input	corrected_distinct_lanes	lanes	wave_hit	wave_branches	mixed_waves
+ordinary	dependent	28002400,bd003c00,bc003c00	0	512	0	64	0
+ordinary	independent	28002400,bd003c00,bc003c00	0	512	0	64	0
+midpoints	dependent	20002000,2c002c00,3c003c00	64	512	64	64	64
+midpoints	independent	20002000,2c002c00,3c003c00	64	512	64	64	64
