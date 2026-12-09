@@ -1,0 +1,27 @@
+name: DXC multiply-add on Microsoft WARP
+on:
+  push:
+    branches: [verification/windows-precise-fma-4565]
+permissions:
+  contents: read
+jobs:
+  warp:
+    runs-on: windows-latest
+    timeout-minutes: 18
+    env:
+      CARGO_TERM_COLOR: never
+      BASE_COMMIT: aad75b9e7399280b8c1227e45706cc50b20812e0
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          path: harness
+          persist-credentials: false
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          ref: ${{ env.BASE_COMMIT }}
+          path: source
+          persist-credentials: false
+      - name: Compile three DXC controls and compare native WARP readbacks
+        shell: pwsh
+        run: |
+          ./harness/.github/verification/precise-fma/run.ps1 source
