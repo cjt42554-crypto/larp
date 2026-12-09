@@ -11,12 +11,8 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - name: "4565 device-calibrated FP32 FMA"
-            feature: fma
-            sha: 2d024bc6e2d0391e7f0c959b6b25b77eeec68d92
-          - name: "4559 Classic Ctrl and radial driving integration"
-            feature: input
-            sha: a2fa2e32f0e8fe973db023c4f86c7c65c59fb483
+          - name: "4513 pooled heap recovery"
+            sha: bcfdd6225f319fea79d94911047900a781e06d39
     runs-on: windows-latest
     timeout-minutes: 40
     env:
@@ -35,20 +31,8 @@ jobs:
           if ((git rev-parse HEAD) -ne $env:EXPECTED_COMMIT) { throw "Unexpected checkout" }
           git log -1 --format="%H %s"
           rustc -Vv
-      - name: Check the new FMA gate and emission tests
-        if: matrix.feature == 'fma'
-        run: |
-          cargo test --locked -p larp-gpu --lib fma_classifier_checks_both_paths_and_only_enables_an_improvement
-          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-          cargo test --locked -p larp-shader --lib precise
-          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-          cargo test --locked -p larp-gpu --lib a_host_float_mode_changes_the_translation_identity
-      - name: Exercise the merged input modules
-        if: matrix.feature == 'input'
-        run: |
-          cargo test --locked -p larp-hle --lib gameinput
-          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-          cargo test --locked -p larp-hle --lib resolve_hud_state_handles_unknown_table_and_uninstalled_hook
+      - name: Run placed heap recovery and allocation tests
+        run: cargo test --locked -p larp-gpu --lib heaps::tests::
       - name: Run workspace unit and documentation tests
         run: cargo test --locked --workspace
       - name: Check legacy PSO blob scoping
