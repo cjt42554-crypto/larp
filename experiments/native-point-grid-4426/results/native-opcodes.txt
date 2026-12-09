@@ -1,0 +1,8 @@
+point.hsaco:	file format elf64-amdgpu
+	s_waitcnt vmcnt(0)                                         // 000000001778: BF8C3F70
+	image_sample_l v1, v[5:7], s[8:15], s[0:3] dmask:0x1 dim:SQ_RSRC_IMG_2D// 00000000177C: F0900108 00020105
+	image_sample_l  v2, [v5, v6, v7], s[8:15], s[0:3] dmask:0x1 dim:SQ_RSRC_IMG_2D// 000000001798: F090010A 00020205 00000706
+	s_waitcnt vmcnt(0)                                         // 0000000017A4: BF8C3F70
+	image_sample_l  v3, [v5, v6, v7], s[8:15], s[4:7] dmask:0x1 dim:SQ_RSRC_IMG_2D// 0000000017B8: F090010A 00220305 00000706
+	s_waitcnt vmcnt(0)                                         // 0000000017C4: BF8C3F70
+	s_waitcnt vmcnt(0)                                         // 0000000017C8: BF8C3F70

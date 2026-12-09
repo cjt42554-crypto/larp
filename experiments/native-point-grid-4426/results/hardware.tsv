@@ -1,0 +1,10 @@
+field	value
+PCI_vendor	0x1002
+PCI_device	0x13c0
+PCI_revision	0xd8
+GC_major	10
+GC_minor	3
+GC_revision	6
+kernel	7.0.0-44-generic
+HIP_runtime_package	7.1.0-0ubuntu2
+clang	Ubuntu clang version 21.1.8 (6ubuntu1)

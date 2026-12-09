@@ -1,0 +1,5 @@
+HIP 70152801 AMDGPU gfx1036 PCI 0x1002:0x13c0 image_support=1
+hipCreateTextureObject 32 x 4 mips 1 hipSuccess
+hipMallocMipmappedArray hipErrorNotSupported
+hipMipmappedArrayCreate hipErrorNotSupported
+hipCreateTextureObject 20 x 4 mips 1 hipSuccess

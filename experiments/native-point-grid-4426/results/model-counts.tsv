@@ -1,0 +1,13 @@
+group	trunc	rows	truncate	n.6-even	n.8-even	n.8-half-up
+width20	0	50	40	33	50	50
+width20	1	50	50	23	40	40
+width20-point-mip	0	50	40	33	50	50
+width20-point-mip	1	50	50	23	40	40
+width32	0	48	36	36	48	48
+width32	1	48	48	24	36	36
+width32-point-mip	0	48	36	36	48	48
+width32-point-mip	1	48	48	24	36	36
+width32-repeat-negative	0	48	36	36	48	48
+width32-repeat-negative	1	48	48	24	36	36
+width32-spatial-linear	0	16	10	5	16	14
+width32-spatial-linear	1	16	16	4	10	8
