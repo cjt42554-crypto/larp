@@ -11,8 +11,8 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - name: "PLS writable space"
-            sha: 77005fc223937ac7928b463793ebf5b57bb3bd8d
+          - name: "4489 rebased on current main"
+            sha: e250b7da131b9e05656eef812ea573b579d859ef
     runs-on: windows-latest
     timeout-minutes: 40
     env:
