@@ -1,0 +1,4 @@
+running 1 test
+test emit::buffer_tests::gpu::dxil_probe::emit_explicit_med3_ieee ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 132 filtered out; finished in 0.01s

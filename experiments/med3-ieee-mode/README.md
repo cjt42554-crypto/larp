@@ -66,3 +66,5 @@ python3 analyze.py --native results/hip.tsv \
   --explicit results/hip-explicit.tsv \
   --translated results/dxil.tsv | diff -u results/summary.tsv -
 ```
+
+The [HIP mode readback](results/native-explicit.txt), [physical D3D12 output log](results/dxil-device.txt) and [explicit-mode DXIL emission log](results/dxil-emission.txt) are the console output from these synthetic runs. For a standard Linux cross build, put MinGW-w64 and jq on PATH, install the Rust Windows GNU target and point `MED3_LARP_REPO` at the Larp clone. `MED3_SYSROOT` optionally selects a separately installed compatible Rust sysroot.
