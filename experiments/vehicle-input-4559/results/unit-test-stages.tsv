@@ -1,0 +1,10 @@
+variant	compile_errors	passed	failed	failing_tests
+git-auto	6	n/a	n/a	not run
+release	0	3	0	none
+main	0	3	0	none
+latest	0	3	0	none
+historical	0	6	0	none
+pr3247	0	5	0	none
+pr3173	0	8	0	none
+signatures-only	0	8	2	apply_driving_overrides_preserves_triggers_and_lean_while_radial_wheel_is_open, both_control_keys_follow_real_classic_and_modern_profiles
+integrated	0	10	0	none

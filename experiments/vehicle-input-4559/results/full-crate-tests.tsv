@@ -1,0 +1,3 @@
+filter	passed	failed	ignored
+input-tests	123	0	2
+hud-test	1	0	0

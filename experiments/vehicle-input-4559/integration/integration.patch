@@ -1,0 +1,60 @@
+--- a/crates/larp-hle/src/modules/gameinput/mouse.rs
++++ b/crates/larp-hle/src/modules/gameinput/mouse.rs
+@@ -3136,6 +3136,8 @@
+         if (mb & MB_LEFT) != 0 {
+             *buttons |= RIGHT_SHOULDER;
+         }
++    }
++    if !cinematic {
+         *left_y = on(0x10) - on(0x11);
+     }
+ }
+@@ -4168,13 +4170,13 @@
+             let ctrl = [ks(vk)];
+             // Driving normally (e.g. phone open): Classic PC Ctrl (`reload` -> B) stays active.
+             assert_ne!(
+-                eval_buttons(&cfg, &ctrl, 0, true, false, false) & B,
++                eval_buttons(&cfg, &ctrl, 0, true, false, false, false) & B,
+                 0,
+                 "Classic PC Ctrl (0x{vk:02X}) must still emit Xbox B while driving"
+             );
+             // Non-gameplay / cinematic vehicle camera (e.g. bodyshop upgrade menu): Ctrl emits B
+             // and does not hijack left_y with lean.
+-            let mut buttons = eval_buttons(&cfg, &ctrl, 0, true, true, false);
++            let mut buttons = eval_buttons(&cfg, &ctrl, 0, true, true, false, false);
+             assert_ne!(
+                 buttons & B,
+                 0,
+@@ -4188,12 +4190,12 @@
+         // and yields back in non-gameplay cameras.
+         let shift = [ks(0xA0)];
+         assert_eq!(
+-            eval_buttons(&cfg, &shift, 0, true, false, false) & LEFT_STICK,
++            eval_buttons(&cfg, &shift, 0, true, false, false, false) & LEFT_STICK,
+             0,
+             "Classic PC Shift lean should keep suppressing on-foot LS binding while driving"
+         );
+         assert_ne!(
+-            eval_buttons(&cfg, &shift, 0, true, true, false) & LEFT_STICK,
++            eval_buttons(&cfg, &shift, 0, true, true, false, false) & LEFT_STICK,
+             0,
+             "Shift should yield back to its normal binding in non-gameplay vehicle cameras"
+         );
+@@ -4204,7 +4206,7 @@
+         let cfg = default_bindings();
+         for vk in [0xA2u8, 0xA3u8] {
+             let ctrl = [ks(vk)];
+-            let mut buttons = eval_buttons(&cfg, &ctrl, 0, true, false, false);
++            let mut buttons = eval_buttons(&cfg, &ctrl, 0, true, false, false, false);
+             assert_eq!(
+                 buttons & LEFT_STICK,
+                 0,
+@@ -4214,7 +4216,7 @@
+             apply_driving_overrides(&cfg, &ctrl, 0, false, false, &mut buttons, &mut lt, &mut rt, &mut ly);
+             assert_eq!(ly, -1.0, "Modern PC Ctrl must still lean back while driving");
+             assert_ne!(
+-                eval_buttons(&cfg, &ctrl, 0, true, true, false) & LEFT_STICK,
++                eval_buttons(&cfg, &ctrl, 0, true, true, false, false) & LEFT_STICK,
+                 0,
+                 "Modern PC Ctrl should yield back in non-gameplay vehicle cameras"
+             );
