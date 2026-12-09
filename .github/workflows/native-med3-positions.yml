@@ -1,0 +1,38 @@
+name: Signed MED3 positions on native Microsoft WARP
+on:
+  push:
+    branches: [verification/windows-med3-positions-4612]
+permissions:
+  contents: read
+jobs:
+  warp:
+    if: github.repository == 'cjt42554-crypto/larp'
+    name: Native WARP ${{ matrix.role }}
+    runs-on: windows-latest
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - role: baseline
+            sha: 9e67deae61b30935407fdf248085f8a98af71c78
+          - role: candidate
+            sha: 772bd7acceac6df02cd0927355284f8d3522e6d3
+    env:
+      CARGO_TERM_COLOR: never
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          path: harness
+          persist-credentials: false
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          ref: ${{ matrix.sha }}
+          path: source
+          persist-credentials: false
+      - name: Verify guest wave sizes and signed NaN payloads on WARP
+        shell: pwsh
+        env:
+          MED3_POSITION_ROLE: ${{ matrix.role }}
+          MED3_POSITION_SHA: ${{ matrix.sha }}
+        run: ./harness/.github/verification/native-med3-positions/run.ps1 source
