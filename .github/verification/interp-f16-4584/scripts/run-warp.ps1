@@ -56,9 +56,13 @@ $batch = Join-Path $scratch 'build-raster.cmd'
 & $env:ComSpec /d /c $batch
 
 $env:INTERP_CASES = $cases
-$env:CARGO_TARGET_DIR = Join-Path $scratch 'target'
 $env:CARGO_PROFILE_TEST_DEBUG = '0'
+$knownDxil = @{}
+foreach ($row in (Import-Csv -LiteralPath (Join-Path $fixture 'dxil-lock.tsv') -Delimiter "`t")) {
+    $knownDxil["$($row.source_role)/$($row.file)"] = $row.sha256
+}
 foreach ($variant in @('base', 'split', 'overlap')) {
+    $env:CARGO_TARGET_DIR = Join-Path $scratch "target-$variant"
     $env:INTERP_OUTPUT = Join-Path $modules $variant
     $out = Join-Path $results "warp/$variant"
     New-Item -ItemType Directory $env:INTERP_OUTPUT, $out -Force | Out-Null
@@ -73,7 +77,12 @@ foreach ($variant in @('base', 'split', 'overlap')) {
     foreach ($module in $guest) {
         $signed = $module.FullName -replace '-raw\.dxil$', '.dxil'
         & $dxv -o $signed $module.FullName
-        Write-Host "GUEST_DXIL $variant $($module.Name) $((Get-FileHash -Algorithm SHA256 $signed).Hash)"
+        $hash = (Get-FileHash -Algorithm SHA256 $signed).Hash
+        $name = Split-Path $signed -Leaf
+        if ($knownDxil["$variant/$name"] -ne $hash) {
+            throw "Unexpected guest DXIL from $variant for $name ($hash)"
+        }
+        Write-Host "GUEST_DXIL $variant $name $hash"
     }
     $table = Join-Path $out 'readback.tsv'
     & $exe $env:INTERP_OUTPUT $control $cases '1414:008c' | Set-Content -Encoding utf8 $table

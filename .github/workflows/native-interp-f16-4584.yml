@@ -30,8 +30,9 @@ jobs:
         shell: pwsh
         run: ./harness/.github/verification/interp-f16-4584/scripts/run-warp.ps1 source
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: success() || failure()
         with:
           name: warp-4584-readbacks
           path: ${{ runner.temp }}/interp-f16-4584/results/**/*.tsv
-          if-no-files-found: error
+          if-no-files-found: warn
           retention-days: 7
