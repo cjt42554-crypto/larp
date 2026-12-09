@@ -1,0 +1,25 @@
+
+running 4 tests
+test apu::synthetic_pitch::fifo_result_pitch_can_lead_the_queued_output ...  INFO audio decoder connected streams=1 memory=65536 options=0
+ INFO audio decoder: first packet decoded process=3 frames=480 bytes=7684
+PCM_FIFO queued_before=1440 reported_pitch=2 returned_frequency_hz=1000.00000 rms=0.17677669 fnv1a64=b169ec88beef97a2
+ok
+test apu::synthetic_pitch::process1_opus_decode_does_not_consume_pitch_fields ...  INFO audio decoder connected streams=1 memory=65536 options=0
+OPUS_DECODE_ONLY initial=1 target=1 frames=960 reported_pitch=1 fnv1a64=a8781f9bf10d47ee
+ INFO audio decoder connected streams=1 memory=65536 options=0
+OPUS_DECODE_ONLY initial=0.5 target=2 frames=960 reported_pitch=1 fnv1a64=a8781f9bf10d47ee
+ok
+test apu::synthetic_pitch::process2_opus_conversion_accepts_finite_pitch ...  INFO audio decoder connected streams=1 memory=65536 options=0
+OPUS_CONVERT frames=4800 pitch=0.5 frequency_hz=499.98714 rms=0.17645032 fnv1a64=50a8117bfcdd44f0
+ok
+test apu::synthetic_pitch::process3_separates_frequency_ratio_from_signal_level ...  INFO audio decoder connected streams=1 memory=65536 options=0
+PCM_PITCH source_hz=24000 ratio=0.500 frames=4800 frequency_hz=1000.00000 rms=0.17602214 fnv1a64=92d811aeefb5ba15
+ INFO audio decoder connected streams=1 memory=65536 options=0
+PCM_PITCH source_hz=24000 ratio=1.000 frames=4800 frequency_hz=2000.00000 rms=0.17677669 fnv1a64=3a7b8d108c8584b7
+ INFO audio decoder connected streams=1 memory=65536 options=0
+PCM_PITCH source_hz=48000 ratio=1.000 frames=4800 frequency_hz=1000.00000 rms=0.17677669 fnv1a64=744a3f93aff85925
+ INFO audio decoder connected streams=1 memory=65536 options=0
+PCM_PITCH source_hz=48000 ratio=1.500 frames=4800 frequency_hz=1500.00000 rms=0.17658755 fnv1a64=6d63e7b17b2b60d4
+ok
+
+test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 9 filtered out; finished in 0.01s

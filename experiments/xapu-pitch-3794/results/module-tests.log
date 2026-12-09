@@ -1,0 +1,48 @@
+wineserver: using server-side synchronization.
+
+running 13 tests
+test apu::abi::layouts_match_the_console ... ok
+test apu::synthetic_pitch::fifo_result_pitch_can_lead_the_queued_output ...  INFO audio decoder connected streams=1 memory=65536 options=0
+ INFO audio decoder: first packet decoded process=3 frames=480 bytes=7684
+ok
+test apu::synthetic_pitch::process1_opus_decode_does_not_consume_pitch_fields ...  INFO audio decoder connected streams=1 memory=65536 options=0
+ INFO audio decoder connected streams=1 memory=65536 options=0
+ok
+test apu::synthetic_pitch::process2_opus_conversion_accepts_finite_pitch ...  INFO audio decoder connected streams=1 memory=65536 options=0
+ok
+test apu::synthetic_pitch::process3_separates_frequency_ratio_from_signal_level ...  INFO audio decoder connected streams=1 memory=65536 options=0
+ INFO audio decoder connected streams=1 memory=65536 options=0
+ INFO audio decoder connected streams=1 memory=65536 options=0
+ INFO audio decoder connected streams=1 memory=65536 options=0
+ok
+test apu::tests::converter_compacts_input_lazily_and_reuses_capacity ... ok
+test apu::tests::decode_convert_opus_drains_and_flushes_empty_input_without_plc ...  INFO audio decoder connected streams=2 memory=262144 options=0
+ WARN audio decoder: command refused (the first 16 are logged) kind=3 stream=1 process=2 error=0x80070057 bytes=4 head=[]
+ok
+test apu::tests::decode_into_scratch_reuses_buffer_without_shrinking ... ok
+test apu::tests::decoded_opus_converts_at_its_pitch ...  INFO audio decoder connected streams=2 memory=262144 options=0
+ok
+test apu::tests::decodes_into_unaligned_output_interleaved_and_deinterleaved ...  INFO audio decoder connected streams=4 memory=262144 options=0
+ WARN audio decoder: a stream of these channels is not taken stream=0 channels=0 process=1
+ WARN audio decoder: command refused (the first 16 are logged) kind=1 stream=0 process=1 error=0x80070057 bytes=0 head=[]
+ WARN audio decoder: a stream of these channels is not taken stream=0 channels=3 process=1
+ WARN audio decoder: command refused (the first 16 are logged) kind=1 stream=0 process=1 error=0x80070057 bytes=0 head=[]
+ WARN audio decoder: a stream of these channels is not taken stream=0 channels=4294967295 process=1
+ WARN audio decoder: command refused (the first 16 are logged) kind=1 stream=0 process=1 error=0x80070057 bytes=0 head=[]
+ INFO audio decoder connected streams=4 memory=262144 options=4
+ WARN audio decoder: a stream of these channels is not taken stream=0 channels=0 process=1
+ WARN audio decoder: command refused (the first 16 are logged) kind=1 stream=0 process=1 error=0x80070057 bytes=0 head=[]
+ WARN audio decoder: a stream of these channels is not taken stream=0 channels=3 process=1
+ WARN audio decoder: command refused (the first 16 are logged) kind=1 stream=0 process=1 error=0x80070057 bytes=0 head=[]
+ WARN audio decoder: a stream of these channels is not taken stream=0 channels=4294967295 process=1
+ WARN audio decoder: command refused (the first 16 are logged) kind=1 stream=0 process=1 error=0x80070057 bytes=0 head=[]
+ok
+test apu::tests::decodes_opus_as_the_title_drives_it ...  INFO audio decoder connected streams=256 memory=1064960 options=1
+ WARN audio decoder: command refused (the first 16 are logged) kind=3 stream=4 process=1 error=0x8ac81003 bytes=0 head=[]
+ok
+test apu::tests::pcm_converts_in_whole_outputs ...  INFO audio decoder connected streams=2 memory=262144 options=0
+ INFO audio decoder connected streams=2 memory=262144 options=4
+ok
+test apu::tests::the_converter_follows_its_pitch ... ok
+
+test result: ok. 13 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
