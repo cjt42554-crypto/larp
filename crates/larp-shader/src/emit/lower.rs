@@ -5425,12 +5425,11 @@ impl<'a> Lower<'a> {
         self.s.m.cmp(c, pred::IUGT, abs, inf)
     }
 
-    /// The minimum of the first pair and the median for numeric inputs.
-    fn min_pair_and_median(&mut self, a: V, b: V, third: V) -> (V, V) {
-        let lo = self.binary(36, a, b);
+    /// Numeric median given the first pair's minimum, which MED3's NaN path also uses.
+    fn median_with_pair_min(&mut self, a: V, b: V, third: V, lo: V) -> V {
         let hi = self.binary(35, a, b);
         let t = self.binary(36, hi, third);
-        (lo, self.binary(35, lo, t))
+        self.binary(35, lo, t)
     }
 
     /// The median of three. With a NaN among them the hardware gives the
@@ -5456,7 +5455,8 @@ impl<'a> Lower<'a> {
                 return self.binary(36, raised, hi);
             }
         }
-        let (lo, median) = self.min_pair_and_median(a, b, third);
+        let lo = self.binary(36, a, b);
+        let median = self.median_with_pair_min(a, b, third, lo);
         let least = self.binary(36, lo, third);
         let nan_a = self.is_nan_f32(a);
         let nan_b = self.is_nan_f32(b);
@@ -5491,20 +5491,34 @@ impl<'a> Lower<'a> {
         let [a, b, third] = words.map(|bits| self.as_float(bits));
         // Keep operand order even with two constant bounds. The native clamp
         // shortcut can otherwise hide which min sees a signaling NaN (#4612).
-        let (lo, median) = self.min_pair_and_median(a, b, third);
+        let lo = self.binary(36, a, b);
 
         let inf = self.s.m.i32(0x7F80_0000);
-        let qnan_min = self.s.m.i32(0x7FC0_0000);
-        let quiet_bit = self.s.m.i32(0x0040_0000);
-        let [(nan_a, snan_a), (nan_b, snan_b), (nan_c, snan_c)] = words.map(|bits| {
-            let abs = self.s.m.bin(c, Bin::And, bits, abs_mask);
-            let nan = self.s.m.cmp(c, pred::IUGT, abs, inf);
-            let below_quiet = self.s.m.cmp(c, pred::IULT, abs, qnan_min);
-            let snan = self.s.m.bin(c, Bin::And, nan, below_quiet);
-            (nan, snan)
-        });
+        let abs = words.map(|bits| self.s.m.bin(c, Bin::And, bits, abs_mask));
+        let nans = abs.map(|bits| self.s.m.cmp(c, pred::IUGT, bits, inf));
+        let [nan_a, nan_b, nan_c] = nans;
         let nan_ab = self.s.m.bin(c, Bin::Or, nan_a, nan_b);
         let any_nan = self.s.m.bin(c, Bin::Or, nan_ab, nan_c);
+        // Take the payload and quieting path only on lanes with a NaN input.
+        let numeric = self.s.m.new_block();
+        let unordered = self.s.m.new_block();
+        let join = self.s.m.new_block();
+        self.s.m.terminate(c, Term::CondBr(any_nan, unordered, numeric));
+
+        self.cur = numeric;
+        let median = self.median_with_pair_min(a, b, third, lo);
+        let median = self.as_int(median);
+        self.s.m.terminate(numeric, Term::Br(join));
+
+        self.cur = unordered;
+        let c = unordered;
+        let qnan_min = self.s.m.i32(0x7FC0_0000);
+        let quiet_bit = self.s.m.i32(0x0040_0000);
+        let [snan_a, snan_b, snan_c] = [0, 1, 2].map(|i| {
+            let abs = abs[i];
+            let below_quiet = self.s.m.cmp(c, pred::IULT, abs, qnan_min);
+            self.s.m.bin(c, Bin::And, nans[i], below_quiet)
+        });
 
         let snan_pair = self.s.m.bin(c, Bin::Or, snan_a, snan_b);
         let both_nan = self.s.m.bin(c, Bin::And, nan_a, nan_b);
@@ -5522,8 +5536,11 @@ impl<'a> Lower<'a> {
         let least = self.s.m.select(c, both_nan, first_nan, least);
         let quiet_third = self.s.m.bin(c, Bin::Or, words[2], quiet_bit);
         let least = self.s.m.select(c, snan_c, quiet_third, least);
-        let median = self.as_int(median);
-        let result = self.s.m.select(c, any_nan, least, median);
+        self.s.m.terminate(unordered, Term::Br(join));
+
+        self.cur = join;
+        let result = self.s.m.phi(join, self.s.t.i32);
+        self.s.m.set_phi(result, vec![(median, numeric), (least, unordered)]);
         Ok(self.as_float(result))
     }
 
