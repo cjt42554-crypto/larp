@@ -32,7 +32,8 @@ jobs:
           git log -1 --format="%H %s"
           rustc -Vv
       - name: Run placed heap recovery and allocation tests
-        run: cargo test --locked -p larp-gpu --lib heaps::tests::
+        run: |
+          cargo test --locked -p larp-gpu --lib heaps::tests::
       - name: Run workspace unit and documentation tests
         run: cargo test --locked --workspace
       - name: Check legacy PSO blob scoping
