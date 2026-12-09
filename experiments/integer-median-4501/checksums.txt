@@ -1,0 +1,22 @@
+Algorithm: SHA-256
+
+Input columns (shader, case, a, b, c) with TSV header, seed 4501:
+56a01ee97f90b57d665ab0cb6958ead6fe54b0d18c5ff31c9ad7cf85b892a134
+
+Complete readback.tsv (identical in all four hardware runs):
+12b1839490c53ab78849098a0c2b375e4ff3ed40c92d4002c33c05bb0caaf0f1
+
+Manifest of 124 generated DXIL containers, one hash per named file:
+db081aa1df0c898a895ad33bbf56502d082351731779dc73e92a4f092df69c2e  base DXIL manifest
+6b651feba8601ee4bdcf386a9c1af0d799b2a3dc8da3fa3b0c95e32809d77bde  head DXIL manifest
+
+Observed test executable digests from the two independent Windows GNU builds:
+bcecb8e6d8e95fdf727c6a3649d8b711c9a0bfba3738395c3e52390103af02f2  base probe.exe
+f739018284194b737b19e035456bbf846419159e14cd3deef7238c409d4c9288  head probe.exe
+
+Observed ICD file hashes for the device selection on the test machine:
+bca32a660ca32a42b598d53cdc63b3e3e917ea40c0b3b1e00fdbd3115280b51d  radeon_icd.json
+7bdb6f27d35b66fc848df6f94b8773bba30ea3a7f06f114100d14154a235a34b  nvidia_icd.json
+
+Shared independently authored Rust generator and oracle:
+abea2eedcad16834b38615167955ed0b7b516206b8642d15a829f07970bfad13  median_probe.rs
