@@ -1,0 +1,10 @@
+__pycache__/
+target/
+baseline/
+portable/
+avx2/
+voicebench-baseline
+voicebench-avx2
+voicebench-portable
+*.bin
+build-*.jsonl

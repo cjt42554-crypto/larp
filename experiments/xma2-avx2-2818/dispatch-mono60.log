@@ -1,0 +1,22 @@
+
+This GDB supports auto-downloading debuginfo from the following URLs:
+  <https://debuginfod.ubuntu.com>
+Enable debuginfod for this session? (y or [n]) [answered N; input not from terminal]
+Debuginfod has been disabled.
+To make this setting permanent, add 'set debuginfod enabled off' to .gdbinit.
+Breakpoint 1 at 0xc2390
+Breakpoint 2 at 0xc22d0
+Breakpoint 3 at 0xc24b0
+[Thread debugging using libthread_db enabled]
+Using host libthread_db library "/usr/lib/x86_64-linux-gnu/libthread_db.so.1".
+
+running 1 test
+test audio::voicebench::xma_voice_integration_bench ... [Switching to Thread 0x7c5cbafff6c0 (LWP 227225)]
+AVX2_HIT window_overlap_avx2
+AVX2_HIT push_pcm_mono_avx2
+VOICEBENCH case=mono60 voices=1 frames=2400 blocks=9602 rings=2 rounds=1 ticks=4801 wall_ns=1410890 cpu_ns=1933957 wall50=350 wall95=460 cpu50=451 cpu95=561 clock_wall50=20 clock_wall95=20 clock_cpu50=130 clock_cpu95=131
+ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 24 filtered out; finished in 0.01s
+
+[Inferior 1 (process 227222) exited normally]

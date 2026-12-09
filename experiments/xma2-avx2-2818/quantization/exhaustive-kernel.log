@@ -1,0 +1,6 @@
+
+running 1 test
+test xma::all_binary32_pcm_inputs_match_scalar ... 4294967296 binary32 encodings matched in 10.67s
+ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 60 filtered out; finished in 10.67s
