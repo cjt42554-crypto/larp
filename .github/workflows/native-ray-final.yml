@@ -1,0 +1,54 @@
+name: Exact ray-extent fix on Windows
+on:
+  push:
+    branches: [verification/windows-ray-extents-final-20261209]
+permissions:
+  contents: read
+jobs:
+  windows:
+    name: Native Windows workspace and Microsoft WARP
+    runs-on: windows-latest
+    timeout-minutes: 35
+    env:
+      CARGO_TERM_COLOR: never
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          path: harness
+          persist-credentials: false
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          ref: 481f903fc9fd7ac02ee823fda63897f7cd2a237b
+          path: source
+          persist-credentials: false
+      - name: Run the complete workspace on the exact candidate commit
+        working-directory: source
+        run: cargo test --locked --workspace
+      - name: Check diagnostics, shader tests and release
+        working-directory: source
+        run: |
+          cargo check --locked --workspace --features diagnostics
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          cargo test --locked -p larp-shader --features diagnostics
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          cargo build --locked --release -p larp
+      - name: Compare both lower-bound paths against a binary64 oracle on WARP
+        if: ${{ !cancelled() }}
+        env:
+          RAY_PROBE_MATRIX: '1'
+        run: |
+          python harness/.github/verification/ray-instrument.py source
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          foreach ($entry in @(
+              @{ Mode='dynamic'; Test='ray_valid_clamps_negative_tmin_and_rejects_nan_or_negative_tmax_on_gpu' },
+              @{ Mode='zero'; Test='ray_valid_with_constant_zero_tmin_on_gpu' }
+          )) {
+              $mode = $entry.Mode
+              $test = 'emit::lower::rayquery::tests::' + $entry.Test
+              Push-Location source
+              cargo test --locked -p larp-shader --lib $test -- --exact --nocapture | Tee-Object -FilePath "../$mode.txt"
+              if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+              Pop-Location
+              python harness/.github/verification/ray-check.py "$mode.txt" $mode warp
+              if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          }
