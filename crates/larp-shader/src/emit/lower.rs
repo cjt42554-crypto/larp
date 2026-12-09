@@ -2413,6 +2413,11 @@ thread_local! {
 /// known; this is a workaround, to be removed once that sample reads right with it off on the
 /// heap path. Known once the host is made. [`POINT_LOADS_SWITCH`] `=0` turns the loads off,
 /// `=1` on for any host.
+///
+/// Not read as loads: samples in texel coordinates (`unrm`), whose divide and multiply by the
+/// size could land a whole-number coordinate a texel short. Not the same read as the sample:
+/// a view's lower level clamp (`ResourceMinLODClamp`), which the sample obeys and the load
+/// may not, and a coordinate within rounding of a texel's edge.
 pub fn set_host_point_loads(on: bool) {
     HOST_POINT_LOADS.store(on, std::sync::atomic::Ordering::Relaxed);
 }
@@ -13654,10 +13659,12 @@ impl<'a> Lower<'a> {
             };
             // A 2D sample at level 0 through a point, clamp immediate sampler, read as the texel
             // load it amounts to on hosts that ask for that ([`host_point_loads`]). Kind 2 is a
-            // plain 2D view (2D arrays are kind 7), so the load takes no slice.
+            // plain 2D view (2D arrays are kind 7), so the load takes no slice. Texel coordinates
+            // (`unrm`) stay samples: see [`set_host_point_loads`].
             let point_load = op == 62
                 && host_point_loads()
                 && kind == 2
+                && !*unorm
                 && !offset_word
                 && shs.len() == 1
                 && matches!(ss, Source::Constant(words) if point_load_sampler(words))
@@ -16788,6 +16795,23 @@ mod int_image_load_tests {
     #[test]
     fn point_sample_stays_a_sample_elsewhere() {
         let names = sample_lz_names(POINT_CLAMP, false);
+        assert!(names.iter().any(|n| n == "dx.op.sampleLevel.f32"), "{names:?}");
+        assert!(!names.iter().any(|n| n == "dx.op.textureLoad.f32"), "{names:?}");
+    }
+
+    #[test]
+    fn texel_coordinate_sample_stays_a_sample_where_the_host_asks() {
+        // unrm (word 0 bit 12): its coordinate would reach the load divided by the size and
+        // multiplied back, which in f32 can land a whole-number coordinate a texel short.
+        let mut image = image_sample_lz_2d(5, 1, 16, 24, 1);
+        image[0] |= 1 << 12;
+        let names = super::with_host_point_loads(true, || {
+            dxil_names(&emit_image_cs_with(
+                &immediate_sampler(POINT_CLAMP),
+                image,
+                &[vop1(0x001, 0, 256 + 5)],
+            ))
+        });
         assert!(names.iter().any(|n| n == "dx.op.sampleLevel.f32"), "{names:?}");
         assert!(!names.iter().any(|n| n == "dx.op.textureLoad.f32"), "{names:?}");
     }
