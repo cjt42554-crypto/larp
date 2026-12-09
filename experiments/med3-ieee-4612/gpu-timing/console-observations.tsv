@@ -1,0 +1,17 @@
+adapter	run	workload	pci_id	flags	host_wave_min	host_wave_max	frequency_hz	verified_lanes	driver	vkd3d_proton_build
+radeon	main	throughput-finite	1002:13c0	0x0	32	64	100000000	65536	AMD Ryzen 9 9955HX 16-Core Processor (RADV RAPHAEL_MENDOCINO) (radv 26.2.4)	020fc9441762f67+
+radeon	main	dependent-finite	1002:13c0	0x0	32	64	100000000	65536	AMD Ryzen 9 9955HX 16-Core Processor (RADV RAPHAEL_MENDOCINO) (radv 26.2.4)	020fc9441762f67+
+radeon	main	throughput-snan	1002:13c0	0x0	32	64	100000000	65536	AMD Ryzen 9 9955HX 16-Core Processor (RADV RAPHAEL_MENDOCINO) (radv 26.2.4)	020fc9441762f67+
+radeon	main	dependent-snan	1002:13c0	0x0	32	64	100000000	65536	AMD Ryzen 9 9955HX 16-Core Processor (RADV RAPHAEL_MENDOCINO) (radv 26.2.4)	020fc9441762f67+
+radeon	isa	throughput-finite	1002:13c0	0x0	32	64	100000000	65536	AMD Ryzen 9 9955HX 16-Core Processor (RADV RAPHAEL_MENDOCINO) (radv 26.2.4)	020fc9441762f67+
+radeon	isa	dependent-finite	1002:13c0	0x0	32	64	100000000	65536	AMD Ryzen 9 9955HX 16-Core Processor (RADV RAPHAEL_MENDOCINO) (radv 26.2.4)	020fc9441762f67+
+radeon	isa	throughput-snan	1002:13c0	0x0	32	64	100000000	65536	AMD Ryzen 9 9955HX 16-Core Processor (RADV RAPHAEL_MENDOCINO) (radv 26.2.4)	020fc9441762f67+
+radeon	isa	dependent-snan	1002:13c0	0x0	32	64	100000000	65536	AMD Ryzen 9 9955HX 16-Core Processor (RADV RAPHAEL_MENDOCINO) (radv 26.2.4)	020fc9441762f67+
+nvidia	main	throughput-finite	10de:2d59	0x0	32	32	1000000000	65536	NVIDIA GeForce RTX 5060 Laptop GPU (NVIDIA 580.178.4)	020fc9441762f67+
+nvidia	main	dependent-finite	10de:2d59	0x0	32	32	1000000000	65536	NVIDIA GeForce RTX 5060 Laptop GPU (NVIDIA 580.178.4)	020fc9441762f67+
+nvidia	main	throughput-snan	10de:2d59	0x0	32	32	1000000000	65536	NVIDIA GeForce RTX 5060 Laptop GPU (NVIDIA 580.178.4)	020fc9441762f67+
+nvidia	main	dependent-snan	10de:2d59	0x0	32	32	1000000000	65536	NVIDIA GeForce RTX 5060 Laptop GPU (NVIDIA 580.178.4)	020fc9441762f67+
+nvidia	repeat	throughput-finite	10de:2d59	0x0	32	32	1000000000	65536	NVIDIA GeForce RTX 5060 Laptop GPU (NVIDIA 580.178.4)	020fc9441762f67+
+nvidia	repeat	dependent-finite	10de:2d59	0x0	32	32	1000000000	65536	NVIDIA GeForce RTX 5060 Laptop GPU (NVIDIA 580.178.4)	020fc9441762f67+
+nvidia	repeat	throughput-snan	10de:2d59	0x0	32	32	1000000000	65536	NVIDIA GeForce RTX 5060 Laptop GPU (NVIDIA 580.178.4)	020fc9441762f67+
+nvidia	repeat	dependent-snan	10de:2d59	0x0	32	32	1000000000	65536	NVIDIA GeForce RTX 5060 Laptop GPU (NVIDIA 580.178.4)	020fc9441762f67+

@@ -1,0 +1,4 @@
+info:  Found device: AMD Ryzen 9 9955HX 16-Core Processor (RADV RAPHAEL_MENDOCINO) (radv 26.2.4)
+21354.849:00f4:00fc:info:vkd3d-proton:vkd3d_instance_init: vkd3d-proton - build: 020fc9441762f67+ (v3.1-102-g020fc9441-GE-Proton(dirty)+).
+DEVICE 1002:13c0 flags=0x0 wave_min=32 wave_max=64
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 131 filtered out; finished in 0.56s

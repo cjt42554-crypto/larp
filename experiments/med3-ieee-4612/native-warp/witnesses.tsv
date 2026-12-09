@@ -1,0 +1,5 @@
+shape	case	a	b	c	baseline	candidate	native_flush	native_preserve	candidate_vs_flush	candidate_vs_preserve
+dynamic	snan-numbers.0	7f812345	bf800000	3f800000	bf800000	3f800000	3f800000	3f800000	exact	exact
+dynamic	snan-numbers.3	bf800000	3f800000	7f812345	bf800000	7fc12345	7fc12345	7fc12345	exact	exact
+clamp-last	positive-snan	7f812345	00000000	00000000	bf800000	7fc12345	7fc12345	7fc12345	exact	exact
+abs-neg-omod-clamp	positive-fraction-with-neg	3e800000	be800000	3f400000	3f000000	3e800000	3e800000	3e800000	exact	exact

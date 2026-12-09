@@ -1,0 +1,8 @@
+{
+  "cpu_affinity": [
+    13
+  ],
+  "pairs": 80,
+  "batch": 192,
+  "timing": "in-process elapsed wall time, warm sequential baseline/fixed pairs"
+}

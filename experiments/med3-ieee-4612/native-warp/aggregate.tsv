@@ -1,0 +1,9 @@
+role	ieee	native_denorm	total	exact	nan_bits	nan_class	zero_sign	numeric	finite	finite_exact	finite_nan_bits	finite_nan_class	finite_zero_sign	finite_numeric
+baseline	off	0	1256	997	4	0	255	0	440	320	0	0	120	0
+baseline	off	3	1256	852	4	0	120	280	440	236	0	0	56	148
+baseline	on	0	1256	913	19	94	138	92	440	332	0	0	86	22
+baseline	on	3	1256	774	19	94	100	269	440	236	0	0	56	148
+candidate	off	0	1256	997	4	0	255	0	440	320	0	0	120	0
+candidate	off	3	1256	852	4	0	120	280	440	236	0	0	56	148
+candidate	on	0	1256	1118	0	0	138	0	440	354	0	0	86	0
+candidate	on	3	1256	979	0	0	100	177	440	258	0	0	56	126

@@ -1,0 +1,7 @@
+CPU: AMD Ryzen 9 9955HX 16-Core Processor
+Pinned logical CPU: 13
+Linux CPU governor: powersave
+Rust: 1.99.1 (58cf8f9c3), x86_64-unknown-linux-gnu, release profile
+Microsoft DXV: 1.10.2611.19
+baseline native executable SHA-256: 1fae4b93000fa972f76c6f563044dd1af832011ac1b78a5c000f8bb0642cff84
+candidate native executable SHA-256: d1e7d3ddcf6099e0473340a72a886f33ebee277babb87c6214b05fe60436b083

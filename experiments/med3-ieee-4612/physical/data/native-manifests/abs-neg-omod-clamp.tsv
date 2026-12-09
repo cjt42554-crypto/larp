@@ -1,0 +1,9 @@
+wave	ieee	dx10	denorm	code_object	sha256	med3_encoding
+32	0	0	0	w32-i0-x0-d0.hsaco	48140a9221e7c12f429c3a212c535c4fbefb22c1bdf033200ad40cb0bf87c259	v_med3_f32 v0, |v3|, -v4, -|v8| clamp mul:2                // 0000000016D0: D5578500 CC220903
+32	0	0	3	w32-i0-x0-d3.hsaco	94cbf709cc9ab6b9d975973b2ba75fdb777ef0a388111052396c1a6e9fa28fa6	v_med3_f32 v0, |v3|, -v4, -|v8| clamp mul:2                // 0000000016D0: D5578500 CC220903
+32	0	1	0	w32-i0-x1-d0.hsaco	605bee60c12b4823403e45e3f949681bf3cea9e7ee6b76ca7ff20e38e8357b85	v_med3_f32 v0, |v3|, -v4, -|v8| clamp mul:2                // 0000000016D0: D5578500 CC220903
+32	0	1	3	w32-i0-x1-d3.hsaco	11bab8d94976f87bd549502a0135b39d7c567793faa117e46b8a9f397a26f427	v_med3_f32 v0, |v3|, -v4, -|v8| clamp mul:2                // 0000000016D0: D5578500 CC220903
+32	1	0	0	w32-i1-x0-d0.hsaco	33e02bdd7de0e1d64412ba973f8d11e4c738a0b6a6cfee910d5f194c15f7d110	v_med3_f32 v0, |v3|, -v4, -|v8| clamp mul:2                // 0000000016D0: D5578500 CC220903
+32	1	0	3	w32-i1-x0-d3.hsaco	33ce0b2480af59f6d1ad76de54eb127a97a6d34657c56cc7ef6f9a524985bcb0	v_med3_f32 v0, |v3|, -v4, -|v8| clamp mul:2                // 0000000016D0: D5578500 CC220903
+32	1	1	0	w32-i1-x1-d0.hsaco	51e6970e219a9af1bfe559d23403d6f57d07cf88d51078fc62ac93656f040e4c	v_med3_f32 v0, |v3|, -v4, -|v8| clamp mul:2                // 0000000016D0: D5578500 CC220903
+32	1	1	3	w32-i1-x1-d3.hsaco	8ed960145a1251500225935aa41f5e805e21c200f95e7531fde99f28aaf6e8b8	v_med3_f32 v0, |v3|, -v4, -|v8| clamp mul:2                // 0000000016D0: D5578500 CC220903

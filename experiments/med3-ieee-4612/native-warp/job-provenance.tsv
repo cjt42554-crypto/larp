@@ -1,0 +1,3 @@
+role	source_sha	job_url	os_build	warp_dll_version	d3d12_core_version	dxgi_version	adapter	flags	host_wave_min	host_wave_max	readback_sha256
+baseline	9e67deae61b30935407fdf248085f8a98af71c78	https://github.com/cjt42554-crypto/larp/actions/runs/48300225721/job/148290233088	26100	10.0.26100.33648	10.0.26100.33648	10.0.26100.33822	1414:008c	0x2	4	4	9462769ad0eada9502c653f910c073a6260ab47cc1b882b0c42e91cdc1fd28fa
+candidate	fa1f26aed04d583bda40569ad671839b5c8ba22e	https://github.com/cjt42554-crypto/larp/actions/runs/48300225721/job/148290233680	26100	10.0.26100.33648	10.0.26100.33648	10.0.26100.33822	1414:008c	0x2	4	4	372f5c5b2d4c80bf4ec1a4f1785f8956b9290c707d80ed396b1aa54d1d6298fb

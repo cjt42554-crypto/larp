@@ -1,0 +1,17 @@
+adapter	run	workload	pairs	base_median_us	candidate_median_us	paired_median_pct	paired_p10_pct	paired_p90_pct
+radeon	main	throughput-finite	48	163.58000	273.52000	66.314	65.177	70.408
+radeon	main	throughput-snan	48	138.46000	228.44000	66.242	61.726	66.420
+radeon	main	dependent-finite	48	163.82000	262.90000	62.909	58.404	65.602
+radeon	main	dependent-snan	48	146.32000	235.12000	62.879	56.204	65.225
+radeon	isa	throughput-finite	48	138.94000	230.98000	66.277	64.480	68.709
+radeon	isa	throughput-snan	48	133.80000	223.80000	66.294	64.076	68.543
+radeon	isa	dependent-finite	48	142.90000	234.78000	62.903	60.620	71.722
+radeon	isa	dependent-snan	48	178.60000	292.06000	62.856	58.399	67.255
+nvidia	main	throughput-finite	48	7.96800	14.11200	77.108	71.486	90.733
+nvidia	main	throughput-snan	48	7.93600	14.08000	77.419	71.774	91.357
+nvidia	main	dependent-finite	48	7.93600	14.08000	77.264	70.262	86.112
+nvidia	main	dependent-snan	48	7.93600	14.08000	77.264	72.851	85.108
+nvidia	repeat	throughput-finite	48	7.96800	14.11200	77.108	71.486	87.900
+nvidia	repeat	throughput-snan	48	7.93600	14.08000	77.419	71.774	91.938
+nvidia	repeat	dependent-finite	48	7.93600	14.08000	77.419	72.183	85.359
+nvidia	repeat	dependent-snan	48	7.93600	14.08000	77.419	51.258	84.829

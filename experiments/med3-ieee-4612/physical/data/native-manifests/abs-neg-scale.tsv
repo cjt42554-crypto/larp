@@ -1,0 +1,9 @@
+wave	ieee	dx10	denorm	code_object	sha256	med3_encoding
+32	0	0	0	w32-i0-x0-d0.hsaco	88f8f5d8e552c8262c7d783a35384efdfc972da3fd7ff7b67869b6a0debae394	v_med3_f32 v0, |v3|, -v4, -|v8| mul:2                      // 0000000016D0: D5570500 CC220903
+32	0	0	3	w32-i0-x0-d3.hsaco	37fb69ebe7f56f1f720945e9e7b8b79934d7c680bbb2e4bf3406e01265b20660	v_med3_f32 v0, |v3|, -v4, -|v8| mul:2                      // 0000000016D0: D5570500 CC220903
+32	0	1	0	w32-i0-x1-d0.hsaco	96c60ce58368e1fc5e717055d3b1d32d145c8a811287ef8b2532c2d64f7c8f76	v_med3_f32 v0, |v3|, -v4, -|v8| mul:2                      // 0000000016D0: D5570500 CC220903
+32	0	1	3	w32-i0-x1-d3.hsaco	42fa26f56ffcedeef6168ab7212efcecdc909916a2ad66e0581ba923c58e33e4	v_med3_f32 v0, |v3|, -v4, -|v8| mul:2                      // 0000000016D0: D5570500 CC220903
+32	1	0	0	w32-i1-x0-d0.hsaco	d180fed4b9f018f38c760dc7636070270b2676453e5bf398140b20bd35e54715	v_med3_f32 v0, |v3|, -v4, -|v8| mul:2                      // 0000000016D0: D5570500 CC220903
+32	1	0	3	w32-i1-x0-d3.hsaco	ec553227a3ce69bb99808a8590d27247651655e9b0dde2614d0df21c2494b6db	v_med3_f32 v0, |v3|, -v4, -|v8| mul:2                      // 0000000016D0: D5570500 CC220903
+32	1	1	0	w32-i1-x1-d0.hsaco	2a151b3654a38863638c39311d5288a8c1a2ac7934ae0e61b2685a391e00d601	v_med3_f32 v0, |v3|, -v4, -|v8| mul:2                      // 0000000016D0: D5570500 CC220903
+32	1	1	3	w32-i1-x1-d3.hsaco	6de8dad0792110b87ae3128e70285f71ca98b2cbbb99b8d714259bdb5785c4d3	v_med3_f32 v0, |v3|, -v4, -|v8| mul:2                      // 0000000016D0: D5570500 CC220903

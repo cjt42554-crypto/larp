@@ -1,0 +1,5 @@
+wave	ieee	dx10	denorm	code_object	sha256	med3_encoding
+32	0	0	0	w32-i0-x0-d0.hsaco	ad7dde5e7cbe97598a7cba9ec979f744ba0dd25f21214ae8b427bc42a567e940	v_med3_f32 v0, v3, v4, -v8                                 // 0000000016D0: D5570000 84220903
+32	0	0	3	w32-i0-x0-d3.hsaco	afee52abf37baa1ae5f287b8a17a5480e392f0e1a41c66a4876aff69a0ce6daa	v_med3_f32 v0, v3, v4, -v8                                 // 0000000016D0: D5570000 84220903
+32	1	0	0	w32-i1-x0-d0.hsaco	00eaee6a677c85c077b46548ceabdb89da5a7f30fca13610f506b557390bb63a	v_med3_f32 v0, v3, v4, -v8                                 // 0000000016D0: D5570000 84220903
+32	1	0	3	w32-i1-x0-d3.hsaco	225e5cb53825bdcb30a676144a38b54b7337a721f964c80fc440873680bb0415	v_med3_f32 v0, v3, v4, -v8                                 // 0000000016D0: D5570000 84220903
