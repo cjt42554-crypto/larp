@@ -1,0 +1,59 @@
+Portable main stock
+before	[[38, 5], [], [65, 37], [68]]
+F10	["W", "S", "A, Left", "Right"]
+export	move_up = W
+export	move_down = S
+export	move_left = A, Left
+export	move_right = Right
+after import	[[87], [83], [65, 37], [39]]
+after reload	[[87], [83], [65, 37], [39]]
+assertion `left == right` failed: F10 backup changed the active movement keys
+
+Portable main fixed
+before	[[38, 5], [], [65, 37], [68]]
+F10	["Up, Mouse4", "(unbound)", "A, Left", "D"]
+export	move_up = Up, Mouse4
+export	move_down = none
+export	move_left = A, Left
+export	move_right = D
+after import	[[38, 5], [], [65, 37], [68]]
+after reload	[[38, 5], [], [65, 37], [68]]
+
+Portable release stock
+before	[[38, 5], [], [65, 37], [68]]
+F10	["W", "S", "A, Left", "Right"]
+export	move_up = W
+export	move_down = S
+export	move_left = A, Left
+export	move_right = Right
+after import	[[87], [83], [65, 37], [39]]
+after reload	[[87], [83], [65, 37], [39]]
+assertion `left == right` failed: F10 backup changed the active movement keys
+
+Portable release fixed
+before	[[38, 5], [], [65, 37], [68]]
+F10	["Up, Mouse4", "(unbound)", "A, Left", "D"]
+export	move_up = Up, Mouse4
+export	move_down = none
+export	move_left = A, Left
+export	move_right = D
+after import	[[38, 5], [], [65, 37], [68]]
+after reload	[[38, 5], [], [65, 37], [68]]
+
+Windows GNU, Wine 11.0 Staging, stock-regression
+assertion `left == right` failed: restoring the backup changed the movement bindings
+  left: [[87], [83], [65, 37], [39, 68]]
+ right: [[38, 5], [], [65, 37], [39, 68]]
+test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 325 filtered out; finished in 0.01s
+test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 325 filtered out; finished in 0.09s
+
+Windows GNU, Wine 11.0 Staging, fixed-regression
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 325 filtered out; finished in 0.09s
+
+Windows GNU, Wine 11.0 Staging, fixed-gameinput
+test modules::gameinput::playstation::tests::connected_playstation_pads ... ignored, needs a pad: cargo test -p larp-hle connected_playstation_pads -- --ignored --nocapture
+test modules::gameinput::playstation::tests::connected_playstation_triggers ... ignored, needs a pad: cargo test -p larp-hle connected_playstation_triggers -- --ignored --nocapture
+test result: ok. 117 passed; 0 failed; 2 ignored; 0 measured; 207 filtered out; finished in 0.09s
+
+Windows GNU, Wine 11.0 Staging, fixed-settings
+test result: ok. 14 passed; 0 failed; 0 ignored; 0 measured; 312 filtered out; finished in 0.11s
