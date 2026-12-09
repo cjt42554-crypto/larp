@@ -5151,6 +5151,14 @@ impl<'a> Lower<'a> {
         )
     }
 
+    fn precise_fmad(&mut self, a: V, b: V, c: V) -> V {
+        // Mirror DXC's lowering of precise mad. vkd3d-proton marks the resulting
+        // Fma NoContraction, which keeps it fused on RADV (#4565).
+        let result = self.fmad(a, b, c);
+        self.s.m.mark_precise_call(result);
+        result
+    }
+
     /// Whether a rounding to a whole number ([`RCP_QUANTIZERS`]) reads the reciprocal `inst`
     /// writes after at most [`RCP_QUANT_DEPTH`] float multiplies or adds ([`RCP_CARRIERS`]);
     /// moves, selects and phis count none. Only there is a quotient one ULP off a whole step
@@ -10756,9 +10764,8 @@ impl<'a> Lower<'a> {
                 float(self, r)
             }
             "v_fma_f32" | "v_fmaak_f32" | "v_fmamk_f32" => {
-                // shortcut: DXIL has no fused f32 multiply-add; FMad lets the driver fuse.
                 let (a, bb, cc) = (f(self, 0)?, f(self, 1)?, f(self, 2)?);
-                let r = self.fmad(a, bb, cc);
+                let r = self.precise_fmad(a, bb, cc);
                 float(self, r)
             }
             "v_div_scale_f32" => {
@@ -10924,7 +10931,7 @@ impl<'a> Lower<'a> {
                     }
                 };
                 let r = match name {
-                    "v_fmac_f32" => self.fmad(a, bb, acc),
+                    "v_fmac_f32" => self.precise_fmad(a, bb, acc),
                     "v_mac_f32" => {
                         let m = self.s.m.bin(c, Bin::Mul, a, bb);
                         self.s.m.bin(c, Bin::Add, m, acc)
@@ -16174,6 +16181,47 @@ mod int_image_load_tests {
                     record(stack.last().map(|s| s.0), code, &ops);
                 }
                 _ => break,
+            }
+        }
+    }
+
+    #[test]
+    fn only_guest_fused_f32_multiply_adds_get_a_precise_dxil_call() {
+        let v1 = 257;
+        let v2 = 258;
+        let v3 = 259;
+        let mov_acc = vop1(0x001, 0, v3);
+        let literal = 0x3f80_0001;
+        for (name, body, fused) in [
+            ("fma", vop3(0x14b, 0, v1, v2, v3).to_vec(), true),
+            ("fmac", vec![mov_acc, vop2(0x2b, 0, 2, v1)], true),
+            ("fmamk", vec![vop2(0x2c, 0, 3, v1), literal], true),
+            ("fmaak", vec![vop2(0x2d, 0, 2, v1), literal], true),
+            ("mad", vop3(0x141, 0, v1, v2, v3).to_vec(), false),
+            ("mac", vec![mov_acc, vop2(0x1f, 0, 2, v1)], false),
+        ] {
+            let mut decl_types = Vec::new();
+            let mut ternary = None;
+            let mut precise = None;
+            let mut calls = Vec::new();
+            let mut marked = Vec::new();
+            dxil_records(&emit_image_load_cs(&body), |block, code, args| {
+                let has_name = |s: &[u8]| args[1..].iter().copied().eq(s.iter().copied().map(u64::from));
+                match (block, code) {
+                    (Some(8), 7 | 8) => decl_types.push(args[0]),
+                    (Some(14), 1) if has_name(b"dx.op.tertiary.f32") => ternary = Some(decl_types[args[0] as usize]),
+                    (Some(15), 6) if has_name(b"dx.precise") => precise = Some(args[0]),
+                    // The attachment counts every instruction, including void calls and terminators.
+                    (Some(12), 34) => calls.push(Some(args[2])),
+                    (Some(12), 2..) => calls.push(None),
+                    (Some(16), 11) if Some(args[1]) == precise => marked.push(args[0] as usize),
+                    _ => {}
+                }
+            });
+            assert_eq!(marked.len(), usize::from(fused), "{name}");
+            if fused {
+                let ty = ternary.expect("dx.op.tertiary.f32 declaration");
+                assert_eq!(calls[marked[0]], Some(ty), "{name} marks its FMad");
             }
         }
     }
