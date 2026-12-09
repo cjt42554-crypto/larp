@@ -1,0 +1,9 @@
+issue                    3 inputs  baseline differs RNE      3 / RTZ      0
+specials              8000 inputs  baseline differs RNE      0 / RTZ    228
+midpoint              6144 inputs  baseline differs RNE    832 / RTZ      0
+exact_product         1008 inputs  baseline differs RNE      0 / RTZ    100
+random_full          24000 inputs  baseline differs RNE      0 / RTZ    583
+random_moderate      24000 inputs  baseline differs RNE      0 / RTZ      1
+extra_full         1000000 inputs  baseline differs RNE     41 / RTZ  25582
+Both corrected forms and both Python oracles matched the SoftFloat references.
+1063155 inputs, two rounding modes.

@@ -1,0 +1,60 @@
+diff --git a/crates/larp-shader/src/emit/lower.rs b/crates/larp-shader/src/emit/lower.rs
+index 9f2d7972..e2de6de8 100644
+--- a/crates/larp-shader/src/emit/lower.rs
++++ b/crates/larp-shader/src/emit/lower.rs
+@@ -5097,6 +5097,34 @@ impl<'a> Lower<'a> {
+         self.s.m.select(c, zeros, signed, r)
+     }
+ 
++    /// Retain the direction of an inexact sum until the final f16 narrowing.
++    fn f16_fma_round_to_odd(&mut self, a: V, b: V, addend: V) -> V {
++        let c = self.cur;
++        // The half product is exact in f32. TwoSum recovers the sum's residual.
++        let product = self.s.m.bin(c, Bin::Mul, a, b);
++        let sum = self.s.m.bin(c, Bin::Add, product, addend);
++        let rounded_addend = self.s.m.bin(c, Bin::Sub, sum, product);
++        let rounded_product = self.s.m.bin(c, Bin::Sub, sum, rounded_addend);
++        let product_error = self.s.m.bin(c, Bin::Sub, product, rounded_product);
++        let addend_error = self.s.m.bin(c, Bin::Sub, addend, rounded_addend);
++        let residual = self.s.m.bin(c, Bin::Add, product_error, addend_error);
++        let zero = self.s.m.f32(0);
++        let inexact = self.s.m.cmp(c, pred::ONE, residual, zero);
++
++        // Opposite signs put the exact sum closer to zero. Subtracting that
++        // sign bit before setting the low bit also leaves an odd word alone.
++        let bits = self.as_int(sum);
++        let residual_bits = self.as_int(residual);
++        let signs = self.s.m.bin(c, Bin::Xor, bits, residual_bits);
++        let shift = self.s.m.i32(31);
++        let toward_zero = self.s.m.bin(c, Bin::LShr, signs, shift);
++        let truncated = self.s.m.bin(c, Bin::Sub, bits, toward_zero);
++        let one = self.s.m.i32(1);
++        let odd = self.s.m.bin(c, Bin::Or, truncated, one);
++        let result = self.s.m.select(c, inexact, odd, bits);
++        self.as_float(result)
++    }
++
+     fn fmad(&mut self, a: V, b: V, c: V) -> V {
+         self.s.op(
+             self.cur,
+@@ -11823,9 +11851,8 @@ impl<'a> Lower<'a> {
+                 self.half_fsrc(inst, 2)?
+             };
+             let r = match name {
+-                // shortcut: fused f16 multiply-adds as FMad in f32 (the
+-                // product is exact; the sum rounds twice).
+-                "v_fma_f16" | "v_fmac_f16" | "v_mad_f16" | "v_mac_f16" => self.fmad(a, b, acc),
++                "v_fma_f16" | "v_fmac_f16" => self.f16_fma_round_to_odd(a, b, acc),
++                "v_mad_f16" | "v_mac_f16" => self.fmad(a, b, acc),
+                 "v_max3_f16" => {
+                     let t = self.max_min(true, a, b);
+                     self.max_min(true, t, acc)
+@@ -12106,7 +12133,7 @@ impl<'a> Lower<'a> {
+                     "mul_f16" => self.s.m.bin(c, Bin::Mul, xs[0], xs[1]),
+                     "min_f16" => self.max_min(false, xs[0], xs[1]),
+                     "max_f16" => self.max_min(true, xs[0], xs[1]),
+-                    // shortcut: FMad in f32, as v_fma_f16.
++                    "fma_f16" => self.f16_fma_round_to_odd(xs[0], xs[1], xs[2]),
+                     _ => self.fmad(xs[0], xs[1], xs[2]),
+                 };
+                 if v.clamp {
