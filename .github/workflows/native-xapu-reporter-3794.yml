@@ -1,0 +1,138 @@
+name: 'Build the Windows XApu diagnostic for #3794'
+
+on:
+  push:
+    branches: [verification/windows-xapu-reporter-3794]
+
+permissions:
+  contents: read
+
+env:
+  XAPU_SOURCE_SHA: '19fcecdac781b064ca1725bbe2e85a3d04291400'
+  XAPU_EVIDENCE_SHA: '01ec56a39e70f1568ec3a61307ee162be6026cde'
+  RUSTUP_TOOLCHAIN: '1.98.1-x86_64-pc-windows-msvc'
+  CARGO_TERM_COLOR: never
+  CARGO_BUILD_JOBS: '2'
+
+jobs:
+  native-regression:
+    if: github.repository == 'cjt42554-crypto/larp'
+    name: Native MSVC XApu regression on the requested ancestor
+    runs-on: windows-latest
+    timeout-minutes: 35
+    steps:
+      - name: Checkout the verification scripts
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          path: harness
+          persist-credentials: false
+          sparse-checkout: .github/verification/reporter-xapu-3794
+
+      - name: Checkout the pinned reporter source and its ancestors
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          repository: cjt42554-crypto/larp
+          ref: ${{ env.XAPU_SOURCE_SHA }}
+          fetch-depth: 3
+          path: source
+          persist-credentials: false
+
+      - name: Checkout the pinned XApu fixture evidence
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          repository: cjt42554-crypto/larp
+          ref: ${{ env.XAPU_EVIDENCE_SHA }}
+          path: evidence
+          persist-credentials: false
+          sparse-checkout: experiments/xapu-pitch-3794
+
+      - name: Verify the native toolchain
+        shell: pwsh
+        run: |
+          if (![System.OperatingSystem]::IsWindows()) { throw 'Expected a native Windows host' }
+          rustup toolchain install $env:RUSTUP_TOOLCHAIN --profile minimal --target x86_64-pc-windows-msvc
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          $rust = rustc -Vv
+          if ($LASTEXITCODE -ne 0 -or $rust -notcontains 'host: x86_64-pc-windows-msvc') { throw 'Expected the native MSVC Rust compiler' }
+          $rust | Out-Host
+
+      - name: Compare original and instrumented converter data
+        shell: pwsh
+        run: |
+          & ./harness/.github/verification/reporter-xapu-3794/run-regression.ps1
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+      - name: Test the exact reporter workspace
+        shell: pwsh
+        working-directory: source
+        run: cargo test --locked --workspace
+
+      - name: Preserve the native fixture text logs
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: xapu-3794-reporter-native-regression
+          path: ${{ runner.temp }}/xapu-reporter-regression/logs/*.log
+          if-no-files-found: warn
+          retention-days: 7
+
+  native-release:
+    if: github.repository == 'cjt42554-crypto/larp'
+    name: Native Windows x64 release and CLI smoke test
+    runs-on: windows-latest
+    timeout-minutes: 35
+    steps:
+      - name: Checkout the verification scripts
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          path: harness
+          persist-credentials: false
+          sparse-checkout: .github/verification/reporter-xapu-3794
+
+      - name: Checkout the pinned reporter source and its ancestors
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          repository: cjt42554-crypto/larp
+          ref: ${{ env.XAPU_SOURCE_SHA }}
+          fetch-depth: 3
+          path: source
+          persist-credentials: false
+
+      - name: Verify native tooling and the only modified source file
+        shell: pwsh
+        run: |
+          if (![System.OperatingSystem]::IsWindows()) { throw 'Expected a native Windows host' }
+          rustup toolchain install $env:RUSTUP_TOOLCHAIN --profile minimal --target x86_64-pc-windows-msvc
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          $rust = rustc -Vv
+          if ($LASTEXITCODE -ne 0 -or $rust -notcontains 'host: x86_64-pc-windows-msvc') { throw 'Expected the native MSVC Rust compiler' }
+          $rust | Out-Host
+          python ./harness/.github/verification/reporter-xapu-3794/verify-source.py source --source-commit $env:XAPU_SOURCE_SHA
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+      - name: Build the full native Larp release from that source
+        shell: pwsh
+        working-directory: source
+        run: |
+          $env:LARP_COMMIT = $env:XAPU_SOURCE_SHA
+          Remove-Item -LiteralPath Env:LARP_BUILD -ErrorAction SilentlyContinue
+          cargo build --locked --release --target x86_64-pc-windows-msvc -p larp
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          git diff --quiet HEAD --
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+      - name: Execute the native CLI and validate the release package
+        shell: pwsh
+        run: |
+          $exe = (Resolve-Path 'source/target/x86_64-pc-windows-msvc/release/larp.exe').Path
+          $out = Join-Path $env:RUNNER_TEMP 'xapu-reporter-release'
+          python ./harness/.github/verification/reporter-xapu-3794/package.py $exe source $out --source-commit $env:XAPU_SOURCE_SHA
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+      - name: Publish the verified Windows x64 diagnostic as the run artifact
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: larp-v1.3.0-xapu-pitch-3794-windows-x64
+          path: ${{ runner.temp }}/xapu-reporter-release/
+          if-no-files-found: error
+          retention-days: 7
