@@ -90,7 +90,7 @@ try {
         if ($variant -eq 'author' -and ($status -ne 0 -or $result -notmatch 'ok\. 1 passed')) {
             throw 'The unmutated upstream test failed'
         }
-        if ($variant -eq 'mutant' -and ($status -ne 101 -or $result -notmatch 'FAILED\. 0 passed; 1 failed' -or $mip2Failures.Count -lt 1)) {
+        if ($variant -eq 'mutant' -and ($status -ne 101 -or $result -notmatch 'FAILED\. 0 passed; 1 failed' -or $mip2Failures.Count -lt 1 -or $witness.Count -lt 1)) {
             throw 'The mutant did not produce the expected WARP texel failure'
         }
         @(('variant', 'exit_code', 'warp_device_calls', 'named_mip2_failures', 'shared_witness_count' -join [char]9),
@@ -100,3 +100,5 @@ try {
 } finally {
     Pop-Location
 }
+# A successful mutation check intentionally observed Cargo exit 101.
+exit 0
