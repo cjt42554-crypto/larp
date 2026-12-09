@@ -320,7 +320,7 @@ struct Fixed<'a> {
     exports: HashMap<Site, &'a Export>,
     interps: HashMap<Site, &'a Interp>,
     def_block: HashMap<Value, usize>,
-    round16: Vec<Option<u8>>,
+    float_modes: Vec<FloatMode>,
     /// [`all_lane_blocks`], made at the first attempt that needs it ([`Fixed::whole_blocks`]):
     /// a program with no descriptor join and no left-out branch never pays for it.
     whole_blocks: std::cell::OnceCell<Option<Vec<bool>>>,
@@ -381,7 +381,7 @@ impl<'a> Fixed<'a> {
                         .chain(block.phis.iter().map(move |phi| (phi.value, b)))
                 })
                 .collect(),
-            round16: round16(p),
+            float_modes: float_modes(p),
             every: if left.is_empty() {
                 None
             } else {
@@ -731,10 +731,9 @@ struct Lower<'a> {
     span: Option<Span>,
     /// A guard and "the wave is not gone" together, by DXIL block and guard.
     live_guards: HashMap<(usize, V), V>,
-    /// The round mode of 16-bit float results (MODE bits 3:2) each IR block starts with, and
-    /// the one in force at the instruction being lowered ([`round16`]).
-    round16: &'a [Option<u8>],
-    mode16: Option<u8>,
+    /// The tracked MODE fields on entry to each IR block and at the current instruction.
+    float_modes: &'a [FloatMode],
+    float_mode: FloatMode,
     /// The queries of the sites with a candidate body, by site ordinal
     /// ([`rayquery::OpenQuery`]).
     ray_queries: HashMap<u32, rayquery::OpenQuery>,
@@ -744,56 +743,76 @@ struct Lower<'a> {
     user_zero_loading: bool,
 }
 
-/// The round mode of 16-bit float results (MODE bits 3:2: 0 nearest even, 3 toward zero)
-/// after `inst`, from `mode` before it (`None`: not known). The title writes that field
-/// alone, with a constant (`s_setreg_imm32_b32 hwreg(HW_REG_MODE, 2, 2)`, 0 or 3).
-fn round16_after(inst: &Inst, mode: Option<u8>) -> Option<u8> {
-    match (inst.name(), &inst.fields) {
-        ("s_round_mode", Fields::Sopp { imm }) => Some((imm >> 2 & 3) as u8),
-        (
-            "s_setreg_imm32_b32" | "s_setreg_b32",
-            Fields::Sop {
-                src, imm: Some(h), ..
-            },
-        ) => {
-            let (id, off, size) = (h & 0x3F, h >> 6 & 0x1F, (h >> 11 & 0x1F) + 1);
-            // (register 1 is MODE; a write that misses bits 3:2 leaves them)
-            if id != 1 || off >= 4 || off + size <= 2 {
-                return mode;
-            }
-            match src.first() {
-                Some(&Operand::Literal(x)) if off <= 2 && off + size >= 4 => {
-                    Some((x >> (2 - off) & 3) as u8)
+/// Statically known MODE fields. Each field can be unknown independently.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+struct FloatMode {
+    /// Bits 3:2, with 0 for round-nearest-even and 3 for round-toward-zero.
+    round16: Option<u8>,
+    /// Bit 9, currently used by V_MED3_F32's ordered reduction on NaNs.
+    ieee: Option<bool>,
+}
+
+impl FloatMode {
+    // The title's FLOAT_MODE starts with nearest-even rounding (0xC0 at +0x44).
+    // The guest's initial IEEE bit is unknown.
+    const INITIAL: Self = Self {
+        round16: Some(0),
+        ieee: None,
+    };
+
+    fn after(mut self, inst: &Inst) -> Self {
+        match (inst.name(), &inst.fields) {
+            ("s_round_mode", Fields::Sopp { imm }) => self.round16 = Some((imm >> 2 & 3) as u8),
+            (
+                "s_setreg_imm32_b32" | "s_setreg_b32",
+                Fields::Sop { src, imm: Some(h), .. },
+            ) if h & 0x3F == 1 => {
+                let off = h >> 6 & 0x1F;
+                let end = off + (h >> 11 & 0x1F) + 1;
+                let literal = match src.first() {
+                    Some(&Operand::Literal(x)) => Some(x),
+                    _ => None,
+                };
+                if off < 4 && end > 2 {
+                    self.round16 = if off <= 2 && end >= 4 {
+                        literal.map(|x| (x >> (2 - off) & 3) as u8)
+                    } else {
+                        None
+                    };
                 }
-                _ => None,
+                if off <= 9 && end > 9 {
+                    self.ieee = literal.map(|x| x >> (9 - off) & 1 != 0);
+                }
             }
+            _ => {}
         }
-        _ => mode,
+        self
+    }
+
+    fn join(self, other: Self) -> Self {
+        Self {
+            round16: if self.round16 == other.round16 { self.round16 } else { None },
+            ieee: if self.ieee == other.ieee { self.ieee } else { None },
+        }
     }
 }
 
-/// The round mode of 16-bit float results each block starts with: nearest even at the
-/// program's start, then as the MODE writes on the way set it; `None` where paths that set
-/// it differently join (or a write is not a constant). (The start: every program record of
-/// the title holds 0xC0 at +0x44, read as its FLOAT_MODE: every rounding to nearest even.)
-fn round16(p: &Program) -> Vec<Option<u8>> {
-    // None: not reached yet; Some(m): the mode (m None: not known).
-    let mut entry: Vec<Option<Option<u8>>> = vec![None; p.blocks.len()];
-    entry[0] = Some(Some(0));
+/// The tracked MODE fields each block starts with. Disagreeing incoming paths lose
+/// only the field on which they disagree.
+fn float_modes(p: &Program) -> Vec<FloatMode> {
+    // None: not reached yet.
+    let mut entry = vec![None; p.blocks.len()];
+    entry[0] = Some(FloatMode::INITIAL);
     let order = crate::ir::reverse_postorder(&p.blocks);
     loop {
         let mut changed = false;
         for &b in &order {
             let Some(mut m) = entry[b] else { continue };
             for inst in &p.blocks[b].insts {
-                m = round16_after(inst, m);
+                m = m.after(inst);
             }
             for s in p.blocks[b].exit.successors() {
-                let new = match entry[s] {
-                    None => Some(m),
-                    Some(old) if old == m => continue,
-                    Some(_) => Some(None),
-                };
+                let new = Some(entry[s].map_or(m, |old| old.join(m)));
                 if entry[s] != new {
                     entry[s] = new;
                     changed = true;
@@ -801,7 +820,7 @@ fn round16(p: &Program) -> Vec<Option<u8>> {
             }
         }
         if !changed {
-            return entry.into_iter().map(Option::flatten).collect();
+            return entry.into_iter().map(Option::unwrap_or_default).collect();
         }
     }
 }
@@ -3186,8 +3205,8 @@ impl<'a> Lower<'a> {
             gone_own: None,
             span: None,
             live_guards: HashMap::new(),
-            round16: &fixed.round16,
-            mode16: Some(0),
+            float_modes: &fixed.float_modes,
+            float_mode: FloatMode::INITIAL,
             ray_queries: HashMap::new(),
             user_zero: None,
             user_zero_loading: false,
@@ -3862,15 +3881,15 @@ impl<'a> Lower<'a> {
                 }
             }
             let mut i = 0;
-            self.mode16 = self.round16[b];
+            self.float_mode = self.float_modes[b];
             while i < p.blocks[b].insts.len() {
                 self.inst(b, i)?;
-                self.mode16 = round16_after(&p.blocks[b].insts[i], self.mode16);
+                self.float_mode = self.float_mode.after(&p.blocks[b].insts[i]);
                 if let Some(end) = self.sections.get(&b).and_then(|s| s.get(&i)).map(|s| s.end) {
                     self.close_span();
                     for j in i + 1..end {
                         self.section_inst(b, j, i);
-                        self.mode16 = round16_after(&p.blocks[b].insts[j], self.mode16);
+                        self.float_mode = self.float_mode.after(&p.blocks[b].insts[j]);
                     }
                     i = end;
                     continue;
@@ -5079,14 +5098,19 @@ impl<'a> Lower<'a> {
         let Fields::Valu(v) = &inst.fields else {
             unreachable!()
         };
-        let op = *v.src.get(k).ok_or("a missing operand")?;
+        let op = v.src.get(k).ok_or("a missing operand")?;
         if v.abs >> k & 1 != 0 || v.neg >> k & 1 != 0 {
             return Err("integer operand modifiers");
         }
+        self.src_bits(inst, k, op)
+    }
+
+    /// The raw selected operand before applying any source modifiers.
+    fn src_bits(&mut self, inst: &Inst, k: usize, op: &Operand) -> Result<V, Why> {
         match self.src0 {
             Some(x) if k == 0 => Ok(x),
             _ => {
-                let x = self.operand(inst, &op)?;
+                let x = self.operand(inst, op)?;
                 Ok(match Self::sdwa_src(inst, k) {
                     Some((sel, sext)) => self.select_bits(x, sel, sext),
                     None => x,
@@ -5265,7 +5289,7 @@ impl<'a> Lower<'a> {
     }
 
     /// `f` narrowed to an f16 in the low bits as the console's 16-bit float results are:
-    /// rounded as MODE's field for them says at this point ([`round16`]), toward zero
+    /// rounded as MODE's field for them says at this point ([`FloatMode`]), toward zero
     /// where the program set that (the title does around its 16-bit interpolation), else
     /// to nearest even ([`Self::f16_bits`]). (`f` is an f32 result of halves here;
     /// rounding it again to 16 bits gives the rounding of the exact result, 24 bits being
@@ -5274,7 +5298,7 @@ impl<'a> Lower<'a> {
     // set it differently join, or a write of a register), rounds to nearest even; the
     // title has neither.
     fn f16_narrow(&mut self, f: V) -> V {
-        let rtz = self.mode16 == Some(3);
+        let rtz = self.float_mode.round16 == Some(3);
         self.f16_bits(f, rtz)
     }
 
@@ -5401,6 +5425,14 @@ impl<'a> Lower<'a> {
         self.s.m.cmp(c, pred::IUGT, abs, inf)
     }
 
+    /// The minimum of the first pair and the median for numeric inputs.
+    fn min_pair_and_median(&mut self, a: V, b: V, third: V) -> (V, V) {
+        let lo = self.binary(36, a, b);
+        let hi = self.binary(35, a, b);
+        let t = self.binary(36, hi, third);
+        (lo, self.binary(35, lo, t))
+    }
+
     /// The median of three. With a NaN among them the hardware gives the
     /// minimum of the three instead (the host's minimum skips NaNs, so that
     /// is the smallest number among them).
@@ -5424,10 +5456,7 @@ impl<'a> Lower<'a> {
                 return self.binary(36, raised, hi);
             }
         }
-        let lo = self.binary(36, a, b);
-        let hi = self.binary(35, a, b);
-        let t = self.binary(36, hi, third);
-        let median = self.binary(35, lo, t);
+        let (lo, median) = self.min_pair_and_median(a, b, third);
         let least = self.binary(36, lo, third);
         let nan_a = self.is_nan_f32(a);
         let nan_b = self.is_nan_f32(b);
@@ -5435,6 +5464,67 @@ impl<'a> Lower<'a> {
         let nan_ab = self.s.m.bin(c, Bin::Or, nan_a, nan_b);
         let nan = self.s.m.bin(c, Bin::Or, nan_ab, nan_3);
         self.s.m.select(c, nan, least, median)
+    }
+
+    /// With MODE.IEEE set, each min in MED3's NaN path takes a signaling NaN
+    /// first and quiets it. With two NaNs of equal priority it takes the first.
+    fn med3_ieee(&mut self, inst: &Inst) -> Result<V, Why> {
+        let Fields::Valu(v) = &inst.fields else {
+            unreachable!()
+        };
+        let c = self.cur;
+        let abs_mask = self.s.m.i32(0x7FFF_FFFF);
+        let sign = self.s.m.i32(0x8000_0000);
+        let src = |l: &mut Self, k| -> Result<V, Why> {
+            // Floating arithmetic in a negation could itself quiet a signaling NaN.
+            let op = v.src.get(k).ok_or("a missing operand")?;
+            let mut bits = l.src_bits(inst, k, op)?;
+            if v.abs >> k & 1 != 0 {
+                bits = l.s.m.bin(c, Bin::And, bits, abs_mask);
+            }
+            if v.neg >> k & 1 != 0 {
+                bits = l.s.m.bin(c, Bin::Xor, bits, sign);
+            }
+            Ok(bits)
+        };
+        let words = [src(self, 0)?, src(self, 1)?, src(self, 2)?];
+        let [a, b, third] = words.map(|bits| self.as_float(bits));
+        // Keep operand order even with two constant bounds. The native clamp
+        // shortcut can otherwise hide which min sees a signaling NaN (#4612).
+        let (lo, median) = self.min_pair_and_median(a, b, third);
+
+        let inf = self.s.m.i32(0x7F80_0000);
+        let qnan_min = self.s.m.i32(0x7FC0_0000);
+        let quiet_bit = self.s.m.i32(0x0040_0000);
+        let [(nan_a, snan_a), (nan_b, snan_b), (nan_c, snan_c)] = words.map(|bits| {
+            let abs = self.s.m.bin(c, Bin::And, bits, abs_mask);
+            let nan = self.s.m.cmp(c, pred::IUGT, abs, inf);
+            let below_quiet = self.s.m.cmp(c, pred::IULT, abs, qnan_min);
+            let snan = self.s.m.bin(c, Bin::And, nan, below_quiet);
+            (nan, snan)
+        });
+        let nan_ab = self.s.m.bin(c, Bin::Or, nan_a, nan_b);
+        let any_nan = self.s.m.bin(c, Bin::Or, nan_ab, nan_c);
+
+        let snan_pair = self.s.m.bin(c, Bin::Or, snan_a, snan_b);
+        let both_nan = self.s.m.bin(c, Bin::And, nan_a, nan_b);
+        let first_is_nan = self.s.m.bin(c, Bin::Or, snan_pair, both_nan);
+        let first_nan = self.s.m.select(c, snan_b, words[1], words[0]);
+        let first_nan = self.s.m.select(c, snan_a, words[0], first_nan);
+        let first_nan = self.s.m.bin(c, Bin::Or, first_nan, quiet_bit);
+        let lo_bits = self.as_int(lo);
+        let first = self.s.m.select(c, first_is_nan, first_nan, lo_bits);
+        let first = self.as_float(first);
+
+        let least = self.binary(36, first, third);
+        let least = self.as_int(least);
+        let both_nan = self.s.m.bin(c, Bin::And, first_is_nan, nan_c);
+        let least = self.s.m.select(c, both_nan, first_nan, least);
+        let quiet_third = self.s.m.bin(c, Bin::Or, words[2], quiet_bit);
+        let least = self.s.m.select(c, snan_c, quiet_third, least);
+        let median = self.as_int(median);
+        let result = self.s.m.select(c, any_nan, least, median);
+        Ok(self.as_float(result))
     }
 
     /// `a - floor(a)`, which on the hardware never reaches 1.0: where it
@@ -6381,13 +6471,12 @@ impl<'a> Lower<'a> {
             unreachable!()
         };
         let mut f = f;
-        match v.omod {
-            0 => {}
-            k => {
-                let factor = [1.0f32, 2.0, 4.0, 0.5][usize::from(k)];
-                let c = self.s.m.f32(factor.to_bits());
-                f = self.s.m.bin(self.cur, Bin::Mul, f, c);
-            }
+        // GFX10 ignores OMOD when IEEE is set. MED3 is the operation for
+        // which this lowering models that bit.
+        if v.omod != 0 && !(self.float_mode.ieee == Some(true) && inst.name() == "v_med3_f32") {
+            let factor = [1.0f32, 2.0, 4.0, 0.5][usize::from(v.omod)];
+            let c = self.s.m.f32(factor.to_bits());
+            f = self.s.m.bin(self.cur, Bin::Mul, f, c);
         }
         if v.clamp {
             f = self.unary(7, f);
@@ -7942,9 +8031,8 @@ impl<'a> Lower<'a> {
             "s_setreg_imm32_b32" | "s_setreg_b32" | "s_swappc_b64" | "s_version"
         ) || name.starts_with("s_waitcnt")
         {
-            // shortcut: of the float MODE register only the round mode of 16-bit results
-            // is followed ([`round16`]); s_swappc_b64 is the vertex fetch call, whose
-            // results arrive as inputs.
+            // Static MODE writes are followed in `FloatMode` without a host instruction.
+            // s_swappc_b64 is the vertex fetch call, whose results arrive as inputs.
             return Err("a register the emitter does not model");
         }
         if name == "s_getpc_b64" {
@@ -10944,6 +11032,10 @@ impl<'a> Lower<'a> {
                     self.s.m.bin(c, Bin::Mul, a, bb)
                 };
                 let r = self.s.m.bin(c, Bin::Add, m, cc);
+                float(self, r)
+            }
+            "v_med3_f32" if self.float_mode.ieee == Some(true) => {
+                let r = self.med3_ieee(inst)?;
                 float(self, r)
             }
             "v_max3_f32" | "v_min3_f32" | "v_med3_f32" => {
@@ -16098,6 +16190,98 @@ mod int_image_load_tests {
 
     fn emit_image_load_cs(body: &[u32]) -> Vec<u8> {
         emit_image_load_cs_with(image_load_2d(5, 1, 16, 1), body)
+    }
+
+    const fn hwreg(id: u32, offset: u32, width: u32) -> u32 {
+        id | offset << 6 | (width - 1) << 11
+    }
+
+    const fn set_mode(offset: u32, width: u32, value: u32) -> [u32; 2] {
+        [0xBA80_0000 | hwreg(1, offset, width), value]
+    }
+
+    fn med3_modes(words: &[u32]) -> Vec<super::FloatMode> {
+        let code: Vec<_> = words.iter().flat_map(|w| w.to_le_bytes()).collect();
+        let program = ir::build(&code, false, 8).unwrap();
+        let entry = super::float_modes(&program);
+        let mut result = Vec::new();
+        for (b, block) in program.blocks.iter().enumerate() {
+            let mut mode = entry[b];
+            for inst in &block.insts {
+                if inst.name() == "v_med3_f32" {
+                    result.push(mode);
+                }
+                mode = mode.after(inst);
+            }
+        }
+        result
+    }
+
+    #[test]
+    fn ieee_mode_and_half_rounding_follow_explicit_cfg_writes_independently() {
+        use super::FloatMode;
+
+        let med = vop3(0x157, 0, 257, 258, 259);
+        let mut linear = med.to_vec();
+        for writes in [
+            set_mode(9, 1, 1),
+            set_mode(2, 1, 1), // only half of the FP16 field
+            [0xBFA4_000C, 0xBF80_0007], // s_round_mode 12; s_nop 7
+            set_mode(4, 5, 0), // stops just before IEEE
+            set_mode(8, 2, 0), // includes IEEE, leaves rounding alone
+            set_mode(2, 8, 0x83), // both tracked fields
+            [0xB980_0000 | hwreg(1, 9, 1), 0xBF80_0007], // MODE.IEEE from s0
+        ] {
+            linear.extend_from_slice(&writes);
+            linear.extend_from_slice(&med);
+        }
+        linear.push(S_ENDPGM);
+        let state = |round16, ieee| FloatMode { round16, ieee };
+        let enabled = state(Some(0), Some(true));
+        let both = state(Some(3), Some(true));
+        assert_eq!(
+            med3_modes(&linear),
+            [FloatMode::INITIAL, enabled, state(None, Some(true)), both, both,
+                state(Some(3), Some(false)), both, state(Some(3), None)]
+        );
+
+        let join = |right: [u32; 2]| {
+            let left = set_mode(2, 8, 0x83);
+            let words = [s_cmp_eq_u32(0, 0x80), s_cbranch_scc0(3), left[0], left[1],
+                0xBF82_0002, right[0], right[1], med[0], med[1], S_ENDPGM];
+            med3_modes(&words)
+        };
+        assert_eq!(join(set_mode(2, 8, 0x83)), [both]);
+        assert_eq!(join(set_mode(2, 8, 0x03)), [state(Some(3), None)]);
+        assert_eq!(join(set_mode(2, 8, 0x80)), [state(None, Some(true))]);
+        assert_eq!(join([0xB980_0000 | hwreg(1, 2, 8), 0xBF80_0007]), [FloatMode::default()]);
+    }
+
+    #[test]
+    fn explicit_ieee_med3_keeps_operand_order_with_constant_bounds() {
+        let emit = |prefix: &[u32], operands: [u32; 2]| {
+            let mut body = prefix.to_vec();
+            body.extend_from_slice(&operands);
+            emit_image_load_cs(&body)
+        };
+        let previous = super::set_test_host_float_bits(Some(4));
+        for operands in [vop3(0x157, 0, 257, 258, 259), vop3(0x157, 0, 243, 242, 257)] {
+            let untouched = emit(&[], operands);
+            assert_eq!(untouched, emit(&set_mode(9, 1, 0), operands));
+            let enabled = emit(&set_mode(9, 1, 1), operands);
+            assert_ne!(untouched, enabled);
+            assert_eq!(enabled, emit(&set_mode(8, 2, 2), operands));
+        }
+        let dynamic = vop3(0x157, 0, 257, 258, 259);
+        let scaled = [dynamic[0], dynamic[1] | 1 << 27];
+        let clamped = [dynamic[0] | 1 << 15, dynamic[1]];
+        let clamped_scaled = [clamped[0], scaled[1]];
+        let enabled = set_mode(9, 1, 1);
+        assert_ne!(emit(&[], dynamic), emit(&[], scaled));
+        assert_eq!(emit(&enabled, dynamic), emit(&enabled, scaled));
+        assert_ne!(emit(&enabled, dynamic), emit(&enabled, clamped));
+        assert_eq!(emit(&enabled, clamped), emit(&enabled, clamped_scaled));
+        super::set_test_host_float_bits(previous);
     }
 
     /// Calls `record` with the enclosing block's id, the code and the operands of

@@ -1019,6 +1019,43 @@ mod gpu {
         }
 
         #[test]
+        fn med3_ieee_observes_signaling_nan_order_and_ignores_omod() {
+            let snan = 0x7F81_2345;
+            let neg_one = (-1.0f32).to_bits();
+            let (zero, quarter, one) = (0, 0.25f32.to_bits(), 1.0f32.to_bits());
+            let cases = [
+                [snan, neg_one, one, 0],
+                [neg_one, one, snan, 0],
+                [neg_one, quarter, one, 0],
+                [neg_one, zero, one, 0],
+            ];
+            let neg_two = (-2.0f32).to_bits();
+            let half = 0.5f32.to_bits();
+            let [op, sources] = vop3_med3(0, vgpr(1), vgpr(2), vgpr(3));
+            for (ieee, expected) in [
+                (0, [Some(neg_two), Some(neg_two), Some(half), Some(zero)]),
+                (1, [Some(one), None, Some(quarter), Some(zero)]),
+            ] {
+                // Set MODE.IEEE, wait for the write, then run V_MED3_F32 with mul:2.
+                let body = [0xBA80_0241, ieee, 0xBF80_0007, op, sources | 1 << 27];
+                for (backend, got) in eval_shader(0, &body, &cases) {
+                    for (i, (actual, expected)) in got.into_iter().zip(expected).enumerate() {
+                        let inputs = cases[i];
+                        if let Some(want) = expected {
+                            assert_eq!(actual, want, "{backend} IEEE={ieee} inputs {inputs:08x?}");
+                        } else {
+                            assert_eq!(
+                                actual & 0x7FC0_0000,
+                                0x7FC0_0000,
+                                "{backend} IEEE={ieee} inputs {inputs:08x?} must give a quiet NaN, got {actual:#010x}",
+                            );
+                        }
+                    }
+                }
+            }
+        }
+
+        #[test]
         fn med3_bit2_matches_baseline_for_all_permutations_and_edge_cases() {
             let single_cases: Vec<[u32; 4]> = EDGE_F32.iter().map(|&a| [a, 0, 0, 0]).collect();
             let configs: [(&str, u32, u32, [u32; 2]); 5] = [
