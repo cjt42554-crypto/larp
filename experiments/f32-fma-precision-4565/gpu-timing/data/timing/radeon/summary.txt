@@ -1,0 +1,20 @@
+fma-dependent  n=48
+  baseline: median 64.88 us, min 63.92 us, max 82.12 us
+  candidate: median 64.76 us, min 64.00 us, max 126.40 us
+  paired: +0.06%, p10 -2.76%, p90 +10.67%
+  by order: AB -0.03%, BA +0.23%
+fma-independent  n=48
+  baseline: median 67.14 us, min 64.20 us, max 115.44 us
+  candidate: median 66.72 us, min 64.24 us, max 103.64 us
+  paired: +0.40%, p10 -4.30%, p90 +6.25%
+  by order: AB +0.49%, BA -0.28%
+fmac-dependent  n=48
+  baseline: median 72.98 us, min 64.88 us, max 136.00 us
+  candidate: median 72.96 us, min 64.96 us, max 140.72 us
+  paired: +0.14%, p10 -14.39%, p90 +9.11%
+  by order: AB -0.65%, BA +2.36%
+fmac-independent  n=48
+  baseline: median 69.90 us, min 64.96 us, max 128.52 us
+  candidate: median 70.46 us, min 64.56 us, max 152.08 us
+  paired: +0.18%, p10 -14.29%, p90 +21.50%
+  by order: AB -0.34%, BA +1.51%

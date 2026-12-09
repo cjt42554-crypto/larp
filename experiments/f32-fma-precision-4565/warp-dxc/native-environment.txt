@@ -1,0 +1,8 @@
+Caption     : Microsoft Windows Server 2025 Datacenter
+Version     : 10.0.26100
+BuildNumber : 26100
+d3d10warp.dll 10.0.26100.33648 (WinBuild.160101.0800)
+D3D12Core.dll 10.0.26100.33648 (WinBuild.160101.0800)
+dxgi.dll 10.0.26100.33822 (WinBuild.160101.0800)
+dxcompiler.dll: 1.10(5607-b6a4228f)(1.10.2611.19) - 1.10.2611.19 (b6a4228f9)
+WARP_ADAPTER 1414:008c flags=0x2 wave_min=4 wave_max=4

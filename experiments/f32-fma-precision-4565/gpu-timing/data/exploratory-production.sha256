@@ -1,0 +1,5 @@
+74563ed9f67144047d3380b869195c4ce5c7a330b303439c8b1c2f7f6fc0fc08  crates/larp-shader/src/emit/bitcode.rs
+1374a265af0cb2442d7a725040b5b5d36c13c1361aef3012eeea2f1a58a5a9b4  crates/larp-shader/src/emit/bitcode/opt.rs
+bcb7941597b9d0361eaa23888f1b7feb986f0c6ab84a395ac75acb884a6fdc76  crates/larp-shader/src/emit/bitcode/pairs.rs
+8df94bac2a464d494ff7e9e61b04f04aa2612af7384127cbab39c19346eb1fec  crates/larp-shader/src/emit/lower.rs
+d0ffac25de63543829c24dd597fe13242d91d8256506a3fabca729d216237c9b  crates/larp-shader/src/emit/mod.rs

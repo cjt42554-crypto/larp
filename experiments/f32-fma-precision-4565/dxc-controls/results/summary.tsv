@@ -1,0 +1,13 @@
+adapter_path	variant	finite_fused_of_51	finite_separate_of_51	zero_fused_of_80	zero_separate_of_80
+d3d12-radeon	mad	14	51	80	80
+d3d12-radeon	precise-mad	51	14	80	80
+d3d12-radeon	precise-separate	14	51	80	80
+d3d12-nvidia	mad	51	14	80	80
+d3d12-nvidia	precise-mad	51	14	80	80
+d3d12-nvidia	precise-separate	14	51	80	80
+vulkan-radv-ordinary	glsl_fma	14	51	80	80
+vulkan-radv-ordinary	fma_khr	51	14	80	80
+vulkan-radv-ordinary	separate	14	51	80	80
+vulkan-radv-precise	glsl_fma	51	14	80	80
+vulkan-radv-precise	fma_khr	51	14	80	80
+vulkan-radv-precise	separate	14	51	80	80

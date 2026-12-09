@@ -1,0 +1,217 @@
+; SPIR-V
+; Version: 1.6
+; Generator: Unknown(30017); 21022
+; Bound: 168
+; Schema: 0
+               OpCapability Shader
+               OpCapability GroupNonUniform
+               OpCapability RuntimeDescriptorArray
+               OpCapability VulkanMemoryModel
+               OpCapability PhysicalStorageBufferAddresses
+               OpCapability RawAccessChainsNV
+               OpExtension "SPV_EXT_descriptor_indexing"
+               OpExtension "SPV_KHR_physical_storage_buffer"
+               OpExtension "SPV_NV_raw_access_chains"
+         %90 = OpExtInstImport "GLSL.std.450"
+               OpMemoryModel PhysicalStorageBuffer64 Vulkan
+               OpEntryPoint GLCompute %main "main" %registers %15 %SubgroupLocalInvocationId
+               OpExecutionMode %main LocalSize 32 1 1
+          %1 = OpString "7f7a948091db196d.dxil"
+               OpSource Unknown 606 %1
+               OpName %main "main"
+               OpName %RootConstants "RootConstants"
+               OpName %registers "registers"
+               OpName %SSBO "SSBO"
+               OpName %PhysicalPointerFloatNonWrite "PhysicalPointerFloatNonWrite"
+               OpMemberName %PhysicalPointerFloatNonWrite 0 "value"
+               OpName %AddCarry "AddCarry"
+               OpDecorate %RootConstants Block
+               OpMemberDecorate %RootConstants 0 Offset 0
+               OpMemberDecorate %RootConstants 1 Offset 8
+               OpMemberDecorate %RootConstants 2 Offset 16
+               OpMemberDecorate %RootConstants 3 Offset 20
+               OpMemberDecorate %RootConstants 4 Offset 24
+               OpMemberDecorate %RootConstants 5 Offset 28
+               OpMemberDecorate %RootConstants 6 Offset 32
+               OpMemberDecorate %RootConstants 7 Offset 36
+               OpMemberDecorate %RootConstants 8 Offset 40
+               OpMemberDecorate %RootConstants 9 Offset 44
+               OpDecorate %_runtimearr_uint ArrayStride 4
+               OpMemberDecorate %SSBO 0 Offset 0
+               OpDecorate %SSBO Block
+               OpDecorate %15 DescriptorSet 2
+               OpDecorate %15 Binding 0
+               OpDecorate %SubgroupLocalInvocationId BuiltIn SubgroupLocalInvocationId
+               OpMemberDecorate %PhysicalPointerFloatNonWrite 0 Offset 0
+               OpDecorate %PhysicalPointerFloatNonWrite Block
+               OpMemberDecorate %PhysicalPointerFloatNonWrite 0 NonWritable
+       %void = OpTypeVoid
+          %3 = OpTypeFunction %void
+       %uint = OpTypeInt 32 0
+     %v2uint = OpTypeVector %uint 2
+%RootConstants = OpTypeStruct %v2uint %v2uint %uint %uint %uint %uint %uint %uint %uint %uint
+%_ptr_PushConstant_RootConstants = OpTypePointer PushConstant %RootConstants
+  %registers = OpVariable %_ptr_PushConstant_RootConstants PushConstant
+%_runtimearr_uint = OpTypeRuntimeArray %uint
+       %SSBO = OpTypeStruct %_runtimearr_uint
+%_runtimearr_SSBO = OpTypeRuntimeArray %SSBO
+%_ptr_StorageBuffer__runtimearr_SSBO = OpTypePointer StorageBuffer %_runtimearr_SSBO
+         %15 = OpVariable %_ptr_StorageBuffer__runtimearr_SSBO StorageBuffer
+%_ptr_Input_uint = OpTypePointer Input %uint
+%SubgroupLocalInvocationId = OpVariable %_ptr_Input_uint Input
+    %uint_32 = OpConstant %uint 32
+%_ptr_PushConstant_uint = OpTypePointer PushConstant %uint
+     %uint_2 = OpConstant %uint 2
+     %uint_3 = OpConstant %uint 3
+     %uint_4 = OpConstant %uint 4
+     %uint_5 = OpConstant %uint 5
+     %v4uint = OpTypeVector %uint 4
+    %uint_31 = OpConstant %uint 31
+     %uint_1 = OpConstant %uint 1
+       %bool = OpTypeBool
+%uint_4294967295 = OpConstant %uint 4294967295
+     %uint_0 = OpConstant %uint 0
+      %float = OpTypeFloat 32
+     %uint_6 = OpConstant %uint 6
+     %uint_7 = OpConstant %uint 7
+     %uint_8 = OpConstant %uint 8
+     %uint_9 = OpConstant %uint 9
+%_ptr_PushConstant_v2uint = OpTypePointer PushConstant %v2uint
+%uint_2147483584 = OpConstant %uint 2147483584
+%PhysicalPointerFloatNonWrite = OpTypeStruct %float
+%_ptr_PhysicalStorageBuffer_PhysicalPointerFloatNonWrite = OpTypePointer PhysicalStorageBuffer %PhysicalPointerFloatNonWrite
+   %AddCarry = OpTypeStruct %uint %uint
+%_ptr_PhysicalStorageBuffer_float = OpTypePointer PhysicalStorageBuffer %float
+%uint_2097151 = OpConstant %uint 2097151
+%_ptr_StorageBuffer_SSBO = OpTypePointer StorageBuffer %SSBO
+%_ptr_StorageBuffer_uint = OpTypePointer StorageBuffer %uint
+       %main = OpFunction %void None %3
+          %5 = OpLabel
+               OpBranch %167
+        %167 = OpLabel
+         %18 = OpLoad %uint %SubgroupLocalInvocationId
+         %19 = OpIAdd %uint %18 %uint_32
+         %22 = OpAccessChain %_ptr_PushConstant_uint %registers %uint_2
+         %24 = OpLoad %uint %22
+         %25 = OpAccessChain %_ptr_PushConstant_uint %registers %uint_3
+         %27 = OpLoad %uint %25
+         %28 = OpAccessChain %_ptr_PushConstant_uint %registers %uint_4
+         %30 = OpLoad %uint %28
+         %31 = OpAccessChain %_ptr_PushConstant_uint %registers %uint_5
+         %33 = OpLoad %uint %31
+         %35 = OpCompositeConstruct %v4uint %24 %27 %30 %33
+         %36 = OpCompositeExtract %uint %35 0
+         %37 = OpCompositeExtract %uint %35 1
+         %38 = OpCompositeExtract %uint %35 2
+         %39 = OpBitwiseAnd %uint %18 %uint_31
+         %41 = OpBitwiseAnd %uint %19 %uint_31
+         %42 = OpShiftLeftLogical %uint %uint_1 %39
+         %44 = OpShiftLeftLogical %uint %uint_1 %41
+         %45 = OpISub %uint %42 %uint_1
+         %46 = OpISub %uint %44 %uint_1
+         %48 = OpUGreaterThanEqual %bool %18 %uint_32
+         %49 = OpUGreaterThanEqual %bool %19 %uint_32
+         %50 = OpSelect %uint %48 %uint_4294967295 %45
+         %52 = OpSelect %uint %49 %uint_4294967295 %46
+         %53 = OpBitCount %uint %50
+         %54 = OpBitCount %uint %52
+         %55 = OpISub %uint %18 %uint_32
+         %56 = OpISub %uint %19 %uint_32
+         %57 = OpULessThan %bool %18 %uint_32
+         %58 = OpULessThan %bool %19 %uint_32
+         %59 = OpSelect %uint %57 %uint_0 %55
+         %61 = OpSelect %uint %58 %uint_0 %56
+         %62 = OpBitwiseAnd %uint %59 %uint_31
+         %63 = OpBitwiseAnd %uint %61 %uint_31
+         %64 = OpShiftLeftLogical %uint %uint_1 %62
+         %65 = OpShiftLeftLogical %uint %uint_1 %63
+         %66 = OpISub %uint %64 %uint_1
+         %67 = OpISub %uint %65 %uint_1
+         %68 = OpUGreaterThanEqual %bool %59 %uint_32
+         %69 = OpUGreaterThanEqual %bool %61 %uint_32
+         %70 = OpSelect %uint %68 %uint_4294967295 %66
+         %71 = OpSelect %uint %69 %uint_4294967295 %67
+         %72 = OpBitCount %uint %70
+         %73 = OpBitCount %uint %71
+         %74 = OpIAdd %uint %72 %53
+         %75 = OpIAdd %uint %73 %54
+         %76 = OpShiftRightLogical %uint %74 %uint_5
+         %77 = OpShiftRightLogical %uint %75 %uint_5
+         %78 = OpShiftLeftLogical %uint %76 %uint_31
+         %79 = OpShiftLeftLogical %uint %77 %uint_31
+         %80 = OpBitwiseXor %uint %78 %36
+         %81 = OpBitwiseXor %uint %79 %36
+         %82 = OpBitwiseXor %uint %78 %38
+         %83 = OpBitwiseXor %uint %79 %38
+         %85 = OpBitcast %float %80
+         %86 = OpBitcast %float %81
+         %87 = OpBitcast %float %37
+         %88 = OpBitcast %float %82
+         %89 = OpBitcast %float %83
+         %91 = OpExtInst %float %90 Fma %85 %87 %88
+         %92 = OpExtInst %float %90 Fma %86 %87 %89
+         %93 = OpBitcast %uint %91
+         %94 = OpBitcast %uint %92
+         %95 = OpShiftLeftLogical %uint %74 %uint_2
+         %96 = OpShiftLeftLogical %uint %75 %uint_2
+         %97 = OpAccessChain %_ptr_PushConstant_uint %registers %uint_6
+         %99 = OpLoad %uint %97
+        %100 = OpAccessChain %_ptr_PushConstant_uint %registers %uint_7
+        %102 = OpLoad %uint %100
+        %103 = OpAccessChain %_ptr_PushConstant_uint %registers %uint_8
+        %105 = OpLoad %uint %103
+        %106 = OpAccessChain %_ptr_PushConstant_uint %registers %uint_9
+        %108 = OpLoad %uint %106
+        %109 = OpCompositeConstruct %v4uint %99 %102 %105 %108
+        %110 = OpCompositeExtract %uint %109 0
+        %111 = OpShiftRightLogical %uint %110 %uint_5
+        %112 = OpShiftLeftLogical %uint %111 %uint_2
+        %114 = OpAccessChain %_ptr_PushConstant_v2uint %registers %uint_0
+        %115 = OpLoad %v2uint %114
+        %116 = OpExtInst %uint %90 UMin %112 %uint_2147483584
+        %120 = OpCompositeExtract %uint %115 0
+        %121 = OpCompositeExtract %uint %115 1
+        %123 = OpIAddCarry %AddCarry %120 %116
+        %124 = OpCompositeExtract %uint %123 0
+        %125 = OpCompositeExtract %uint %123 1
+        %126 = OpIAdd %uint %121 %125
+        %127 = OpCompositeConstruct %v2uint %124 %126
+        %128 = OpBitcast %_ptr_PhysicalStorageBuffer_PhysicalPointerFloatNonWrite %127
+        %130 = OpInBoundsAccessChain %_ptr_PhysicalStorageBuffer_float %128 %uint_0
+        %131 = OpLoad %float %130 Aligned 4
+        %132 = OpBitcast %uint %131
+        %133 = OpShiftRightLogical %uint %132 %uint_31
+        %134 = OpINotEqual %bool %133 %uint_0
+        %135 = OpShiftLeftLogical %uint %132 %uint_4
+        %136 = OpExtInst %uint %90 UMin %132 %uint_2097151
+        %138 = OpShiftLeftLogical %uint %136 %uint_2
+        %139 = OpAccessChain %_ptr_PushConstant_v2uint %registers %uint_1
+        %140 = OpLoad %v2uint %139
+        %141 = OpExtInst %uint %90 UMin %138 %uint_2147483584
+        %142 = OpCompositeExtract %uint %140 0
+        %143 = OpCompositeExtract %uint %140 1
+        %144 = OpIAddCarry %AddCarry %142 %141
+        %145 = OpCompositeExtract %uint %144 0
+        %146 = OpCompositeExtract %uint %144 1
+        %147 = OpIAdd %uint %143 %146
+        %148 = OpCompositeConstruct %v2uint %145 %147
+        %149 = OpBitcast %_ptr_PhysicalStorageBuffer_PhysicalPointerFloatNonWrite %148
+        %150 = OpInBoundsAccessChain %_ptr_PhysicalStorageBuffer_float %149 %uint_0
+        %151 = OpLoad %float %150 Aligned 4
+        %152 = OpBitcast %uint %151
+        %153 = OpSelect %uint %134 %135 %152
+        %154 = OpIAdd %uint %95 %153
+        %155 = OpIAdd %uint %96 %153
+        %156 = OpULessThan %bool %154 %153
+        %157 = OpULessThan %bool %155 %153
+        %158 = OpSelect %uint %156 %95 %154
+        %159 = OpSelect %uint %157 %96 %155
+        %161 = OpAccessChain %_ptr_StorageBuffer_SSBO %15 %132
+        %162 = OpExtInst %uint %90 UMin %158 %uint_2147483584
+        %163 = OpExtInst %uint %90 UMin %159 %uint_2147483584
+        %165 = OpRawAccessChainNV %_ptr_StorageBuffer_uint %161 %uint_0 %uint_0 %162 RobustnessPerComponentNV
+               OpStore %165 %93 Aligned|NonPrivatePointer 4
+        %166 = OpRawAccessChainNV %_ptr_StorageBuffer_uint %161 %uint_0 %uint_0 %163 RobustnessPerComponentNV
+               OpStore %166 %94 Aligned|NonPrivatePointer 4
+               OpReturn
+               OpFunctionEnd

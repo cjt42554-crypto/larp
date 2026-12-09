@@ -1,0 +1,17 @@
+adapter	variant	shape	dxil_sha256	vkd3d_id	fma	fmul	fadd	no_contraction	no_contraction_fma	no_contraction_pair	radv_wave	radv_psos	radv_add_or_mad	radv_fp32_alu	radv_isa_sha256
+radeon	baseline	fma-dependent	597c8f53805120559d5f33621de050385c4f1ec799d718ade847adfad75e11a1	519e3d410a3f48e7	32	0	0	0	0	0	64	2	32	v_fma_f32:1,v_fmac_f32:31	72ad33aaee0014f021b57cf5f9bbbb552e1f7f9bef18a53cd4347ed9196ef15a
+radeon	baseline	fma-independent	67dd60662b72799d36af37c8168c7fd21c8cba078203542eb5cc3e5b390f0709	3216531f5a78ef94	32	0	0	0	0	0	64	2	32	v_fma_f32:1,v_fmac_f32:31	07bedd285b903c279361ae9c785d9b99bcf9469fbac07337b304bc6c0b8b4c95
+radeon	baseline	fmac-dependent	597c8f53805120559d5f33621de050385c4f1ec799d718ade847adfad75e11a1	519e3d410a3f48e7	32	0	0	0	0	0	64	2	32	v_fma_f32:1,v_fmac_f32:31	72ad33aaee0014f021b57cf5f9bbbb552e1f7f9bef18a53cd4347ed9196ef15a
+radeon	baseline	fmac-independent	67dd60662b72799d36af37c8168c7fd21c8cba078203542eb5cc3e5b390f0709	3216531f5a78ef94	32	0	0	0	0	0	64	2	32	v_fma_f32:1,v_fmac_f32:31	07bedd285b903c279361ae9c785d9b99bcf9469fbac07337b304bc6c0b8b4c95
+radeon	exploratory	fma-dependent	a2c5457c6e729bbea730dafa9bb36a1f9dbce35db91968f1d7fc2d21edcacd4b	b90c93ea473c9b08	32	0	0	32	32	0	64	2	32	v_fma_f32:1,v_fmac_f32:31	1279e696f12013d0f86356a4f273ec21d6ea8327bbab28b4ff45510b6863beee
+radeon	exploratory	fma-independent	ab0475f759c393d60b2a864fc4ba3be1e890aff0618b3c9686eb8377695a730f	21426cad81a7228e	32	0	0	32	32	0	64	2	32	v_fma_f32:1,v_fmac_f32:31	074f1f22600f8e7db3a47524252843b8568a41acecb228c8b8313125f62b7d87
+radeon	exploratory	fmac-dependent	a2c5457c6e729bbea730dafa9bb36a1f9dbce35db91968f1d7fc2d21edcacd4b	b90c93ea473c9b08	32	0	0	32	32	0	64	2	32	v_fma_f32:1,v_fmac_f32:31	1279e696f12013d0f86356a4f273ec21d6ea8327bbab28b4ff45510b6863beee
+radeon	exploratory	fmac-independent	ab0475f759c393d60b2a864fc4ba3be1e890aff0618b3c9686eb8377695a730f	21426cad81a7228e	32	0	0	32	32	0	64	2	32	v_fma_f32:1,v_fmac_f32:31	074f1f22600f8e7db3a47524252843b8568a41acecb228c8b8313125f62b7d87
+nvidia	baseline	fma-dependent	bffbf46c128204a23b3f8839232d2e7f3a31c1d5ca9e284fc2658f5f3f1dd4dd	289e1229effcd2aa	32	0	0	0	0	0	n/a	n/a	n/a	n/a	n/a
+nvidia	baseline	fma-independent	6e0b65a91a8f286b7a8ef3fbb670df46c25c2275908be96b78e956dcaca4880c	09f2cc9819f58dea	32	0	0	0	0	0	n/a	n/a	n/a	n/a	n/a
+nvidia	baseline	fmac-dependent	bffbf46c128204a23b3f8839232d2e7f3a31c1d5ca9e284fc2658f5f3f1dd4dd	289e1229effcd2aa	32	0	0	0	0	0	n/a	n/a	n/a	n/a	n/a
+nvidia	baseline	fmac-independent	6e0b65a91a8f286b7a8ef3fbb670df46c25c2275908be96b78e956dcaca4880c	09f2cc9819f58dea	32	0	0	0	0	0	n/a	n/a	n/a	n/a	n/a
+nvidia	exploratory	fma-dependent	5589605fefc753c301f7149d839465b125b1b73fa7235ccb38eb8d0e20deb283	e7cb540c93e037a5	32	0	0	32	32	0	n/a	n/a	n/a	n/a	n/a
+nvidia	exploratory	fma-independent	724f1aa9a11a0e5a3de503b11e80478f3fecd59fd530eeac38431190c2dbceaf	c44680a029bb41b4	32	0	0	32	32	0	n/a	n/a	n/a	n/a	n/a
+nvidia	exploratory	fmac-dependent	5589605fefc753c301f7149d839465b125b1b73fa7235ccb38eb8d0e20deb283	e7cb540c93e037a5	32	0	0	32	32	0	n/a	n/a	n/a	n/a	n/a
+nvidia	exploratory	fmac-independent	724f1aa9a11a0e5a3de503b11e80478f3fecd59fd530eeac38431190c2dbceaf	c44680a029bb41b4	32	0	0	32	32	0	n/a	n/a	n/a	n/a	n/a

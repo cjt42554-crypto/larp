@@ -1,0 +1,14 @@
+00fc:trace:loaddll:build_module Loaded L"C:\\windows\\system32\\d3d12.dll" at 00006FFFFFFC0000: native
+running 1 test
+info:  Game: larp.exe
+info:  DXVK: v3.2-11-ga541938e36e0587-GE-Proton(dirty)
+info:  Found device: AMD Ryzen 9 9955HX 16-Core Processor (RADV RAPHAEL_MENDOCINO) (radv 26.2.4)
+0100:trace:loaddll:build_module Loaded L"C:\\windows\\system32\\d3d12core.dll" at 00006FFFFCC50000: native
+18430.542:00f8:0100:info:vkd3d-proton:vkd3d_config_flags_init_once: VKD3D_CONFIG=''.
+18430.543:00f8:0100:info:vkd3d-proton:vkd3d_get_vk_version: vkd3d-proton - applicationVersion: 3.2.0.
+18430.543:00f8:0100:info:vkd3d-proton:vkd3d_instance_init: vkd3d-proton - build: 020fc9441762f67+ (v3.1-102-g020fc9441-GE-Proton(dirty)+).
+ADAPTER 1002:13c0 flags=0x0
+READ mad 131 outputs
+READ precise-mad 131 outputs
+READ precise-separate 131 outputs
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 123 filtered out; finished in 0.31s

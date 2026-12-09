@@ -1,0 +1,80 @@
+; SPIR-V
+; Version: 1.3
+; Generator: Unknown(30017); 21022
+; Bound: 47
+; Schema: 0
+               OpCapability Shader
+               OpCapability RuntimeDescriptorArray
+               OpCapability PhysicalStorageBufferAddresses
+               OpCapability RawAccessChainsNV
+               OpExtension "SPV_EXT_descriptor_indexing"
+               OpExtension "SPV_KHR_physical_storage_buffer"
+               OpExtension "SPV_NV_raw_access_chains"
+               OpMemoryModel PhysicalStorageBuffer64 GLSL450
+               OpEntryPoint GLCompute %main "main"
+               OpExecutionMode %main LocalSize 1 1 1
+          %1 = OpString "0c9180154967b4c3.dxil"
+               OpName %main "main"
+               OpName %RootConstants "RootConstants"
+               OpName %registers "registers"
+               OpName %SSBO "SSBO"
+               OpDecorate %RootConstants Block
+               OpMemberDecorate %RootConstants 0 Offset 0
+               OpMemberDecorate %RootConstants 1 Offset 4
+               OpMemberDecorate %RootConstants 2 Offset 8
+               OpMemberDecorate %RootConstants 3 Offset 12
+               OpDecorate %_runtimearr_uint ArrayStride 4
+               OpMemberDecorate %SSBO 0 Offset 0
+               OpDecorate %SSBO Block
+               OpDecorate %14 DescriptorSet 2
+               OpDecorate %14 Binding 0
+               OpDecorate %37 NoContraction
+               OpDecorate %38 NoContraction
+       %void = OpTypeVoid
+          %3 = OpTypeFunction %void
+       %uint = OpTypeInt 32 0
+%RootConstants = OpTypeStruct %uint %uint %uint %uint
+%_ptr_PushConstant_RootConstants = OpTypePointer PushConstant %RootConstants
+  %registers = OpVariable %_ptr_PushConstant_RootConstants PushConstant
+%_runtimearr_uint = OpTypeRuntimeArray %uint
+       %SSBO = OpTypeStruct %_runtimearr_uint
+%_runtimearr_SSBO = OpTypeRuntimeArray %SSBO
+%_ptr_StorageBuffer__runtimearr_SSBO = OpTypePointer StorageBuffer %_runtimearr_SSBO
+         %14 = OpVariable %_ptr_StorageBuffer__runtimearr_SSBO StorageBuffer
+%_ptr_PushConstant_uint = OpTypePointer PushConstant %uint
+     %uint_0 = OpConstant %uint 0
+     %uint_1 = OpConstant %uint 1
+     %uint_2 = OpConstant %uint 2
+     %uint_3 = OpConstant %uint 3
+     %v4uint = OpTypeVector %uint 4
+      %float = OpTypeFloat 32
+%_ptr_StorageBuffer_SSBO = OpTypePointer StorageBuffer %SSBO
+%_ptr_StorageBuffer_uint = OpTypePointer StorageBuffer %uint
+    %uint_16 = OpConstant %uint 16
+       %main = OpFunction %void None %3
+          %5 = OpLabel
+               OpBranch %45
+         %45 = OpLabel
+         %16 = OpAccessChain %_ptr_PushConstant_uint %registers %uint_0
+         %18 = OpLoad %uint %16
+         %19 = OpAccessChain %_ptr_PushConstant_uint %registers %uint_1
+         %21 = OpLoad %uint %19
+         %22 = OpAccessChain %_ptr_PushConstant_uint %registers %uint_2
+         %24 = OpLoad %uint %22
+         %25 = OpAccessChain %_ptr_PushConstant_uint %registers %uint_3
+         %27 = OpLoad %uint %25
+         %29 = OpCompositeConstruct %v4uint %18 %21 %24 %27
+         %30 = OpCompositeExtract %uint %29 0
+         %31 = OpCompositeExtract %uint %29 1
+         %32 = OpCompositeExtract %uint %29 2
+         %34 = OpBitcast %float %30
+         %35 = OpBitcast %float %31
+         %36 = OpBitcast %float %32
+         %37 = OpFMul %float %34 %35
+         %38 = OpFAdd %float %37 %36
+         %40 = OpAccessChain %_ptr_StorageBuffer_SSBO %14 %uint_0
+         %41 = OpBitcast %uint %38
+         %43 = OpRawAccessChainNV %_ptr_StorageBuffer_uint %40 %uint_16 %uint_0 %uint_0 RobustnessPerElementNV
+               OpStore %43 %41 Aligned 16
+               OpReturn
+               OpFunctionEnd

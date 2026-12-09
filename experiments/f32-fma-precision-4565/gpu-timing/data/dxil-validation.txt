@@ -1,0 +1,16 @@
+Validation succeeded. wave64 FMad=32 precise=0 597c8f53805120559d5f33621de050385c4f1ec799d718ade847adfad75e11a1  baseline/radeon/fma-dependent.dxil
+Validation succeeded. wave64 FMad=32 precise=32 a2c5457c6e729bbea730dafa9bb36a1f9dbce35db91968f1d7fc2d21edcacd4b  exploratory/radeon/fma-dependent.dxil
+Validation succeeded. wave64 FMad=32 precise=0 67dd60662b72799d36af37c8168c7fd21c8cba078203542eb5cc3e5b390f0709  baseline/radeon/fma-independent.dxil
+Validation succeeded. wave64 FMad=32 precise=32 ab0475f759c393d60b2a864fc4ba3be1e890aff0618b3c9686eb8377695a730f  exploratory/radeon/fma-independent.dxil
+Validation succeeded. wave64 FMad=32 precise=0 597c8f53805120559d5f33621de050385c4f1ec799d718ade847adfad75e11a1  baseline/radeon/fmac-dependent.dxil
+Validation succeeded. wave64 FMad=32 precise=32 a2c5457c6e729bbea730dafa9bb36a1f9dbce35db91968f1d7fc2d21edcacd4b  exploratory/radeon/fmac-dependent.dxil
+Validation succeeded. wave64 FMad=32 precise=0 67dd60662b72799d36af37c8168c7fd21c8cba078203542eb5cc3e5b390f0709  baseline/radeon/fmac-independent.dxil
+Validation succeeded. wave64 FMad=32 precise=32 ab0475f759c393d60b2a864fc4ba3be1e890aff0618b3c9686eb8377695a730f  exploratory/radeon/fmac-independent.dxil
+Validation succeeded. wave32 FMad=32 precise=0 bffbf46c128204a23b3f8839232d2e7f3a31c1d5ca9e284fc2658f5f3f1dd4dd  baseline/nvidia/fma-dependent.dxil
+Validation succeeded. wave32 FMad=32 precise=32 5589605fefc753c301f7149d839465b125b1b73fa7235ccb38eb8d0e20deb283  exploratory/nvidia/fma-dependent.dxil
+Validation succeeded. wave32 FMad=32 precise=0 6e0b65a91a8f286b7a8ef3fbb670df46c25c2275908be96b78e956dcaca4880c  baseline/nvidia/fma-independent.dxil
+Validation succeeded. wave32 FMad=32 precise=32 724f1aa9a11a0e5a3de503b11e80478f3fecd59fd530eeac38431190c2dbceaf  exploratory/nvidia/fma-independent.dxil
+Validation succeeded. wave32 FMad=32 precise=0 bffbf46c128204a23b3f8839232d2e7f3a31c1d5ca9e284fc2658f5f3f1dd4dd  baseline/nvidia/fmac-dependent.dxil
+Validation succeeded. wave32 FMad=32 precise=32 5589605fefc753c301f7149d839465b125b1b73fa7235ccb38eb8d0e20deb283  exploratory/nvidia/fmac-dependent.dxil
+Validation succeeded. wave32 FMad=32 precise=0 6e0b65a91a8f286b7a8ef3fbb670df46c25c2275908be96b78e956dcaca4880c  baseline/nvidia/fmac-independent.dxil
+Validation succeeded. wave32 FMad=32 precise=32 724f1aa9a11a0e5a3de503b11e80478f3fecd59fd530eeac38431190c2dbceaf  exploratory/nvidia/fmac-independent.dxil

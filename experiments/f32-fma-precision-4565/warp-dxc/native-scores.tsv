@@ -1,0 +1,4 @@
+variant	finite_fused	finite_separate	zero_fused	zero_separate	positive_witness	negative_witness
+mad	14/51	51/51	80/80	80/80	00000000	00000000
+precise-mad	14/51	51/51	80/80	80/80	00000000	00000000
+precise-separate	14/51	51/51	80/80	80/80	00000000	00000000
