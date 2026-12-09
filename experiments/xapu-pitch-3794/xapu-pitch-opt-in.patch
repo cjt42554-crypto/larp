@@ -1,20 +1,12 @@
+diff --git a/crates/larp-hle/src/modules/apu.rs b/crates/larp-hle/src/modules/apu.rs
+index 1b7ad61..676fd9f 100644
 --- a/crates/larp-hle/src/modules/apu.rs
 +++ b/crates/larp-hle/src/modules/apu.rs
-@@ -13,7 +13,8 @@
- use std::alloc::Layout;
- use std::collections::VecDeque;
- use std::ffi::c_void;
+@@ -16 +16,2 @@ use std::ffi::c_void;
 -use std::sync::Mutex;
 +use std::sync::atomic::{AtomicU8, Ordering};
 +use std::sync::{Mutex, OnceLock};
-
- use opus_pure::OpusDecoder;
- use windows_sys::Win32::Foundation::{CloseHandle, HANDLE};
-@@ -37,6 +38,24 @@
- const DECODE_OPUS: u32 = 1;
- const DECODE_CONVERT_OPUS: u32 = 2;
- const CONVERT_PCM: u32 = 3;
-+
+@@ -40,0 +42,18 @@ const CONVERT_PCM: u32 = 3;
 +// Temporary probe for #3794. Each mode emits one connection and eight processed-command records.
 +fn take_pitch_probe_slot(process: u32, limit: u8, counters: &[AtomicU8; 2]) -> bool {
 +    let index = match process {
@@ -32,33 +24,16 @@
 +        })
 +        .is_ok()
 +}
-
- const ACTIVATE: u32 = 1;
- const DEACTIVATE: u32 = 2;
-@@ -235,6 +254,10 @@
-         });
-         handle.write(Box::into_raw(connection));
-     }
++
+@@ -237,0 +257,4 @@ pub extern "system" fn XApuConnect(
 +    static PITCH_PROBE_CONNECTS: [AtomicU8; 2] = [const { AtomicU8::new(0) }; 2];
 +    if take_pitch_probe_slot(input.process, 1, &PITCH_PROBE_CONNECTS) {
 +        tracing::info!(process = input.process, frames_per_output = input.frames_per_output, "XApu converter connected");
 +    }
-     S_OK
- }
-
-@@ -477,6 +500,8 @@
-             }
-         }
-         let total_input_frames = converter.input_frames();
+@@ -479,0 +503,2 @@ impl Stream {
 +        let queued_before = converter.output.len() / channels;
 +        let pitch_before = converter.pitch;
-         let used = converter.run(command.target_pitch, command.pitch_ramp);
-         let used_here = used.min(total_input_frames);
-
-@@ -519,5 +544,20 @@
-         // command, an internal value, input frames kept unconverted.
-         let kept = converter.input_frames() as u64;
-         result.state_data = (left as u64).min(0xffff) | (used_here as u64).min(0xffff) << 16 | kept.min(0xffff) << 48;
+@@ -521,0 +547,15 @@ impl Stream {
 +
 +        static PITCH_PROBE_COMMANDS: [AtomicU8; 2] = [const { AtomicU8::new(0) }; 2];
 +        if take_pitch_probe_slot(connection.process, 8, &PITCH_PROBE_COMMANDS) {
@@ -74,5 +49,3 @@
 +                "XApu converter pitch probe"
 +            );
 +        }
-     }
- }
