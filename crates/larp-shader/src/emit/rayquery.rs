@@ -565,9 +565,9 @@ fn emit_trace_ray_inline(
     s.op(block, "rayQuery_TraceRayInline", Attr::NoUnwind, s.t.void, 179, &args);
 }
 
-/// Emits DXIL ray-validity checks (`origin`, `direction` ordered, and when `clamp_tmin`
-/// is set `tmin` ordered and `select(tmin > 0.0, tmin, 0.0) <= tmax`; otherwise
-/// `tmin <= tmax` directly) in block `c`, returning `(valid, non_negative_tmin)`.
+/// Checks that the ray is ordered and its non-negative lower bound fits inside TMax.
+/// Compares the endpoint bits so the guard agrees with the range passed to TraceRayInline
+/// even when floating-point comparisons flush subnormals.
 fn emit_ray_valid(
     s: &mut crate::emit::shader::Shader,
     c: usize,
@@ -577,19 +577,25 @@ fn emit_ray_valid(
     origin: [V; 3],
     direction: [V; 3],
 ) -> (V, V) {
-    let (mut valid, clamped_tmin) = if clamp_tmin {
-        let tmin_ord = s.m.cmp(c, pred::ORD, tmin, tmin);
-        let zero_f = s.m.f32(0);
-        // `fcmp ogt(tmin, +0.0)` with `select` guarantees `-0.0`, negative subnormals,
-        // and NaN produce canonical `+0.0` (`0x0000_0000`) across all drivers (some
-        // drivers implement DXIL `FMax(0.0, -0.0)` using `maxss` and return `-0.0`).
-        let tmin_pos = s.m.cmp(c, pred::OGT, tmin, zero_f);
-        let clamped_tmin = s.m.select(c, tmin_pos, tmin, zero_f);
-        let in_order = s.m.cmp(c, pred::OLE, clamped_tmin, tmax);
-        (s.m.bin(c, Bin::And, tmin_ord, in_order), clamped_tmin)
+    let zero = s.m.i32(0);
+    let min_bits = s.m.cast(c, Cast::Bitcast, tmin, s.t.i32);
+    let (min_bits, clamped_tmin) = if clamp_tmin {
+        let inf = s.m.i32(f32::INFINITY.to_bits());
+        let non_negative = s.m.cmp(c, pred::IULE, min_bits, inf);
+        let bits = s.m.select(c, non_negative, min_bits, zero);
+        (bits, s.m.cast(c, Cast::Bitcast, bits, s.t.f32))
     } else {
-        (s.m.cmp(c, pred::OLE, tmin, tmax), tmin)
+        (min_bits, tmin)
     };
+    // Non-negative floats have the same order as their integer encodings. A signed
+    // comparison rejects negative TMax, except that -0 is the same endpoint as +0.
+    let max_bits = s.m.cast(c, Cast::Bitcast, tmax, s.t.i32);
+    let neg_zero = s.m.i32((-0.0_f32).to_bits());
+    let max_is_neg_zero = s.m.cmp(c, pred::EQ, max_bits, neg_zero);
+    let max_key = s.m.select(c, max_is_neg_zero, zero, max_bits);
+    let in_order = s.m.cmp(c, pred::SLE, min_bits, max_key);
+    let ordered = s.m.cmp(c, pred::ORD, tmin, tmax);
+    let mut valid = s.m.bin(c, Bin::And, ordered, in_order);
     for &v in origin.iter().chain(&direction) {
         let ordered = s.m.cmp(c, pred::ORD, v, v);
         valid = s.m.bin(c, Bin::And, valid, ordered);
@@ -680,7 +686,7 @@ mod tests {
     #[test]
     fn ray_valid_emits_select_clamp_and_validates() {
         let (mut shader, ops) = build_ray_valid_shader(true);
-        assert!(!ops.iter().any(|op| op == "binary.f32"), "must use ogt+select instead of FMax");
+        assert!(!ops.iter().any(|op| op == "binary.f32"), "the range check must not use FMax");
         #[cfg(windows)]
         {
             let explicit = validator::Validator::default_path();
@@ -987,6 +993,24 @@ mod tests {
                 ray_case(f32::from_bits(0x0000_0001), 0.0, [0.0; 3], [0.0, 0.0, 1.0]),
                 None,
                 ExpectTmin::IfValidZero { raw_tmax: 0 },
+            ),
+            (
+                "positive_denorm_interval_preserved",
+                ray_case(f32::from_bits(1), f32::from_bits(1), [0.0; 3], [0.0, 0.0, 1.0]),
+                Some(1),
+                ExpectTmin::Exact(1),
+            ),
+            (
+                "reversed_positive_denorm_interval_rejected",
+                ray_case(f32::from_bits(2), f32::from_bits(1), [0.0; 3], [0.0, 0.0, 1.0]),
+                Some(0),
+                ExpectTmin::Exact(2),
+            ),
+            (
+                "negative_denorm_tmax_rejected",
+                ray_case(0.0, f32::from_bits(0x8000_0001), [0.0; 3], [0.0, 0.0, 1.0]),
+                Some(0),
+                ExpectTmin::Exact(0),
             ),
             (
                 "neg_inf_tmin_clamps",
