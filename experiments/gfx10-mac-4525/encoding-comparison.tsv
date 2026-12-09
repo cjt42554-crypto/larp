@@ -1,0 +1,62 @@
+isa	opcode	name	encoded_fields
+RDNA1	0x106	V_MAC_LEGACY_F32	VDST,SRC0,SRC1
+RDNA1	0x11f	V_MAC_F32	VDST,SRC0,SRC1
+RDNA1	0x12b	V_FMAC_F32	VDST,SRC0,SRC1
+RDNA1	0x136	V_FMAC_F16	VDST,SRC0,SRC1
+RDNA1	0x14b	V_FMA_F32	VDST,SRC0,SRC1,SRC2
+RDNA1	0x34b	V_FMA_F16	VDST,SRC0,SRC1,SRC2
+RDNA2	0x106	V_FMAC_LEGACY_F32	VDST,SRC0,SRC1
+RDNA2	0x11f	unlisted	-
+RDNA2	0x12b	V_FMAC_F32	VDST,SRC0,SRC1
+RDNA2	0x136	V_FMAC_F16	VDST,SRC0,SRC1
+RDNA2	0x14b	V_FMA_F32	VDST,SRC0,SRC1,SRC2
+RDNA2	0x34b	V_FMA_F16	VDST,SRC0,SRC1,SRC2
+cpu	opcode	abs2	neg2	bytes_consumed	disassembly
+gfx1010	0x106	0	0	8	v_mac_legacy_f32_e64 v0, v1, v2
+gfx1010	0x106	1	0	0	unknown
+gfx1010	0x106	0	1	0	unknown
+gfx1010	0x106	1	1	0	unknown
+gfx1010	0x11f	0	0	8	v_mac_f32_e64 v0, v1, v2
+gfx1010	0x11f	1	0	0	unknown
+gfx1010	0x11f	0	1	0	unknown
+gfx1010	0x11f	1	1	0	unknown
+gfx1010	0x12b	0	0	8	v_fmac_f32_e64 v0, v1, v2
+gfx1010	0x12b	1	0	0	unknown
+gfx1010	0x12b	0	1	0	unknown
+gfx1010	0x12b	1	1	0	unknown
+gfx1010	0x136	0	0	8	v_fmac_f16_e64 v0, v1, v2
+gfx1010	0x136	1	0	0	unknown
+gfx1010	0x136	0	1	0	unknown
+gfx1010	0x136	1	1	0	unknown
+gfx1010	0x14b	0	0	8	v_fma_f32 v0, v1, v2, s0
+gfx1010	0x14b	1	0	8	v_fma_f32 v0, v1, v2, |s0|
+gfx1010	0x14b	0	1	8	v_fma_f32 v0, v1, v2, -s0
+gfx1010	0x14b	1	1	8	v_fma_f32 v0, v1, v2, -|s0|
+gfx1010	0x34b	0	0	8	v_fma_f16 v0, v1, v2, s0
+gfx1010	0x34b	1	0	8	v_fma_f16 v0, v1, v2, |s0|
+gfx1010	0x34b	0	1	8	v_fma_f16 v0, v1, v2, -s0
+gfx1010	0x34b	1	1	8	v_fma_f16 v0, v1, v2, -|s0|
+gfx1030	0x106	0	0	8	v_fmac_legacy_f32_e64 v0, v1, v2
+gfx1030	0x106	1	0	0	unknown
+gfx1030	0x106	0	1	0	unknown
+gfx1030	0x106	1	1	0	unknown
+gfx1030	0x11f	0	0	0	unknown
+gfx1030	0x11f	1	0	0	unknown
+gfx1030	0x11f	0	1	0	unknown
+gfx1030	0x11f	1	1	0	unknown
+gfx1030	0x12b	0	0	8	v_fmac_f32_e64 v0, v1, v2
+gfx1030	0x12b	1	0	0	unknown
+gfx1030	0x12b	0	1	0	unknown
+gfx1030	0x12b	1	1	0	unknown
+gfx1030	0x136	0	0	8	v_fmac_f16_e64 v0, v1, v2
+gfx1030	0x136	1	0	0	unknown
+gfx1030	0x136	0	1	0	unknown
+gfx1030	0x136	1	1	0	unknown
+gfx1030	0x14b	0	0	8	v_fma_f32 v0, v1, v2, s0
+gfx1030	0x14b	1	0	8	v_fma_f32 v0, v1, v2, |s0|
+gfx1030	0x14b	0	1	8	v_fma_f32 v0, v1, v2, -s0
+gfx1030	0x14b	1	1	8	v_fma_f32 v0, v1, v2, -|s0|
+gfx1030	0x34b	0	0	8	v_fma_f16 v0, v1, v2, s0
+gfx1030	0x34b	1	0	8	v_fma_f16 v0, v1, v2, |s0|
+gfx1030	0x34b	0	1	8	v_fma_f16 v0, v1, v2, -s0
+gfx1030	0x34b	1	1	8	v_fma_f16 v0, v1, v2, -|s0|
