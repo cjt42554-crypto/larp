@@ -1,0 +1,126 @@
+[baseline]
+Revision fa29b64edab86746ee7b1dbbb99984b42e517077
+System D3D12 debug DLL file version 10.0.26100.33648 (WinBuild.160101.0800)
+
+[baseline/injected_transient_oom_then_retry]
+test heaps::heap_recovery_fixture::injected_transient_oom_then_retry ... D3D12_DEBUG_LAYER enabled
+DEVICE 1414:008c software=true
+D3D12_DEBUG_FILTER phase=startup covers_warnings_and_errors=true allow_severities=[] deny_severities=[D3D12_MESSAGE_SEVERITY(3)] allow_categories=0 allow_ids=0 deny_categories=0 deny_ids=0
+D3D12_DEBUG_COUNTS phase=startup corruption=0 error=0 warning=0 info=0 message=0 unknown=0 stored=0 retrievable=0 denied=9 discarded=0 denied_total=9 discarded_total=0
+HEAP attempt=1 kind=0 bytes=134217728 source=injected hr=0x8007000e
+CALL initial_oom elapsed_us=140 present=false injected=1 driver=0
+CALL immediate_card_retry elapsed_us=159 present=false injected=1 driver=0
+HEAP attempt=2 kind=1 bytes=134217728 source=injected hr=0x887a0004
+CALL first_other_kind elapsed_us=164 present=false injected=2 driver=0
+CALL eligible_card_retry elapsed_us=1100351 present=false injected=2 driver=0
+CALL eligible_other_kind_retry elapsed_us=1100395 present=false injected=2 driver=0
+TEARDOWN released=0 held=0
+D3D12_DEBUG_COUNTS phase=fixture corruption=0 error=0 warning=0 info=0 message=0 unknown=0 stored=0 retrievable=0 denied=0 discarded=0 denied_total=9 discarded_total=0
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 487 filtered out; finished in 1.41s
+
+[baseline/existing_fit_survives_transient_oom]
+test heaps::heap_recovery_fixture::existing_fit_survives_transient_oom ... D3D12_DEBUG_LAYER enabled
+DEVICE 1414:008c software=true
+D3D12_DEBUG_FILTER phase=startup covers_warnings_and_errors=true allow_severities=[] deny_severities=[D3D12_MESSAGE_SEVERITY(3)] allow_categories=0 allow_ids=0 deny_categories=0 deny_ids=0
+D3D12_DEBUG_COUNTS phase=startup corruption=0 error=0 warning=0 info=0 message=0 unknown=0 stored=0 retrievable=0 denied=9 discarded=0 denied_total=9 discarded_total=0
+HEAP attempt=1 kind=0 bytes=134217728 source=driver hr=0x00000000 object=true
+CALL one_heap_full elapsed_us=931 present=true injected=0 driver=1
+HEAP attempt=2 kind=0 bytes=134217728 source=injected hr=0x8007000e
+CALL oom_after_heap_full elapsed_us=968 present=false injected=1 driver=1
+CALL existing_fit_during_refusal elapsed_us=1029 present=true injected=1 driver=1
+TEARDOWN released=1 held=0
+D3D12_DEBUG_MESSAGE phase=fixture severity=INFO id=562 "Create ID3D12Resource: Addr=<address>, ExtRef=1, IntRef=0"
+D3D12_DEBUG_MESSAGE phase=fixture severity=INFO id=566 "Create ID3D12Heap: Addr=<address>, ExtRef=1, IntRef=0"
+D3D12_DEBUG_MESSAGE phase=fixture severity=INFO id=592 "Destroy ID3D12Heap: Name=\"unnamed\", Addr=<address>"
+D3D12_DEBUG_MESSAGE phase=fixture severity=INFO id=588 "Destroy ID3D12Resource: Name=\"unnamed\", Addr=<address>"
+D3D12_DEBUG_COUNTS phase=fixture corruption=0 error=0 warning=0 info=4 message=0 unknown=0 stored=4 retrievable=4 denied=0 discarded=0 denied_total=9 discarded_total=0
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 487 filtered out; finished in 0.02s
+
+[baseline/healthy_placed_buffer_control]
+test heaps::heap_recovery_fixture::healthy_placed_buffer_control ... D3D12_DEBUG_LAYER enabled
+DEVICE 1414:008c software=true
+D3D12_DEBUG_FILTER phase=startup covers_warnings_and_errors=true allow_severities=[] deny_severities=[D3D12_MESSAGE_SEVERITY(3)] allow_categories=0 allow_ids=0 deny_categories=0 deny_ids=0
+D3D12_DEBUG_COUNTS phase=startup corruption=0 error=0 warning=0 info=0 message=0 unknown=0 stored=0 retrievable=0 denied=9 discarded=0 denied_total=9 discarded_total=0
+HEAP attempt=1 kind=0 bytes=134217728 source=driver hr=0x00000000 object=true
+CALL existing_heap_fit elapsed_us=547 present=true injected=0 driver=1
+PLACED_BEGIN bytes=65536
+PLACED_END bytes=65536
+CALL real_placed_buffer elapsed_us=658 present=true injected=0 driver=1
+TEARDOWN released=1 held=0
+D3D12_DEBUG_MESSAGE phase=fixture severity=INFO id=562 "Create ID3D12Resource: Addr=<address>, ExtRef=1, IntRef=0"
+D3D12_DEBUG_MESSAGE phase=fixture severity=INFO id=566 "Create ID3D12Heap: Addr=<address>, ExtRef=1, IntRef=0"
+D3D12_DEBUG_MESSAGE phase=fixture severity=INFO id=562 "Create ID3D12Resource: Addr=<address>, ExtRef=1, IntRef=0"
+D3D12_DEBUG_MESSAGE phase=fixture severity=INFO id=588 "Destroy ID3D12Resource: Name=\"unnamed\", Addr=<address>"
+D3D12_DEBUG_MESSAGE phase=fixture severity=INFO id=592 "Destroy ID3D12Heap: Name=\"unnamed\", Addr=<address>"
+D3D12_DEBUG_MESSAGE phase=fixture severity=INFO id=588 "Destroy ID3D12Resource: Name=\"unnamed\", Addr=<address>"
+D3D12_DEBUG_COUNTS phase=fixture corruption=0 error=0 warning=0 info=6 message=0 unknown=0 stored=6 retrievable=6 denied=0 discarded=0 denied_total=9 discarded_total=0
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 487 filtered out; finished in 0.02s
+
+[fixed]
+Revision bcfdd6225f319fea79d94911047900a781e06d39
+System D3D12 debug DLL file version 10.0.26100.33648 (WinBuild.160101.0800)
+
+[fixed/injected_transient_oom_then_retry]
+test heaps::heap_recovery_fixture::injected_transient_oom_then_retry ... D3D12_DEBUG_LAYER enabled
+DEVICE 1414:008c software=true
+D3D12_DEBUG_FILTER phase=startup covers_warnings_and_errors=true allow_severities=[] deny_severities=[D3D12_MESSAGE_SEVERITY(3)] allow_categories=0 allow_ids=0 deny_categories=0 deny_ids=0
+D3D12_DEBUG_COUNTS phase=startup corruption=0 error=0 warning=0 info=0 message=0 unknown=0 stored=0 retrievable=0 denied=9 discarded=0 denied_total=9 discarded_total=0
+HEAP attempt=1 kind=0 bytes=134217728 source=injected hr=0x8007000e
+CALL initial_oom elapsed_us=220 present=false injected=1 driver=0
+CALL immediate_card_retry elapsed_us=252 present=false injected=1 driver=0
+HEAP attempt=2 kind=1 bytes=134217728 source=injected hr=0x887a0004
+CALL first_other_kind elapsed_us=262 present=false injected=2 driver=0
+HEAP attempt=3 kind=0 bytes=134217728 source=driver hr=0x00000000 object=true
+CALL eligible_card_retry elapsed_us=1102454 present=true injected=2 driver=1
+CALL eligible_other_kind_retry elapsed_us=1102475 present=false injected=2 driver=1
+CALL existing_heap_fit elapsed_us=1102645 present=true injected=2 driver=1
+PLACED_BEGIN bytes=65536
+PLACED_END bytes=65536
+CALL real_placed_buffer elapsed_us=1103214 present=true injected=2 driver=1
+TEARDOWN released=1 held=0
+D3D12_DEBUG_MESSAGE phase=fixture severity=INFO id=562 "Create ID3D12Resource: Addr=<address>, ExtRef=1, IntRef=0"
+D3D12_DEBUG_MESSAGE phase=fixture severity=INFO id=566 "Create ID3D12Heap: Addr=<address>, ExtRef=1, IntRef=0"
+D3D12_DEBUG_MESSAGE phase=fixture severity=INFO id=562 "Create ID3D12Resource: Addr=<address>, ExtRef=1, IntRef=0"
+D3D12_DEBUG_MESSAGE phase=fixture severity=INFO id=588 "Destroy ID3D12Resource: Name=\"unnamed\", Addr=<address>"
+D3D12_DEBUG_MESSAGE phase=fixture severity=INFO id=592 "Destroy ID3D12Heap: Name=\"unnamed\", Addr=<address>"
+D3D12_DEBUG_MESSAGE phase=fixture severity=INFO id=588 "Destroy ID3D12Resource: Name=\"unnamed\", Addr=<address>"
+D3D12_DEBUG_COUNTS phase=fixture corruption=0 error=0 warning=0 info=6 message=0 unknown=0 stored=6 retrievable=6 denied=0 discarded=0 denied_total=9 discarded_total=0
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 490 filtered out; finished in 1.40s
+
+[fixed/existing_fit_survives_transient_oom]
+test heaps::heap_recovery_fixture::existing_fit_survives_transient_oom ... D3D12_DEBUG_LAYER enabled
+DEVICE 1414:008c software=true
+D3D12_DEBUG_FILTER phase=startup covers_warnings_and_errors=true allow_severities=[] deny_severities=[D3D12_MESSAGE_SEVERITY(3)] allow_categories=0 allow_ids=0 deny_categories=0 deny_ids=0
+D3D12_DEBUG_COUNTS phase=startup corruption=0 error=0 warning=0 info=0 message=0 unknown=0 stored=0 retrievable=0 denied=9 discarded=0 denied_total=9 discarded_total=0
+HEAP attempt=1 kind=0 bytes=134217728 source=driver hr=0x00000000 object=true
+CALL one_heap_full elapsed_us=673 present=true injected=0 driver=1
+HEAP attempt=2 kind=0 bytes=134217728 source=injected hr=0x8007000e
+CALL oom_after_heap_full elapsed_us=723 present=false injected=1 driver=1
+CALL existing_fit_during_refusal elapsed_us=756 present=true injected=1 driver=1
+TEARDOWN released=1 held=0
+D3D12_DEBUG_MESSAGE phase=fixture severity=INFO id=562 "Create ID3D12Resource: Addr=<address>, ExtRef=1, IntRef=0"
+D3D12_DEBUG_MESSAGE phase=fixture severity=INFO id=566 "Create ID3D12Heap: Addr=<address>, ExtRef=1, IntRef=0"
+D3D12_DEBUG_MESSAGE phase=fixture severity=INFO id=592 "Destroy ID3D12Heap: Name=\"unnamed\", Addr=<address>"
+D3D12_DEBUG_MESSAGE phase=fixture severity=INFO id=588 "Destroy ID3D12Resource: Name=\"unnamed\", Addr=<address>"
+D3D12_DEBUG_COUNTS phase=fixture corruption=0 error=0 warning=0 info=4 message=0 unknown=0 stored=4 retrievable=4 denied=0 discarded=0 denied_total=9 discarded_total=0
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 490 filtered out; finished in 0.02s
+
+[fixed/healthy_placed_buffer_control]
+test heaps::heap_recovery_fixture::healthy_placed_buffer_control ... D3D12_DEBUG_LAYER enabled
+DEVICE 1414:008c software=true
+D3D12_DEBUG_FILTER phase=startup covers_warnings_and_errors=true allow_severities=[] deny_severities=[D3D12_MESSAGE_SEVERITY(3)] allow_categories=0 allow_ids=0 deny_categories=0 deny_ids=0
+D3D12_DEBUG_COUNTS phase=startup corruption=0 error=0 warning=0 info=0 message=0 unknown=0 stored=0 retrievable=0 denied=9 discarded=0 denied_total=9 discarded_total=0
+HEAP attempt=1 kind=0 bytes=134217728 source=driver hr=0x00000000 object=true
+CALL existing_heap_fit elapsed_us=613 present=true injected=0 driver=1
+PLACED_BEGIN bytes=65536
+PLACED_END bytes=65536
+CALL real_placed_buffer elapsed_us=739 present=true injected=0 driver=1
+TEARDOWN released=1 held=0
+D3D12_DEBUG_MESSAGE phase=fixture severity=INFO id=562 "Create ID3D12Resource: Addr=<address>, ExtRef=1, IntRef=0"
+D3D12_DEBUG_MESSAGE phase=fixture severity=INFO id=566 "Create ID3D12Heap: Addr=<address>, ExtRef=1, IntRef=0"
+D3D12_DEBUG_MESSAGE phase=fixture severity=INFO id=562 "Create ID3D12Resource: Addr=<address>, ExtRef=1, IntRef=0"
+D3D12_DEBUG_MESSAGE phase=fixture severity=INFO id=588 "Destroy ID3D12Resource: Name=\"unnamed\", Addr=<address>"
+D3D12_DEBUG_MESSAGE phase=fixture severity=INFO id=592 "Destroy ID3D12Heap: Name=\"unnamed\", Addr=<address>"
+D3D12_DEBUG_MESSAGE phase=fixture severity=INFO id=588 "Destroy ID3D12Resource: Name=\"unnamed\", Addr=<address>"
+D3D12_DEBUG_COUNTS phase=fixture corruption=0 error=0 warning=0 info=6 message=0 unknown=0 stored=6 retrievable=6 denied=0 discarded=0 denied_total=9 discarded_total=0
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 490 filtered out; finished in 0.02s

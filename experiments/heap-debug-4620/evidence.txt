@@ -1,0 +1,467 @@
+[original/nvidia/baseline/layer/existing_fit_survives_transient_oom.log]
+warn:  OpenXR: Unable to get required Vulkan instance extensions size
+[Vulkan Loader] WARNING | LAYER: env var 'VK_INSTANCE_LAYERS' defined and adding layers "VK_LAYER_KHRONOS_validation"
+[Vulkan Loader] WARNING | LAYER: env var 'VK_INSTANCE_LAYERS' defined and adding layers "VK_LAYER_KHRONOS_validation"
+[Vulkan Loader] INFO | LAYER:   Insert instance layer "VK_LAYER_KHRONOS_validation" (<scratch-root>/work/heap-validation-4620/layer-root/usr/lib/x86_64-linux-gnu/libVkLayer_khronos_validation.so)
+[Vulkan Loader] WARNING | LAYER: env var 'VK_INSTANCE_LAYERS' defined and adding layers "VK_LAYER_KHRONOS_validation"
+[Vulkan Loader] WARNING | LAYER: env var 'VK_INSTANCE_LAYERS' defined and adding layers "VK_LAYER_KHRONOS_validation"
+[Vulkan Loader] INFO | LAYER:   Insert instance layer "VK_LAYER_KHRONOS_validation" (<scratch-root>/work/heap-validation-4620/layer-root/usr/lib/x86_64-linux-gnu/libVkLayer_khronos_validation.so)
+info:  Found device: NVIDIA GeForce RTX 5060 Laptop GPU (NVIDIA 580.178.4)
+warn:  OpenXR: Unable to get required Vulkan Device extensions size
+21707.123:0190:01f4:info:vkd3d-proton:vkd3d_instance_init: vkd3d-proton - build: 020fc9441762f67+ (v3.1-102-g020fc9441-GE-Proton(dirty)+).
+[Vulkan Loader] WARNING | LAYER: env var 'VK_INSTANCE_LAYERS' defined and adding layers "VK_LAYER_KHRONOS_validation"
+[Vulkan Loader] WARNING | LAYER: env var 'VK_INSTANCE_LAYERS' defined and adding layers "VK_LAYER_KHRONOS_validation"
+[Vulkan Loader] INFO | LAYER:   Insert instance layer "VK_LAYER_KHRONOS_validation" (<scratch-root>/work/heap-validation-4620/layer-root/usr/lib/x86_64-linux-gnu/libVkLayer_khronos_validation.so)
+21707.130:0190:01f4:info:vkd3d-proton:vkd3d_init_debug_messenger_callback: Validation layers seem to be loaded correctly.
+[Vulkan Loader] INFO | LAYER:   Inserted device layer "VK_LAYER_KHRONOS_validation" (<scratch-root>/work/heap-validation-4620/layer-root/usr/lib/x86_64-linux-gnu/libVkLayer_khronos_validation.so)
+21707.752:0190:01f4:err:vkd3d-proton:vkd3d_debug_messenger_callback: VUID-VkBufferUsageFlags2CreateInfo-usage-parameter: vkGetDeviceBufferMemoryRequirements(): pInfo->pCreateInfo->pNext<VkBufferUsageFlags2CreateInfo>.usage has VkBufferUsageFlagBits2 values (VK_BUFFER_USAGE_2_TRANSFER_SRC_BIT|VK_BUFFER_USAGE_2_TRANSFER_DST_BIT|VK_BUFFER_USAGE_2_UNIFORM_TEXEL_BUFFER_BIT|VK_BUFFER_USAGE_2_STORAGE_TEXEL_BUFFER_BIT|VK_BUFFER_USAGE_2_UNIFORM_BUFFER_BIT|VK_BUFFER_USAGE_2_STORAGE_BUFFER_BIT|VK_BUFFER_USAGE_2_INDEX_BUFFER_BIT|VK_BUFFER_USAGE_2_VERTEX_BUFFER_BIT|VK_BUFFER_USAGE_2_INDIRECT_BUFFER_BIT|VK_BUFFER_USAGE_2_CONDITIONAL_RENDERING_BIT_EXT|VK_BUFFER_USAGE_2_TRANSFORM_FEEDBACK_BUFFER_BIT_EXT|VK_BUFFER_USAGE_2_TRANSFORM_FEEDBACK_COUNTER_BUFFER_BIT_EXT|VK_BUFFER_USAGE_2_SHADER_DEVICE_ADDRESS_BIT|VK_BUFFER_USAGE_2_MEMORY_DECOMPRESSION_BIT_EXT) that requires the extensions VK_EXT_memory_decompression.
+DEVICE 10de:2d59 software=false
+21707.767:0190:01f4:err:vkd3d-proton:vkd3d_debug_messenger_callback: VUID-VkBufferUsageFlags2CreateInfo-usage-parameter: vkCreateBuffer(): pCreateInfo->pNext<VkBufferUsageFlags2CreateInfo>.usage has VkBufferUsageFlagBits2 values (VK_BUFFER_USAGE_2_TRANSFER_SRC_BIT|VK_BUFFER_USAGE_2_TRANSFER_DST_BIT|VK_BUFFER_USAGE_2_UNIFORM_TEXEL_BUFFER_BIT|VK_BUFFER_USAGE_2_STORAGE_TEXEL_BUFFER_BIT|VK_BUFFER_USAGE_2_UNIFORM_BUFFER_BIT|VK_BUFFER_USAGE_2_STORAGE_BUFFER_BIT|VK_BUFFER_USAGE_2_INDEX_BUFFER_BIT|VK_BUFFER_USAGE_2_VERTEX_BUFFER_BIT|VK_BUFFER_USAGE_2_INDIRECT_BUFFER_BIT|VK_BUFFER_USAGE_2_CONDITIONAL_RENDERING_BIT_EXT|VK_BUFFER_USAGE_2_SHADER_BINDING_TABLE_BIT_KHR|VK_BUFFER_USAGE_2_TRANSFORM_FEEDBACK_BUFFER_BIT_EXT|VK_BUFFER_USAGE_2_TRANSFORM_FEEDBACK_COUNTER_BUFFER_BIT_EXT|VK_BUFFER_USAGE_2_SHADER_DEVICE_ADDRESS_BIT|VK_BUFFER_USAGE_2_ACCELERATION_STRUCTURE_BUILD_INPUT_READ_ONLY_BIT_KHR|VK_BUFFER_USAGE_2_ACCELERATION_STRUCTURE_STORAGE_BIT_KHR|VK_BUFFER_USAGE_2_MEMORY_DECOMPRESSION_BIT_EXT) that requires the extensions VK_EXT_memory_decompression.
+HEAP attempt=1 kind=0 bytes=134217728 source=driver hr=0x00000000 object=true
+CALL one_heap_full elapsed_us=2445 present=true injected=0 driver=1
+HEAP attempt=2 kind=0 bytes=134217728 source=injected hr=0x8007000e
+CALL oom_after_heap_full elapsed_us=2493 present=false injected=1 driver=1
+CALL existing_fit_during_refusal elapsed_us=2516 present=true injected=1 driver=1
+TEARDOWN released=1 held=0
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 486 filtered out; finished in 0.87s
+
+[original/nvidia/baseline/layer/injected_transient_oom_then_retry.log]
+[Vulkan Loader] WARNING | LAYER: env var 'VK_INSTANCE_LAYERS' defined and adding layers "VK_LAYER_KHRONOS_validation"
+[Vulkan Loader] WARNING | LAYER: env var 'VK_INSTANCE_LAYERS' defined and adding layers "VK_LAYER_KHRONOS_validation"
+[Vulkan Loader] INFO | LAYER:   Insert instance layer "VK_LAYER_KHRONOS_validation" (<scratch-root>/work/heap-validation-4620/layer-root/usr/lib/x86_64-linux-gnu/libVkLayer_khronos_validation.so)
+[Vulkan Loader] WARNING | LAYER: env var 'VK_INSTANCE_LAYERS' defined and adding layers "VK_LAYER_KHRONOS_validation"
+[Vulkan Loader] WARNING | LAYER: env var 'VK_INSTANCE_LAYERS' defined and adding layers "VK_LAYER_KHRONOS_validation"
+[Vulkan Loader] INFO | LAYER:   Insert instance layer "VK_LAYER_KHRONOS_validation" (<scratch-root>/work/heap-validation-4620/layer-root/usr/lib/x86_64-linux-gnu/libVkLayer_khronos_validation.so)
+warn:  OpenXR: Unable to get required Vulkan instance extensions size
+[Vulkan Loader] WARNING | LAYER: env var 'VK_INSTANCE_LAYERS' defined and adding layers "VK_LAYER_KHRONOS_validation"
+[Vulkan Loader] WARNING | LAYER: env var 'VK_INSTANCE_LAYERS' defined and adding layers "VK_LAYER_KHRONOS_validation"
+[Vulkan Loader] INFO | LAYER:   Insert instance layer "VK_LAYER_KHRONOS_validation" (<scratch-root>/work/heap-validation-4620/layer-root/usr/lib/x86_64-linux-gnu/libVkLayer_khronos_validation.so)
+[Vulkan Loader] WARNING | LAYER: env var 'VK_INSTANCE_LAYERS' defined and adding layers "VK_LAYER_KHRONOS_validation"
+[Vulkan Loader] WARNING | LAYER: env var 'VK_INSTANCE_LAYERS' defined and adding layers "VK_LAYER_KHRONOS_validation"
+[Vulkan Loader] INFO | LAYER:   Insert instance layer "VK_LAYER_KHRONOS_validation" (<scratch-root>/work/heap-validation-4620/layer-root/usr/lib/x86_64-linux-gnu/libVkLayer_khronos_validation.so)
+info:  Found device: NVIDIA GeForce RTX 5060 Laptop GPU (NVIDIA 580.178.4)
+warn:  OpenXR: Unable to get required Vulkan Device extensions size
+21704.854:00f4:0178:info:vkd3d-proton:vkd3d_instance_init: vkd3d-proton - build: 020fc9441762f67+ (v3.1-102-g020fc9441-GE-Proton(dirty)+).
+[Vulkan Loader] WARNING | LAYER: env var 'VK_INSTANCE_LAYERS' defined and adding layers "VK_LAYER_KHRONOS_validation"
+[Vulkan Loader] WARNING | LAYER: env var 'VK_INSTANCE_LAYERS' defined and adding layers "VK_LAYER_KHRONOS_validation"
+[Vulkan Loader] INFO | LAYER:   Insert instance layer "VK_LAYER_KHRONOS_validation" (<scratch-root>/work/heap-validation-4620/layer-root/usr/lib/x86_64-linux-gnu/libVkLayer_khronos_validation.so)
+21704.861:00f4:0178:info:vkd3d-proton:vkd3d_init_debug_messenger_callback: Validation layers seem to be loaded correctly.
+[Vulkan Loader] INFO | LAYER:   Inserted device layer "VK_LAYER_KHRONOS_validation" (<scratch-root>/work/heap-validation-4620/layer-root/usr/lib/x86_64-linux-gnu/libVkLayer_khronos_validation.so)
+21705.499:00f4:0178:err:vkd3d-proton:vkd3d_debug_messenger_callback: VUID-VkBufferUsageFlags2CreateInfo-usage-parameter: vkGetDeviceBufferMemoryRequirements(): pInfo->pCreateInfo->pNext<VkBufferUsageFlags2CreateInfo>.usage has VkBufferUsageFlagBits2 values (VK_BUFFER_USAGE_2_TRANSFER_SRC_BIT|VK_BUFFER_USAGE_2_TRANSFER_DST_BIT|VK_BUFFER_USAGE_2_UNIFORM_TEXEL_BUFFER_BIT|VK_BUFFER_USAGE_2_STORAGE_TEXEL_BUFFER_BIT|VK_BUFFER_USAGE_2_UNIFORM_BUFFER_BIT|VK_BUFFER_USAGE_2_STORAGE_BUFFER_BIT|VK_BUFFER_USAGE_2_INDEX_BUFFER_BIT|VK_BUFFER_USAGE_2_VERTEX_BUFFER_BIT|VK_BUFFER_USAGE_2_INDIRECT_BUFFER_BIT|VK_BUFFER_USAGE_2_CONDITIONAL_RENDERING_BIT_EXT|VK_BUFFER_USAGE_2_TRANSFORM_FEEDBACK_BUFFER_BIT_EXT|VK_BUFFER_USAGE_2_TRANSFORM_FEEDBACK_COUNTER_BUFFER_BIT_EXT|VK_BUFFER_USAGE_2_SHADER_DEVICE_ADDRESS_BIT|VK_BUFFER_USAGE_2_MEMORY_DECOMPRESSION_BIT_EXT) that requires the extensions VK_EXT_memory_decompression.
+DEVICE 10de:2d59 software=false
+HEAP attempt=1 kind=0 bytes=134217728 source=injected hr=0x8007000e
+CALL initial_oom elapsed_us=102 present=false injected=1 driver=0
+CALL immediate_card_retry elapsed_us=149 present=false injected=1 driver=0
+HEAP attempt=2 kind=1 bytes=134217728 source=injected hr=0x887a0004
+CALL first_other_kind elapsed_us=204 present=false injected=2 driver=0
+CALL eligible_card_retry elapsed_us=1100410 present=false injected=2 driver=0
+CALL eligible_other_kind_retry elapsed_us=1100476 present=false injected=2 driver=0
+TEARDOWN released=0 held=0
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 486 filtered out; finished in 2.00s
+
+[original/nvidia/fixed/layer/existing_fit_survives_transient_oom.log]
+warn:  OpenXR: Unable to get required Vulkan instance extensions size
+[Vulkan Loader] WARNING | LAYER: env var 'VK_INSTANCE_LAYERS' defined and adding layers "VK_LAYER_KHRONOS_validation"
+[Vulkan Loader] WARNING | LAYER: env var 'VK_INSTANCE_LAYERS' defined and adding layers "VK_LAYER_KHRONOS_validation"
+[Vulkan Loader] INFO | LAYER:   Insert instance layer "VK_LAYER_KHRONOS_validation" (<scratch-root>/work/heap-validation-4620/layer-root/usr/lib/x86_64-linux-gnu/libVkLayer_khronos_validation.so)
+[Vulkan Loader] WARNING | LAYER: env var 'VK_INSTANCE_LAYERS' defined and adding layers "VK_LAYER_KHRONOS_validation"
+[Vulkan Loader] WARNING | LAYER: env var 'VK_INSTANCE_LAYERS' defined and adding layers "VK_LAYER_KHRONOS_validation"
+[Vulkan Loader] INFO | LAYER:   Insert instance layer "VK_LAYER_KHRONOS_validation" (<scratch-root>/work/heap-validation-4620/layer-root/usr/lib/x86_64-linux-gnu/libVkLayer_khronos_validation.so)
+info:  Found device: NVIDIA GeForce RTX 5060 Laptop GPU (NVIDIA 580.178.4)
+warn:  OpenXR: Unable to get required Vulkan Device extensions size
+21710.506:0280:02e0:info:vkd3d-proton:vkd3d_instance_init: vkd3d-proton - build: 020fc9441762f67+ (v3.1-102-g020fc9441-GE-Proton(dirty)+).
+[Vulkan Loader] WARNING | LAYER: env var 'VK_INSTANCE_LAYERS' defined and adding layers "VK_LAYER_KHRONOS_validation"
+[Vulkan Loader] WARNING | LAYER: env var 'VK_INSTANCE_LAYERS' defined and adding layers "VK_LAYER_KHRONOS_validation"
+[Vulkan Loader] INFO | LAYER:   Insert instance layer "VK_LAYER_KHRONOS_validation" (<scratch-root>/work/heap-validation-4620/layer-root/usr/lib/x86_64-linux-gnu/libVkLayer_khronos_validation.so)
+21710.514:0280:02e0:info:vkd3d-proton:vkd3d_init_debug_messenger_callback: Validation layers seem to be loaded correctly.
+[Vulkan Loader] INFO | LAYER:   Inserted device layer "VK_LAYER_KHRONOS_validation" (<scratch-root>/work/heap-validation-4620/layer-root/usr/lib/x86_64-linux-gnu/libVkLayer_khronos_validation.so)
+21711.151:0280:02e0:err:vkd3d-proton:vkd3d_debug_messenger_callback: VUID-VkBufferUsageFlags2CreateInfo-usage-parameter: vkGetDeviceBufferMemoryRequirements(): pInfo->pCreateInfo->pNext<VkBufferUsageFlags2CreateInfo>.usage has VkBufferUsageFlagBits2 values (VK_BUFFER_USAGE_2_TRANSFER_SRC_BIT|VK_BUFFER_USAGE_2_TRANSFER_DST_BIT|VK_BUFFER_USAGE_2_UNIFORM_TEXEL_BUFFER_BIT|VK_BUFFER_USAGE_2_STORAGE_TEXEL_BUFFER_BIT|VK_BUFFER_USAGE_2_UNIFORM_BUFFER_BIT|VK_BUFFER_USAGE_2_STORAGE_BUFFER_BIT|VK_BUFFER_USAGE_2_INDEX_BUFFER_BIT|VK_BUFFER_USAGE_2_VERTEX_BUFFER_BIT|VK_BUFFER_USAGE_2_INDIRECT_BUFFER_BIT|VK_BUFFER_USAGE_2_CONDITIONAL_RENDERING_BIT_EXT|VK_BUFFER_USAGE_2_TRANSFORM_FEEDBACK_BUFFER_BIT_EXT|VK_BUFFER_USAGE_2_TRANSFORM_FEEDBACK_COUNTER_BUFFER_BIT_EXT|VK_BUFFER_USAGE_2_SHADER_DEVICE_ADDRESS_BIT|VK_BUFFER_USAGE_2_MEMORY_DECOMPRESSION_BIT_EXT) that requires the extensions VK_EXT_memory_decompression.
+DEVICE 10de:2d59 software=false
+21711.164:0280:02e0:err:vkd3d-proton:vkd3d_debug_messenger_callback: VUID-VkBufferUsageFlags2CreateInfo-usage-parameter: vkCreateBuffer(): pCreateInfo->pNext<VkBufferUsageFlags2CreateInfo>.usage has VkBufferUsageFlagBits2 values (VK_BUFFER_USAGE_2_TRANSFER_SRC_BIT|VK_BUFFER_USAGE_2_TRANSFER_DST_BIT|VK_BUFFER_USAGE_2_UNIFORM_TEXEL_BUFFER_BIT|VK_BUFFER_USAGE_2_STORAGE_TEXEL_BUFFER_BIT|VK_BUFFER_USAGE_2_UNIFORM_BUFFER_BIT|VK_BUFFER_USAGE_2_STORAGE_BUFFER_BIT|VK_BUFFER_USAGE_2_INDEX_BUFFER_BIT|VK_BUFFER_USAGE_2_VERTEX_BUFFER_BIT|VK_BUFFER_USAGE_2_INDIRECT_BUFFER_BIT|VK_BUFFER_USAGE_2_CONDITIONAL_RENDERING_BIT_EXT|VK_BUFFER_USAGE_2_SHADER_BINDING_TABLE_BIT_KHR|VK_BUFFER_USAGE_2_TRANSFORM_FEEDBACK_BUFFER_BIT_EXT|VK_BUFFER_USAGE_2_TRANSFORM_FEEDBACK_COUNTER_BUFFER_BIT_EXT|VK_BUFFER_USAGE_2_SHADER_DEVICE_ADDRESS_BIT|VK_BUFFER_USAGE_2_ACCELERATION_STRUCTURE_BUILD_INPUT_READ_ONLY_BIT_KHR|VK_BUFFER_USAGE_2_ACCELERATION_STRUCTURE_STORAGE_BIT_KHR|VK_BUFFER_USAGE_2_MEMORY_DECOMPRESSION_BIT_EXT) that requires the extensions VK_EXT_memory_decompression.
+HEAP attempt=1 kind=0 bytes=134217728 source=driver hr=0x00000000 object=true
+CALL one_heap_full elapsed_us=2128 present=true injected=0 driver=1
+HEAP attempt=2 kind=0 bytes=134217728 source=injected hr=0x8007000e
+CALL oom_after_heap_full elapsed_us=2164 present=false injected=1 driver=1
+CALL existing_fit_during_refusal elapsed_us=2183 present=true injected=1 driver=1
+TEARDOWN released=1 held=0
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 489 filtered out; finished in 0.91s
+
+[original/nvidia/fixed/layer/injected_transient_oom_then_retry.log]
+warn:  OpenXR: Unable to get required Vulkan instance extensions size
+[Vulkan Loader] WARNING | LAYER: env var 'VK_INSTANCE_LAYERS' defined and adding layers "VK_LAYER_KHRONOS_validation"
+[Vulkan Loader] WARNING | LAYER: env var 'VK_INSTANCE_LAYERS' defined and adding layers "VK_LAYER_KHRONOS_validation"
+[Vulkan Loader] INFO | LAYER:   Insert instance layer "VK_LAYER_KHRONOS_validation" (<scratch-root>/work/heap-validation-4620/layer-root/usr/lib/x86_64-linux-gnu/libVkLayer_khronos_validation.so)
+[Vulkan Loader] WARNING | LAYER: env var 'VK_INSTANCE_LAYERS' defined and adding layers "VK_LAYER_KHRONOS_validation"
+[Vulkan Loader] WARNING | LAYER: env var 'VK_INSTANCE_LAYERS' defined and adding layers "VK_LAYER_KHRONOS_validation"
+[Vulkan Loader] INFO | LAYER:   Insert instance layer "VK_LAYER_KHRONOS_validation" (<scratch-root>/work/heap-validation-4620/layer-root/usr/lib/x86_64-linux-gnu/libVkLayer_khronos_validation.so)
+info:  Found device: NVIDIA GeForce RTX 5060 Laptop GPU (NVIDIA 580.178.4)
+warn:  OpenXR: Unable to get required Vulkan Device extensions size
+21708.261:0208:026c:info:vkd3d-proton:vkd3d_instance_init: vkd3d-proton - build: 020fc9441762f67+ (v3.1-102-g020fc9441-GE-Proton(dirty)+).
+[Vulkan Loader] WARNING | LAYER: env var 'VK_INSTANCE_LAYERS' defined and adding layers "VK_LAYER_KHRONOS_validation"
+[Vulkan Loader] WARNING | LAYER: env var 'VK_INSTANCE_LAYERS' defined and adding layers "VK_LAYER_KHRONOS_validation"
+[Vulkan Loader] INFO | LAYER:   Insert instance layer "VK_LAYER_KHRONOS_validation" (<scratch-root>/work/heap-validation-4620/layer-root/usr/lib/x86_64-linux-gnu/libVkLayer_khronos_validation.so)
+21708.267:0208:026c:info:vkd3d-proton:vkd3d_init_debug_messenger_callback: Validation layers seem to be loaded correctly.
+[Vulkan Loader] INFO | LAYER:   Inserted device layer "VK_LAYER_KHRONOS_validation" (<scratch-root>/work/heap-validation-4620/layer-root/usr/lib/x86_64-linux-gnu/libVkLayer_khronos_validation.so)
+21708.854:0208:026c:err:vkd3d-proton:vkd3d_debug_messenger_callback: VUID-VkBufferUsageFlags2CreateInfo-usage-parameter: vkGetDeviceBufferMemoryRequirements(): pInfo->pCreateInfo->pNext<VkBufferUsageFlags2CreateInfo>.usage has VkBufferUsageFlagBits2 values (VK_BUFFER_USAGE_2_TRANSFER_SRC_BIT|VK_BUFFER_USAGE_2_TRANSFER_DST_BIT|VK_BUFFER_USAGE_2_UNIFORM_TEXEL_BUFFER_BIT|VK_BUFFER_USAGE_2_STORAGE_TEXEL_BUFFER_BIT|VK_BUFFER_USAGE_2_UNIFORM_BUFFER_BIT|VK_BUFFER_USAGE_2_STORAGE_BUFFER_BIT|VK_BUFFER_USAGE_2_INDEX_BUFFER_BIT|VK_BUFFER_USAGE_2_VERTEX_BUFFER_BIT|VK_BUFFER_USAGE_2_INDIRECT_BUFFER_BIT|VK_BUFFER_USAGE_2_CONDITIONAL_RENDERING_BIT_EXT|VK_BUFFER_USAGE_2_TRANSFORM_FEEDBACK_BUFFER_BIT_EXT|VK_BUFFER_USAGE_2_TRANSFORM_FEEDBACK_COUNTER_BUFFER_BIT_EXT|VK_BUFFER_USAGE_2_SHADER_DEVICE_ADDRESS_BIT|VK_BUFFER_USAGE_2_MEMORY_DECOMPRESSION_BIT_EXT) that requires the extensions VK_EXT_memory_decompression.
+DEVICE 10de:2d59 software=false
+HEAP attempt=1 kind=0 bytes=134217728 source=injected hr=0x8007000e
+CALL initial_oom elapsed_us=72 present=false injected=1 driver=0
+CALL immediate_card_retry elapsed_us=104 present=false injected=1 driver=0
+HEAP attempt=2 kind=1 bytes=134217728 source=injected hr=0x887a0004
+CALL first_other_kind elapsed_us=157 present=false injected=2 driver=0
+21709.971:0208:026c:err:vkd3d-proton:vkd3d_debug_messenger_callback: VUID-VkBufferUsageFlags2CreateInfo-usage-parameter: vkCreateBuffer(): pCreateInfo->pNext<VkBufferUsageFlags2CreateInfo>.usage has VkBufferUsageFlagBits2 values (VK_BUFFER_USAGE_2_TRANSFER_SRC_BIT|VK_BUFFER_USAGE_2_TRANSFER_DST_BIT|VK_BUFFER_USAGE_2_UNIFORM_TEXEL_BUFFER_BIT|VK_BUFFER_USAGE_2_STORAGE_TEXEL_BUFFER_BIT|VK_BUFFER_USAGE_2_UNIFORM_BUFFER_BIT|VK_BUFFER_USAGE_2_STORAGE_BUFFER_BIT|VK_BUFFER_USAGE_2_INDEX_BUFFER_BIT|VK_BUFFER_USAGE_2_VERTEX_BUFFER_BIT|VK_BUFFER_USAGE_2_INDIRECT_BUFFER_BIT|VK_BUFFER_USAGE_2_CONDITIONAL_RENDERING_BIT_EXT|VK_BUFFER_USAGE_2_SHADER_BINDING_TABLE_BIT_KHR|VK_BUFFER_USAGE_2_TRANSFORM_FEEDBACK_BUFFER_BIT_EXT|VK_BUFFER_USAGE_2_TRANSFORM_FEEDBACK_COUNTER_BUFFER_BIT_EXT|VK_BUFFER_USAGE_2_SHADER_DEVICE_ADDRESS_BIT|VK_BUFFER_USAGE_2_ACCELERATION_STRUCTURE_BUILD_INPUT_READ_ONLY_BIT_KHR|VK_BUFFER_USAGE_2_ACCELERATION_STRUCTURE_STORAGE_BIT_KHR|VK_BUFFER_USAGE_2_MEMORY_DECOMPRESSION_BIT_EXT) that requires the extensions VK_EXT_memory_decompression.
+HEAP attempt=3 kind=0 bytes=134217728 source=driver hr=0x00000000 object=true
+CALL eligible_card_retry elapsed_us=1104505 present=true injected=2 driver=1
+CALL eligible_other_kind_retry elapsed_us=1104547 present=false injected=2 driver=1
+CALL existing_heap_fit elapsed_us=1104575 present=true injected=2 driver=1
+CALL real_placed_buffer elapsed_us=1104607 present=true injected=2 driver=1
+TEARDOWN released=1 held=0
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 489 filtered out; finished in 1.93s
+
+[original/radeon/baseline/layer/existing_fit_survives_transient_oom.log]
+warn:  OpenXR: Unable to get required Vulkan instance extensions size
+[Vulkan Loader] WARNING | LAYER: env var 'VK_INSTANCE_LAYERS' defined and adding layers "VK_LAYER_KHRONOS_validation"
+[Vulkan Loader] WARNING | LAYER: env var 'VK_INSTANCE_LAYERS' defined and adding layers "VK_LAYER_KHRONOS_validation"
+[Vulkan Loader] INFO | LAYER:   Insert instance layer "VK_LAYER_KHRONOS_validation" (<scratch-root>/work/heap-validation-4620/layer-root/usr/lib/x86_64-linux-gnu/libVkLayer_khronos_validation.so)
+Validation Error: [ VUID-VkPhysicalDeviceProperties2-pNext-pNext ] | MessageID = 0xdd73dbcf
+vkGetPhysicalDeviceProperties2KHR(): pProperties->pNext chain includes a structure with unknown VkStructureType (1000573001).
+pNext -> [VkPhysicalDeviceMaintenance10PropertiesKHR] -> [VkPhysicalDeviceMaintenance9PropertiesKHR] -> [VkPhysicalDeviceMaintenance6Properties] -> [VkPhysicalDeviceMaintenance5Properties] -> [Unknown VkStructureType 1000573001] -> [VkPhysicalDeviceVertexAttributeDivisorPropertiesEXT] -> [VkPhysicalDeviceTransformFeedbackPropertiesEXT] -> [VkPhysicalDeviceSampleLocationsPropertiesEXT] -> [VkPhysicalDeviceRobustness2PropertiesKHR] -> [VkPhysicalDeviceMultiDrawPropertiesEXT] -> [VkPhysicalDeviceLineRasterizationProperties] -> [VkPhysicalDeviceGraphicsPipelineLibraryPropertiesEXT] -> [VkPhysicalDeviceExtendedDynamicState3PropertiesEXT] -> [VkPhysicalDeviceDescriptorHeapPropertiesEXT] -> [VkPhysicalDeviceDescriptorBufferPropertiesEXT] -> [VkPhysicalDeviceCustomBorderColorPropertiesEXT] -> [VkPhysicalDeviceConservativeRasterizationPropertiesEXT] -> [VkPhysicalDeviceVulkan13Properties] -> [VkPhysicalDeviceVulkan12Properties] -> [VkPhysicalDeviceVulkan11Properties]
+[Vulkan Loader] WARNING | LAYER: env var 'VK_INSTANCE_LAYERS' defined and adding layers "VK_LAYER_KHRONOS_validation"
+[Vulkan Loader] WARNING | LAYER: env var 'VK_INSTANCE_LAYERS' defined and adding layers "VK_LAYER_KHRONOS_validation"
+[Vulkan Loader] INFO | LAYER:   Insert instance layer "VK_LAYER_KHRONOS_validation" (<scratch-root>/work/heap-validation-4620/layer-root/usr/lib/x86_64-linux-gnu/libVkLayer_khronos_validation.so)
+info:  Found device: AMD Ryzen 9 9955HX 16-Core Processor (RADV RAPHAEL_MENDOCINO) (radv 26.2.4)
+warn:  OpenXR: Unable to get required Vulkan Device extensions size
+21701.383:0190:01f4:info:vkd3d-proton:vkd3d_instance_init: vkd3d-proton - build: 020fc9441762f67+ (v3.1-102-g020fc9441-GE-Proton(dirty)+).
+[Vulkan Loader] WARNING | LAYER: env var 'VK_INSTANCE_LAYERS' defined and adding layers "VK_LAYER_KHRONOS_validation"
+[Vulkan Loader] WARNING | LAYER: env var 'VK_INSTANCE_LAYERS' defined and adding layers "VK_LAYER_KHRONOS_validation"
+[Vulkan Loader] INFO | LAYER:   Insert instance layer "VK_LAYER_KHRONOS_validation" (<scratch-root>/work/heap-validation-4620/layer-root/usr/lib/x86_64-linux-gnu/libVkLayer_khronos_validation.so)
+21701.387:0190:01f4:info:vkd3d-proton:vkd3d_init_debug_messenger_callback: Validation layers seem to be loaded correctly.
+[Vulkan Loader] INFO | LAYER:   Inserted device layer "VK_LAYER_KHRONOS_validation" (<scratch-root>/work/heap-validation-4620/layer-root/usr/lib/x86_64-linux-gnu/libVkLayer_khronos_validation.so)
+DEVICE 1002:13c0 software=false
+HEAP attempt=1 kind=0 bytes=134217728 source=driver hr=0x00000000 object=true
+CALL one_heap_full elapsed_us=275 present=true injected=0 driver=1
+HEAP attempt=2 kind=0 bytes=134217728 source=injected hr=0x8007000e
+CALL oom_after_heap_full elapsed_us=319 present=false injected=1 driver=1
+CALL existing_fit_during_refusal elapsed_us=334 present=true injected=1 driver=1
+TEARDOWN released=1 held=0
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 486 filtered out; finished in 0.12s
+
+[original/radeon/baseline/layer/injected_transient_oom_then_retry.log]
+[Vulkan Loader] WARNING | LAYER: env var 'VK_INSTANCE_LAYERS' defined and adding layers "VK_LAYER_KHRONOS_validation"
+[Vulkan Loader] WARNING | LAYER: env var 'VK_INSTANCE_LAYERS' defined and adding layers "VK_LAYER_KHRONOS_validation"
+[Vulkan Loader] INFO | LAYER:   Insert instance layer "VK_LAYER_KHRONOS_validation" (<scratch-root>/work/heap-validation-4620/layer-root/usr/lib/x86_64-linux-gnu/libVkLayer_khronos_validation.so)
+warn:  OpenXR: Unable to get required Vulkan instance extensions size
+[Vulkan Loader] WARNING | LAYER: env var 'VK_INSTANCE_LAYERS' defined and adding layers "VK_LAYER_KHRONOS_validation"
+[Vulkan Loader] WARNING | LAYER: env var 'VK_INSTANCE_LAYERS' defined and adding layers "VK_LAYER_KHRONOS_validation"
+[Vulkan Loader] INFO | LAYER:   Insert instance layer "VK_LAYER_KHRONOS_validation" (<scratch-root>/work/heap-validation-4620/layer-root/usr/lib/x86_64-linux-gnu/libVkLayer_khronos_validation.so)
+Validation Error: [ VUID-VkPhysicalDeviceProperties2-pNext-pNext ] | MessageID = 0xdd73dbcf
+vkGetPhysicalDeviceProperties2KHR(): pProperties->pNext chain includes a structure with unknown VkStructureType (1000573001).
+pNext -> [VkPhysicalDeviceMaintenance10PropertiesKHR] -> [VkPhysicalDeviceMaintenance9PropertiesKHR] -> [VkPhysicalDeviceMaintenance6Properties] -> [VkPhysicalDeviceMaintenance5Properties] -> [Unknown VkStructureType 1000573001] -> [VkPhysicalDeviceVertexAttributeDivisorPropertiesEXT] -> [VkPhysicalDeviceTransformFeedbackPropertiesEXT] -> [VkPhysicalDeviceSampleLocationsPropertiesEXT] -> [VkPhysicalDeviceRobustness2PropertiesKHR] -> [VkPhysicalDeviceMultiDrawPropertiesEXT] -> [VkPhysicalDeviceLineRasterizationProperties] -> [VkPhysicalDeviceGraphicsPipelineLibraryPropertiesEXT] -> [VkPhysicalDeviceExtendedDynamicState3PropertiesEXT] -> [VkPhysicalDeviceDescriptorHeapPropertiesEXT] -> [VkPhysicalDeviceDescriptorBufferPropertiesEXT] -> [VkPhysicalDeviceCustomBorderColorPropertiesEXT] -> [VkPhysicalDeviceConservativeRasterizationPropertiesEXT] -> [VkPhysicalDeviceVulkan13Properties] -> [VkPhysicalDeviceVulkan12Properties] -> [VkPhysicalDeviceVulkan11Properties]
+[Vulkan Loader] WARNING | LAYER: env var 'VK_INSTANCE_LAYERS' defined and adding layers "VK_LAYER_KHRONOS_validation"
+[Vulkan Loader] WARNING | LAYER: env var 'VK_INSTANCE_LAYERS' defined and adding layers "VK_LAYER_KHRONOS_validation"
+[Vulkan Loader] INFO | LAYER:   Insert instance layer "VK_LAYER_KHRONOS_validation" (<scratch-root>/work/heap-validation-4620/layer-root/usr/lib/x86_64-linux-gnu/libVkLayer_khronos_validation.so)
+info:  Found device: AMD Ryzen 9 9955HX 16-Core Processor (RADV RAPHAEL_MENDOCINO) (radv 26.2.4)
+warn:  OpenXR: Unable to get required Vulkan Device extensions size
+21699.898:00f4:0178:info:vkd3d-proton:vkd3d_instance_init: vkd3d-proton - build: 020fc9441762f67+ (v3.1-102-g020fc9441-GE-Proton(dirty)+).
+[Vulkan Loader] WARNING | LAYER: env var 'VK_INSTANCE_LAYERS' defined and adding layers "VK_LAYER_KHRONOS_validation"
+[Vulkan Loader] WARNING | LAYER: env var 'VK_INSTANCE_LAYERS' defined and adding layers "VK_LAYER_KHRONOS_validation"
+[Vulkan Loader] INFO | LAYER:   Insert instance layer "VK_LAYER_KHRONOS_validation" (<scratch-root>/work/heap-validation-4620/layer-root/usr/lib/x86_64-linux-gnu/libVkLayer_khronos_validation.so)
+21699.903:00f4:0178:info:vkd3d-proton:vkd3d_init_debug_messenger_callback: Validation layers seem to be loaded correctly.
+[Vulkan Loader] INFO | LAYER:   Inserted device layer "VK_LAYER_KHRONOS_validation" (<scratch-root>/work/heap-validation-4620/layer-root/usr/lib/x86_64-linux-gnu/libVkLayer_khronos_validation.so)
+21699.968:00f4:0178:info:vkd3d-proton:vkd3d_debug_messenger_callback: vkCreateDevice(): Cannot open shader validation cache at <home>/.cache/shader_validation_cache-1000.bin for reading (it may not exist yet)
+DEVICE 1002:13c0 software=false
+HEAP attempt=1 kind=0 bytes=134217728 source=injected hr=0x8007000e
+CALL initial_oom elapsed_us=34 present=false injected=1 driver=0
+CALL immediate_card_retry elapsed_us=50 present=false injected=1 driver=0
+HEAP attempt=2 kind=1 bytes=134217728 source=injected hr=0x887a0004
+CALL first_other_kind elapsed_us=77 present=false injected=2 driver=0
+CALL eligible_card_retry elapsed_us=1100382 present=false injected=2 driver=0
+CALL eligible_other_kind_retry elapsed_us=1100708 present=false injected=2 driver=0
+TEARDOWN released=0 held=0
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 486 filtered out; finished in 1.25s
+
+[original/radeon/baseline/no-layer-control/existing_fit_survives_transient_oom.log]
+warn:  OpenXR: Unable to get required Vulkan instance extensions size
+info:  Found device: AMD Ryzen 9 9955HX 16-Core Processor (RADV RAPHAEL_MENDOCINO) (radv 26.2.4)
+warn:  OpenXR: Unable to get required Vulkan Device extensions size
+21713.028:0358:03b8:info:vkd3d-proton:vkd3d_instance_init: vkd3d-proton - build: 020fc9441762f67+ (v3.1-102-g020fc9441-GE-Proton(dirty)+).
+21713.031:0358:03b8:info:vkd3d-proton:vkd3d_debug_messenger_callback: Self-inserted message to check if we're getting messages. This should be skipped if VVL is working as intended.
+21713.031:0358:03b8:err:vkd3d-proton:vkd3d_init_debug_messenger_callback: Validation layers do not seem to be loaded correctly.
+DEVICE 1002:13c0 software=false
+HEAP attempt=1 kind=0 bytes=134217728 source=driver hr=0x00000000 object=true
+CALL one_heap_full elapsed_us=237 present=true injected=0 driver=1
+HEAP attempt=2 kind=0 bytes=134217728 source=injected hr=0x8007000e
+CALL oom_after_heap_full elapsed_us=267 present=false injected=1 driver=1
+CALL existing_fit_during_refusal elapsed_us=287 present=true injected=1 driver=1
+TEARDOWN released=1 held=0
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 486 filtered out; finished in 0.12s
+
+[original/radeon/baseline/no-layer-control/injected_transient_oom_then_retry.log]
+warn:  OpenXR: Unable to get required Vulkan instance extensions size
+info:  Found device: AMD Ryzen 9 9955HX 16-Core Processor (RADV RAPHAEL_MENDOCINO) (radv 26.2.4)
+warn:  OpenXR: Unable to get required Vulkan Device extensions size
+21711.579:02f8:0344:info:vkd3d-proton:vkd3d_instance_init: vkd3d-proton - build: 020fc9441762f67+ (v3.1-102-g020fc9441-GE-Proton(dirty)+).
+21711.582:02f8:0344:info:vkd3d-proton:vkd3d_debug_messenger_callback: Self-inserted message to check if we're getting messages. This should be skipped if VVL is working as intended.
+21711.582:02f8:0344:err:vkd3d-proton:vkd3d_init_debug_messenger_callback: Validation layers do not seem to be loaded correctly.
+DEVICE 1002:13c0 software=false
+HEAP attempt=1 kind=0 bytes=134217728 source=injected hr=0x8007000e
+CALL initial_oom elapsed_us=22 present=false injected=1 driver=0
+CALL immediate_card_retry elapsed_us=30 present=false injected=1 driver=0
+HEAP attempt=2 kind=1 bytes=134217728 source=injected hr=0x887a0004
+CALL first_other_kind elapsed_us=43 present=false injected=2 driver=0
+CALL eligible_card_retry elapsed_us=1100191 present=false injected=2 driver=0
+CALL eligible_other_kind_retry elapsed_us=1100245 present=false injected=2 driver=0
+TEARDOWN released=0 held=0
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 486 filtered out; finished in 1.21s
+
+[original/radeon/fixed/layer/existing_fit_survives_transient_oom.log]
+warn:  OpenXR: Unable to get required Vulkan instance extensions size
+[Vulkan Loader] WARNING | LAYER: env var 'VK_INSTANCE_LAYERS' defined and adding layers "VK_LAYER_KHRONOS_validation"
+[Vulkan Loader] WARNING | LAYER: env var 'VK_INSTANCE_LAYERS' defined and adding layers "VK_LAYER_KHRONOS_validation"
+[Vulkan Loader] INFO | LAYER:   Insert instance layer "VK_LAYER_KHRONOS_validation" (<scratch-root>/work/heap-validation-4620/layer-root/usr/lib/x86_64-linux-gnu/libVkLayer_khronos_validation.so)
+Validation Error: [ VUID-VkPhysicalDeviceProperties2-pNext-pNext ] | MessageID = 0xdd73dbcf
+vkGetPhysicalDeviceProperties2KHR(): pProperties->pNext chain includes a structure with unknown VkStructureType (1000573001).
+pNext -> [VkPhysicalDeviceMaintenance10PropertiesKHR] -> [VkPhysicalDeviceMaintenance9PropertiesKHR] -> [VkPhysicalDeviceMaintenance6Properties] -> [VkPhysicalDeviceMaintenance5Properties] -> [Unknown VkStructureType 1000573001] -> [VkPhysicalDeviceVertexAttributeDivisorPropertiesEXT] -> [VkPhysicalDeviceTransformFeedbackPropertiesEXT] -> [VkPhysicalDeviceSampleLocationsPropertiesEXT] -> [VkPhysicalDeviceRobustness2PropertiesKHR] -> [VkPhysicalDeviceMultiDrawPropertiesEXT] -> [VkPhysicalDeviceLineRasterizationProperties] -> [VkPhysicalDeviceGraphicsPipelineLibraryPropertiesEXT] -> [VkPhysicalDeviceExtendedDynamicState3PropertiesEXT] -> [VkPhysicalDeviceDescriptorHeapPropertiesEXT] -> [VkPhysicalDeviceDescriptorBufferPropertiesEXT] -> [VkPhysicalDeviceCustomBorderColorPropertiesEXT] -> [VkPhysicalDeviceConservativeRasterizationPropertiesEXT] -> [VkPhysicalDeviceVulkan13Properties] -> [VkPhysicalDeviceVulkan12Properties] -> [VkPhysicalDeviceVulkan11Properties]
+[Vulkan Loader] WARNING | LAYER: env var 'VK_INSTANCE_LAYERS' defined and adding layers "VK_LAYER_KHRONOS_validation"
+[Vulkan Loader] WARNING | LAYER: env var 'VK_INSTANCE_LAYERS' defined and adding layers "VK_LAYER_KHRONOS_validation"
+[Vulkan Loader] INFO | LAYER:   Insert instance layer "VK_LAYER_KHRONOS_validation" (<scratch-root>/work/heap-validation-4620/layer-root/usr/lib/x86_64-linux-gnu/libVkLayer_khronos_validation.so)
+info:  Found device: AMD Ryzen 9 9955HX 16-Core Processor (RADV RAPHAEL_MENDOCINO) (radv 26.2.4)
+warn:  OpenXR: Unable to get required Vulkan Device extensions size
+21703.778:0190:01f4:info:vkd3d-proton:vkd3d_instance_init: vkd3d-proton - build: 020fc9441762f67+ (v3.1-102-g020fc9441-GE-Proton(dirty)+).
+[Vulkan Loader] WARNING | LAYER: env var 'VK_INSTANCE_LAYERS' defined and adding layers "VK_LAYER_KHRONOS_validation"
+[Vulkan Loader] WARNING | LAYER: env var 'VK_INSTANCE_LAYERS' defined and adding layers "VK_LAYER_KHRONOS_validation"
+[Vulkan Loader] INFO | LAYER:   Insert instance layer "VK_LAYER_KHRONOS_validation" (<scratch-root>/work/heap-validation-4620/layer-root/usr/lib/x86_64-linux-gnu/libVkLayer_khronos_validation.so)
+21703.783:0190:01f4:info:vkd3d-proton:vkd3d_init_debug_messenger_callback: Validation layers seem to be loaded correctly.
+[Vulkan Loader] INFO | LAYER:   Inserted device layer "VK_LAYER_KHRONOS_validation" (<scratch-root>/work/heap-validation-4620/layer-root/usr/lib/x86_64-linux-gnu/libVkLayer_khronos_validation.so)
+DEVICE 1002:13c0 software=false
+HEAP attempt=1 kind=0 bytes=134217728 source=driver hr=0x00000000 object=true
+CALL one_heap_full elapsed_us=305 present=true injected=0 driver=1
+HEAP attempt=2 kind=0 bytes=134217728 source=injected hr=0x8007000e
+CALL oom_after_heap_full elapsed_us=339 present=false injected=1 driver=1
+CALL existing_fit_during_refusal elapsed_us=356 present=true injected=1 driver=1
+TEARDOWN released=1 held=0
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 489 filtered out; finished in 0.15s
+
+[original/radeon/fixed/layer/injected_transient_oom_then_retry.log]
+[Vulkan Loader] WARNING | LAYER: env var 'VK_INSTANCE_LAYERS' defined and adding layers "VK_LAYER_KHRONOS_validation"
+[Vulkan Loader] WARNING | LAYER: env var 'VK_INSTANCE_LAYERS' defined and adding layers "VK_LAYER_KHRONOS_validation"
+[Vulkan Loader] INFO | LAYER:   Insert instance layer "VK_LAYER_KHRONOS_validation" (<scratch-root>/work/heap-validation-4620/layer-root/usr/lib/x86_64-linux-gnu/libVkLayer_khronos_validation.so)
+warn:  OpenXR: Unable to get required Vulkan instance extensions size
+[Vulkan Loader] WARNING | LAYER: env var 'VK_INSTANCE_LAYERS' defined and adding layers "VK_LAYER_KHRONOS_validation"
+[Vulkan Loader] WARNING | LAYER: env var 'VK_INSTANCE_LAYERS' defined and adding layers "VK_LAYER_KHRONOS_validation"
+[Vulkan Loader] INFO | LAYER:   Insert instance layer "VK_LAYER_KHRONOS_validation" (<scratch-root>/work/heap-validation-4620/layer-root/usr/lib/x86_64-linux-gnu/libVkLayer_khronos_validation.so)
+Validation Error: [ VUID-VkPhysicalDeviceProperties2-pNext-pNext ] | MessageID = 0xdd73dbcf
+vkGetPhysicalDeviceProperties2KHR(): pProperties->pNext chain includes a structure with unknown VkStructureType (1000573001).
+pNext -> [VkPhysicalDeviceMaintenance10PropertiesKHR] -> [VkPhysicalDeviceMaintenance9PropertiesKHR] -> [VkPhysicalDeviceMaintenance6Properties] -> [VkPhysicalDeviceMaintenance5Properties] -> [Unknown VkStructureType 1000573001] -> [VkPhysicalDeviceVertexAttributeDivisorPropertiesEXT] -> [VkPhysicalDeviceTransformFeedbackPropertiesEXT] -> [VkPhysicalDeviceSampleLocationsPropertiesEXT] -> [VkPhysicalDeviceRobustness2PropertiesKHR] -> [VkPhysicalDeviceMultiDrawPropertiesEXT] -> [VkPhysicalDeviceLineRasterizationProperties] -> [VkPhysicalDeviceGraphicsPipelineLibraryPropertiesEXT] -> [VkPhysicalDeviceExtendedDynamicState3PropertiesEXT] -> [VkPhysicalDeviceDescriptorHeapPropertiesEXT] -> [VkPhysicalDeviceDescriptorBufferPropertiesEXT] -> [VkPhysicalDeviceCustomBorderColorPropertiesEXT] -> [VkPhysicalDeviceConservativeRasterizationPropertiesEXT] -> [VkPhysicalDeviceVulkan13Properties] -> [VkPhysicalDeviceVulkan12Properties] -> [VkPhysicalDeviceVulkan11Properties]
+[Vulkan Loader] WARNING | LAYER: env var 'VK_INSTANCE_LAYERS' defined and adding layers "VK_LAYER_KHRONOS_validation"
+[Vulkan Loader] WARNING | LAYER: env var 'VK_INSTANCE_LAYERS' defined and adding layers "VK_LAYER_KHRONOS_validation"
+[Vulkan Loader] INFO | LAYER:   Insert instance layer "VK_LAYER_KHRONOS_validation" (<scratch-root>/work/heap-validation-4620/layer-root/usr/lib/x86_64-linux-gnu/libVkLayer_khronos_validation.so)
+info:  Found device: AMD Ryzen 9 9955HX 16-Core Processor (RADV RAPHAEL_MENDOCINO) (radv 26.2.4)
+warn:  OpenXR: Unable to get required Vulkan Device extensions size
+21702.278:00f4:0178:info:vkd3d-proton:vkd3d_instance_init: vkd3d-proton - build: 020fc9441762f67+ (v3.1-102-g020fc9441-GE-Proton(dirty)+).
+[Vulkan Loader] WARNING | LAYER: env var 'VK_INSTANCE_LAYERS' defined and adding layers "VK_LAYER_KHRONOS_validation"
+[Vulkan Loader] WARNING | LAYER: env var 'VK_INSTANCE_LAYERS' defined and adding layers "VK_LAYER_KHRONOS_validation"
+[Vulkan Loader] INFO | LAYER:   Insert instance layer "VK_LAYER_KHRONOS_validation" (<scratch-root>/work/heap-validation-4620/layer-root/usr/lib/x86_64-linux-gnu/libVkLayer_khronos_validation.so)
+21702.281:00f4:0178:info:vkd3d-proton:vkd3d_init_debug_messenger_callback: Validation layers seem to be loaded correctly.
+[Vulkan Loader] INFO | LAYER:   Inserted device layer "VK_LAYER_KHRONOS_validation" (<scratch-root>/work/heap-validation-4620/layer-root/usr/lib/x86_64-linux-gnu/libVkLayer_khronos_validation.so)
+DEVICE 1002:13c0 software=false
+HEAP attempt=1 kind=0 bytes=134217728 source=injected hr=0x8007000e
+CALL initial_oom elapsed_us=26 present=false injected=1 driver=0
+CALL immediate_card_retry elapsed_us=40 present=false injected=1 driver=0
+HEAP attempt=2 kind=1 bytes=134217728 source=injected hr=0x887a0004
+CALL first_other_kind elapsed_us=58 present=false injected=2 driver=0
+HEAP attempt=3 kind=0 bytes=134217728 source=driver hr=0x00000000 object=true
+CALL eligible_card_retry elapsed_us=1100961 present=true injected=2 driver=1
+CALL eligible_other_kind_retry elapsed_us=1101008 present=false injected=2 driver=1
+CALL existing_heap_fit elapsed_us=1101051 present=true injected=2 driver=1
+CALL real_placed_buffer elapsed_us=1101099 present=true injected=2 driver=1
+TEARDOWN released=1 held=0
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 489 filtered out; finished in 1.23s
+
+[marked/nvidia/baseline/layer/healthy_placed_buffer_control.log]
+[Vulkan Loader] WARNING | LAYER: env var 'VK_INSTANCE_LAYERS' defined and adding layers "VK_LAYER_KHRONOS_validation"
+[Vulkan Loader] WARNING | LAYER: env var 'VK_INSTANCE_LAYERS' defined and adding layers "VK_LAYER_KHRONOS_validation"
+[Vulkan Loader] INFO | LAYER:   Insert instance layer "VK_LAYER_KHRONOS_validation" (<scratch-root>/work/heap-validation-4620/layer-root/usr/lib/x86_64-linux-gnu/libVkLayer_khronos_validation.so)
+warn:  OpenXR: Unable to get required Vulkan instance extensions size
+[Vulkan Loader] WARNING | LAYER: env var 'VK_INSTANCE_LAYERS' defined and adding layers "VK_LAYER_KHRONOS_validation"
+[Vulkan Loader] WARNING | LAYER: env var 'VK_INSTANCE_LAYERS' defined and adding layers "VK_LAYER_KHRONOS_validation"
+[Vulkan Loader] INFO | LAYER:   Insert instance layer "VK_LAYER_KHRONOS_validation" (<scratch-root>/work/heap-validation-4620/layer-root/usr/lib/x86_64-linux-gnu/libVkLayer_khronos_validation.so)
+[Vulkan Loader] WARNING | LAYER: env var 'VK_INSTANCE_LAYERS' defined and adding layers "VK_LAYER_KHRONOS_validation"
+[Vulkan Loader] WARNING | LAYER: env var 'VK_INSTANCE_LAYERS' defined and adding layers "VK_LAYER_KHRONOS_validation"
+[Vulkan Loader] INFO | LAYER:   Insert instance layer "VK_LAYER_KHRONOS_validation" (<scratch-root>/work/heap-validation-4620/layer-root/usr/lib/x86_64-linux-gnu/libVkLayer_khronos_validation.so)
+info:  Found device: NVIDIA GeForce RTX 5060 Laptop GPU (NVIDIA 580.178.4)
+warn:  OpenXR: Unable to get required Vulkan Device extensions size
+22203.378:00f4:0160:info:vkd3d-proton:vkd3d_instance_init: vkd3d-proton - build: 020fc9441762f67+ (v3.1-102-g020fc9441-GE-Proton(dirty)+).
+[Vulkan Loader] WARNING | LAYER: env var 'VK_INSTANCE_LAYERS' defined and adding layers "VK_LAYER_KHRONOS_validation"
+[Vulkan Loader] WARNING | LAYER: env var 'VK_INSTANCE_LAYERS' defined and adding layers "VK_LAYER_KHRONOS_validation"
+[Vulkan Loader] INFO | LAYER:   Insert instance layer "VK_LAYER_KHRONOS_validation" (<scratch-root>/work/heap-validation-4620/layer-root/usr/lib/x86_64-linux-gnu/libVkLayer_khronos_validation.so)
+22203.384:00f4:0160:info:vkd3d-proton:vkd3d_init_debug_messenger_callback: Validation layers seem to be loaded correctly.
+[Vulkan Loader] INFO | LAYER:   Inserted device layer "VK_LAYER_KHRONOS_validation" (<scratch-root>/work/heap-validation-4620/layer-root/usr/lib/x86_64-linux-gnu/libVkLayer_khronos_validation.so)
+22203.952:00f4:0160:err:vkd3d-proton:vkd3d_debug_messenger_callback: VUID-VkBufferUsageFlags2CreateInfo-usage-parameter: vkGetDeviceBufferMemoryRequirements(): pInfo->pCreateInfo->pNext<VkBufferUsageFlags2CreateInfo>.usage has VkBufferUsageFlagBits2 values (VK_BUFFER_USAGE_2_TRANSFER_SRC_BIT|VK_BUFFER_USAGE_2_TRANSFER_DST_BIT|VK_BUFFER_USAGE_2_UNIFORM_TEXEL_BUFFER_BIT|VK_BUFFER_USAGE_2_STORAGE_TEXEL_BUFFER_BIT|VK_BUFFER_USAGE_2_UNIFORM_BUFFER_BIT|VK_BUFFER_USAGE_2_STORAGE_BUFFER_BIT|VK_BUFFER_USAGE_2_INDEX_BUFFER_BIT|VK_BUFFER_USAGE_2_VERTEX_BUFFER_BIT|VK_BUFFER_USAGE_2_INDIRECT_BUFFER_BIT|VK_BUFFER_USAGE_2_CONDITIONAL_RENDERING_BIT_EXT|VK_BUFFER_USAGE_2_TRANSFORM_FEEDBACK_BUFFER_BIT_EXT|VK_BUFFER_USAGE_2_TRANSFORM_FEEDBACK_COUNTER_BUFFER_BIT_EXT|VK_BUFFER_USAGE_2_SHADER_DEVICE_ADDRESS_BIT|VK_BUFFER_USAGE_2_MEMORY_DECOMPRESSION_BIT_EXT) that requires the extensions VK_EXT_memory_decompression.
+DEVICE 10de:2d59 software=false
+22203.976:00f4:0160:err:vkd3d-proton:vkd3d_debug_messenger_callback: VUID-VkBufferUsageFlags2CreateInfo-usage-parameter: vkCreateBuffer(): pCreateInfo->pNext<VkBufferUsageFlags2CreateInfo>.usage has VkBufferUsageFlagBits2 values (VK_BUFFER_USAGE_2_TRANSFER_SRC_BIT|VK_BUFFER_USAGE_2_TRANSFER_DST_BIT|VK_BUFFER_USAGE_2_UNIFORM_TEXEL_BUFFER_BIT|VK_BUFFER_USAGE_2_STORAGE_TEXEL_BUFFER_BIT|VK_BUFFER_USAGE_2_UNIFORM_BUFFER_BIT|VK_BUFFER_USAGE_2_STORAGE_BUFFER_BIT|VK_BUFFER_USAGE_2_INDEX_BUFFER_BIT|VK_BUFFER_USAGE_2_VERTEX_BUFFER_BIT|VK_BUFFER_USAGE_2_INDIRECT_BUFFER_BIT|VK_BUFFER_USAGE_2_CONDITIONAL_RENDERING_BIT_EXT|VK_BUFFER_USAGE_2_SHADER_BINDING_TABLE_BIT_KHR|VK_BUFFER_USAGE_2_TRANSFORM_FEEDBACK_BUFFER_BIT_EXT|VK_BUFFER_USAGE_2_TRANSFORM_FEEDBACK_COUNTER_BUFFER_BIT_EXT|VK_BUFFER_USAGE_2_SHADER_DEVICE_ADDRESS_BIT|VK_BUFFER_USAGE_2_ACCELERATION_STRUCTURE_BUILD_INPUT_READ_ONLY_BIT_KHR|VK_BUFFER_USAGE_2_ACCELERATION_STRUCTURE_STORAGE_BIT_KHR|VK_BUFFER_USAGE_2_MEMORY_DECOMPRESSION_BIT_EXT) that requires the extensions VK_EXT_memory_decompression.
+HEAP attempt=1 kind=0 bytes=134217728 source=driver hr=0x00000000 object=true
+CALL existing_heap_fit elapsed_us=1869 present=true injected=0 driver=1
+PLACED_BEGIN bytes=65536
+PLACED_END bytes=65536
+CALL real_placed_buffer elapsed_us=1919 present=true injected=0 driver=1
+TEARDOWN released=1 held=0
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 487 filtered out; finished in 0.84s
+
+[marked/nvidia/fixed/layer/healthy_placed_buffer_control.log]
+warn:  OpenXR: Unable to get required Vulkan instance extensions size
+[Vulkan Loader] WARNING | LAYER: env var 'VK_INSTANCE_LAYERS' defined and adding layers "VK_LAYER_KHRONOS_validation"
+[Vulkan Loader] WARNING | LAYER: env var 'VK_INSTANCE_LAYERS' defined and adding layers "VK_LAYER_KHRONOS_validation"
+[Vulkan Loader] INFO | LAYER:   Insert instance layer "VK_LAYER_KHRONOS_validation" (<scratch-root>/work/heap-validation-4620/layer-root/usr/lib/x86_64-linux-gnu/libVkLayer_khronos_validation.so)
+[Vulkan Loader] WARNING | LAYER: env var 'VK_INSTANCE_LAYERS' defined and adding layers "VK_LAYER_KHRONOS_validation"
+[Vulkan Loader] WARNING | LAYER: env var 'VK_INSTANCE_LAYERS' defined and adding layers "VK_LAYER_KHRONOS_validation"
+[Vulkan Loader] INFO | LAYER:   Insert instance layer "VK_LAYER_KHRONOS_validation" (<scratch-root>/work/heap-validation-4620/layer-root/usr/lib/x86_64-linux-gnu/libVkLayer_khronos_validation.so)
+info:  Found device: NVIDIA GeForce RTX 5060 Laptop GPU (NVIDIA 580.178.4)
+warn:  OpenXR: Unable to get required Vulkan Device extensions size
+22204.493:0178:01c4:info:vkd3d-proton:vkd3d_instance_init: vkd3d-proton - build: 020fc9441762f67+ (v3.1-102-g020fc9441-GE-Proton(dirty)+).
+[Vulkan Loader] WARNING | LAYER: env var 'VK_INSTANCE_LAYERS' defined and adding layers "VK_LAYER_KHRONOS_validation"
+[Vulkan Loader] WARNING | LAYER: env var 'VK_INSTANCE_LAYERS' defined and adding layers "VK_LAYER_KHRONOS_validation"
+[Vulkan Loader] INFO | LAYER:   Insert instance layer "VK_LAYER_KHRONOS_validation" (<scratch-root>/work/heap-validation-4620/layer-root/usr/lib/x86_64-linux-gnu/libVkLayer_khronos_validation.so)
+22204.500:0178:01c4:info:vkd3d-proton:vkd3d_init_debug_messenger_callback: Validation layers seem to be loaded correctly.
+[Vulkan Loader] INFO | LAYER:   Inserted device layer "VK_LAYER_KHRONOS_validation" (<scratch-root>/work/heap-validation-4620/layer-root/usr/lib/x86_64-linux-gnu/libVkLayer_khronos_validation.so)
+22205.093:0178:01c4:err:vkd3d-proton:vkd3d_debug_messenger_callback: VUID-VkBufferUsageFlags2CreateInfo-usage-parameter: vkGetDeviceBufferMemoryRequirements(): pInfo->pCreateInfo->pNext<VkBufferUsageFlags2CreateInfo>.usage has VkBufferUsageFlagBits2 values (VK_BUFFER_USAGE_2_TRANSFER_SRC_BIT|VK_BUFFER_USAGE_2_TRANSFER_DST_BIT|VK_BUFFER_USAGE_2_UNIFORM_TEXEL_BUFFER_BIT|VK_BUFFER_USAGE_2_STORAGE_TEXEL_BUFFER_BIT|VK_BUFFER_USAGE_2_UNIFORM_BUFFER_BIT|VK_BUFFER_USAGE_2_STORAGE_BUFFER_BIT|VK_BUFFER_USAGE_2_INDEX_BUFFER_BIT|VK_BUFFER_USAGE_2_VERTEX_BUFFER_BIT|VK_BUFFER_USAGE_2_INDIRECT_BUFFER_BIT|VK_BUFFER_USAGE_2_CONDITIONAL_RENDERING_BIT_EXT|VK_BUFFER_USAGE_2_TRANSFORM_FEEDBACK_BUFFER_BIT_EXT|VK_BUFFER_USAGE_2_TRANSFORM_FEEDBACK_COUNTER_BUFFER_BIT_EXT|VK_BUFFER_USAGE_2_SHADER_DEVICE_ADDRESS_BIT|VK_BUFFER_USAGE_2_MEMORY_DECOMPRESSION_BIT_EXT) that requires the extensions VK_EXT_memory_decompression.
+DEVICE 10de:2d59 software=false
+22205.101:0178:01c4:err:vkd3d-proton:vkd3d_debug_messenger_callback: VUID-VkBufferUsageFlags2CreateInfo-usage-parameter: vkCreateBuffer(): pCreateInfo->pNext<VkBufferUsageFlags2CreateInfo>.usage has VkBufferUsageFlagBits2 values (VK_BUFFER_USAGE_2_TRANSFER_SRC_BIT|VK_BUFFER_USAGE_2_TRANSFER_DST_BIT|VK_BUFFER_USAGE_2_UNIFORM_TEXEL_BUFFER_BIT|VK_BUFFER_USAGE_2_STORAGE_TEXEL_BUFFER_BIT|VK_BUFFER_USAGE_2_UNIFORM_BUFFER_BIT|VK_BUFFER_USAGE_2_STORAGE_BUFFER_BIT|VK_BUFFER_USAGE_2_INDEX_BUFFER_BIT|VK_BUFFER_USAGE_2_VERTEX_BUFFER_BIT|VK_BUFFER_USAGE_2_INDIRECT_BUFFER_BIT|VK_BUFFER_USAGE_2_CONDITIONAL_RENDERING_BIT_EXT|VK_BUFFER_USAGE_2_SHADER_BINDING_TABLE_BIT_KHR|VK_BUFFER_USAGE_2_TRANSFORM_FEEDBACK_BUFFER_BIT_EXT|VK_BUFFER_USAGE_2_TRANSFORM_FEEDBACK_COUNTER_BUFFER_BIT_EXT|VK_BUFFER_USAGE_2_SHADER_DEVICE_ADDRESS_BIT|VK_BUFFER_USAGE_2_ACCELERATION_STRUCTURE_BUILD_INPUT_READ_ONLY_BIT_KHR|VK_BUFFER_USAGE_2_ACCELERATION_STRUCTURE_STORAGE_BIT_KHR|VK_BUFFER_USAGE_2_MEMORY_DECOMPRESSION_BIT_EXT) that requires the extensions VK_EXT_memory_decompression.
+HEAP attempt=1 kind=0 bytes=134217728 source=driver hr=0x00000000 object=true
+CALL existing_heap_fit elapsed_us=2033 present=true injected=0 driver=1
+PLACED_BEGIN bytes=65536
+PLACED_END bytes=65536
+CALL real_placed_buffer elapsed_us=2083 present=true injected=0 driver=1
+TEARDOWN released=1 held=0
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 490 filtered out; finished in 0.83s
+
+[marked/nvidia/fixed/layer/injected_transient_oom_then_retry.log]
+warn:  OpenXR: Unable to get required Vulkan instance extensions size
+[Vulkan Loader] WARNING | LAYER: env var 'VK_INSTANCE_LAYERS' defined and adding layers "VK_LAYER_KHRONOS_validation"
+[Vulkan Loader] WARNING | LAYER: env var 'VK_INSTANCE_LAYERS' defined and adding layers "VK_LAYER_KHRONOS_validation"
+[Vulkan Loader] INFO | LAYER:   Insert instance layer "VK_LAYER_KHRONOS_validation" (<scratch-root>/work/heap-validation-4620/layer-root/usr/lib/x86_64-linux-gnu/libVkLayer_khronos_validation.so)
+[Vulkan Loader] WARNING | LAYER: env var 'VK_INSTANCE_LAYERS' defined and adding layers "VK_LAYER_KHRONOS_validation"
+[Vulkan Loader] WARNING | LAYER: env var 'VK_INSTANCE_LAYERS' defined and adding layers "VK_LAYER_KHRONOS_validation"
+[Vulkan Loader] INFO | LAYER:   Insert instance layer "VK_LAYER_KHRONOS_validation" (<scratch-root>/work/heap-validation-4620/layer-root/usr/lib/x86_64-linux-gnu/libVkLayer_khronos_validation.so)
+info:  Found device: NVIDIA GeForce RTX 5060 Laptop GPU (NVIDIA 580.178.4)
+warn:  OpenXR: Unable to get required Vulkan Device extensions size
+22205.574:01d8:023c:info:vkd3d-proton:vkd3d_instance_init: vkd3d-proton - build: 020fc9441762f67+ (v3.1-102-g020fc9441-GE-Proton(dirty)+).
+[Vulkan Loader] WARNING | LAYER: env var 'VK_INSTANCE_LAYERS' defined and adding layers "VK_LAYER_KHRONOS_validation"
+[Vulkan Loader] WARNING | LAYER: env var 'VK_INSTANCE_LAYERS' defined and adding layers "VK_LAYER_KHRONOS_validation"
+[Vulkan Loader] INFO | LAYER:   Insert instance layer "VK_LAYER_KHRONOS_validation" (<scratch-root>/work/heap-validation-4620/layer-root/usr/lib/x86_64-linux-gnu/libVkLayer_khronos_validation.so)
+22205.581:01d8:023c:info:vkd3d-proton:vkd3d_init_debug_messenger_callback: Validation layers seem to be loaded correctly.
+[Vulkan Loader] INFO | LAYER:   Inserted device layer "VK_LAYER_KHRONOS_validation" (<scratch-root>/work/heap-validation-4620/layer-root/usr/lib/x86_64-linux-gnu/libVkLayer_khronos_validation.so)
+22206.088:01d8:023c:err:vkd3d-proton:vkd3d_debug_messenger_callback: VUID-VkBufferUsageFlags2CreateInfo-usage-parameter: vkGetDeviceBufferMemoryRequirements(): pInfo->pCreateInfo->pNext<VkBufferUsageFlags2CreateInfo>.usage has VkBufferUsageFlagBits2 values (VK_BUFFER_USAGE_2_TRANSFER_SRC_BIT|VK_BUFFER_USAGE_2_TRANSFER_DST_BIT|VK_BUFFER_USAGE_2_UNIFORM_TEXEL_BUFFER_BIT|VK_BUFFER_USAGE_2_STORAGE_TEXEL_BUFFER_BIT|VK_BUFFER_USAGE_2_UNIFORM_BUFFER_BIT|VK_BUFFER_USAGE_2_STORAGE_BUFFER_BIT|VK_BUFFER_USAGE_2_INDEX_BUFFER_BIT|VK_BUFFER_USAGE_2_VERTEX_BUFFER_BIT|VK_BUFFER_USAGE_2_INDIRECT_BUFFER_BIT|VK_BUFFER_USAGE_2_CONDITIONAL_RENDERING_BIT_EXT|VK_BUFFER_USAGE_2_TRANSFORM_FEEDBACK_BUFFER_BIT_EXT|VK_BUFFER_USAGE_2_TRANSFORM_FEEDBACK_COUNTER_BUFFER_BIT_EXT|VK_BUFFER_USAGE_2_SHADER_DEVICE_ADDRESS_BIT|VK_BUFFER_USAGE_2_MEMORY_DECOMPRESSION_BIT_EXT) that requires the extensions VK_EXT_memory_decompression.
+DEVICE 10de:2d59 software=false
+HEAP attempt=1 kind=0 bytes=134217728 source=injected hr=0x8007000e
+CALL initial_oom elapsed_us=61 present=false injected=1 driver=0
+CALL immediate_card_retry elapsed_us=98 present=false injected=1 driver=0
+HEAP attempt=2 kind=1 bytes=134217728 source=injected hr=0x887a0004
+CALL first_other_kind elapsed_us=158 present=false injected=2 driver=0
+22207.197:01d8:023c:err:vkd3d-proton:vkd3d_debug_messenger_callback: VUID-VkBufferUsageFlags2CreateInfo-usage-parameter: vkCreateBuffer(): pCreateInfo->pNext<VkBufferUsageFlags2CreateInfo>.usage has VkBufferUsageFlagBits2 values (VK_BUFFER_USAGE_2_TRANSFER_SRC_BIT|VK_BUFFER_USAGE_2_TRANSFER_DST_BIT|VK_BUFFER_USAGE_2_UNIFORM_TEXEL_BUFFER_BIT|VK_BUFFER_USAGE_2_STORAGE_TEXEL_BUFFER_BIT|VK_BUFFER_USAGE_2_UNIFORM_BUFFER_BIT|VK_BUFFER_USAGE_2_STORAGE_BUFFER_BIT|VK_BUFFER_USAGE_2_INDEX_BUFFER_BIT|VK_BUFFER_USAGE_2_VERTEX_BUFFER_BIT|VK_BUFFER_USAGE_2_INDIRECT_BUFFER_BIT|VK_BUFFER_USAGE_2_CONDITIONAL_RENDERING_BIT_EXT|VK_BUFFER_USAGE_2_SHADER_BINDING_TABLE_BIT_KHR|VK_BUFFER_USAGE_2_TRANSFORM_FEEDBACK_BUFFER_BIT_EXT|VK_BUFFER_USAGE_2_TRANSFORM_FEEDBACK_COUNTER_BUFFER_BIT_EXT|VK_BUFFER_USAGE_2_SHADER_DEVICE_ADDRESS_BIT|VK_BUFFER_USAGE_2_ACCELERATION_STRUCTURE_BUILD_INPUT_READ_ONLY_BIT_KHR|VK_BUFFER_USAGE_2_ACCELERATION_STRUCTURE_STORAGE_BIT_KHR|VK_BUFFER_USAGE_2_MEMORY_DECOMPRESSION_BIT_EXT) that requires the extensions VK_EXT_memory_decompression.
+HEAP attempt=3 kind=0 bytes=134217728 source=driver hr=0x00000000 object=true
+CALL eligible_card_retry elapsed_us=1103149 present=true injected=2 driver=1
+CALL eligible_other_kind_retry elapsed_us=1103184 present=false injected=2 driver=1
+CALL existing_heap_fit elapsed_us=1103211 present=true injected=2 driver=1
+PLACED_BEGIN bytes=65536
+PLACED_END bytes=65536
+CALL real_placed_buffer elapsed_us=1103284 present=true injected=2 driver=1
+TEARDOWN released=1 held=0
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 490 filtered out; finished in 1.84s
+
+[marked/radeon/baseline/layer/healthy_placed_buffer_control.log]
+[Vulkan Loader] WARNING | LAYER: env var 'VK_INSTANCE_LAYERS' defined and adding layers "VK_LAYER_KHRONOS_validation"
+[Vulkan Loader] WARNING | LAYER: env var 'VK_INSTANCE_LAYERS' defined and adding layers "VK_LAYER_KHRONOS_validation"
+[Vulkan Loader] INFO | LAYER:   Insert instance layer "VK_LAYER_KHRONOS_validation" (<scratch-root>/work/heap-validation-4620/layer-root/usr/lib/x86_64-linux-gnu/libVkLayer_khronos_validation.so)
+warn:  OpenXR: Unable to get required Vulkan instance extensions size
+[Vulkan Loader] WARNING | LAYER: env var 'VK_INSTANCE_LAYERS' defined and adding layers "VK_LAYER_KHRONOS_validation"
+[Vulkan Loader] WARNING | LAYER: env var 'VK_INSTANCE_LAYERS' defined and adding layers "VK_LAYER_KHRONOS_validation"
+[Vulkan Loader] INFO | LAYER:   Insert instance layer "VK_LAYER_KHRONOS_validation" (<scratch-root>/work/heap-validation-4620/layer-root/usr/lib/x86_64-linux-gnu/libVkLayer_khronos_validation.so)
+Validation Error: [ VUID-VkPhysicalDeviceProperties2-pNext-pNext ] | MessageID = 0xdd73dbcf
+vkGetPhysicalDeviceProperties2KHR(): pProperties->pNext chain includes a structure with unknown VkStructureType (1000573001).
+pNext -> [VkPhysicalDeviceMaintenance10PropertiesKHR] -> [VkPhysicalDeviceMaintenance9PropertiesKHR] -> [VkPhysicalDeviceMaintenance6Properties] -> [VkPhysicalDeviceMaintenance5Properties] -> [Unknown VkStructureType 1000573001] -> [VkPhysicalDeviceVertexAttributeDivisorPropertiesEXT] -> [VkPhysicalDeviceTransformFeedbackPropertiesEXT] -> [VkPhysicalDeviceSampleLocationsPropertiesEXT] -> [VkPhysicalDeviceRobustness2PropertiesKHR] -> [VkPhysicalDeviceMultiDrawPropertiesEXT] -> [VkPhysicalDeviceLineRasterizationProperties] -> [VkPhysicalDeviceGraphicsPipelineLibraryPropertiesEXT] -> [VkPhysicalDeviceExtendedDynamicState3PropertiesEXT] -> [VkPhysicalDeviceDescriptorHeapPropertiesEXT] -> [VkPhysicalDeviceDescriptorBufferPropertiesEXT] -> [VkPhysicalDeviceCustomBorderColorPropertiesEXT] -> [VkPhysicalDeviceConservativeRasterizationPropertiesEXT] -> [VkPhysicalDeviceVulkan13Properties] -> [VkPhysicalDeviceVulkan12Properties] -> [VkPhysicalDeviceVulkan11Properties]
+[Vulkan Loader] WARNING | LAYER: env var 'VK_INSTANCE_LAYERS' defined and adding layers "VK_LAYER_KHRONOS_validation"
+[Vulkan Loader] WARNING | LAYER: env var 'VK_INSTANCE_LAYERS' defined and adding layers "VK_LAYER_KHRONOS_validation"
+[Vulkan Loader] INFO | LAYER:   Insert instance layer "VK_LAYER_KHRONOS_validation" (<scratch-root>/work/heap-validation-4620/layer-root/usr/lib/x86_64-linux-gnu/libVkLayer_khronos_validation.so)
+info:  Found device: AMD Ryzen 9 9955HX 16-Core Processor (RADV RAPHAEL_MENDOCINO) (radv 26.2.4)
+warn:  OpenXR: Unable to get required Vulkan Device extensions size
+22200.019:00f8:0188:info:vkd3d-proton:vkd3d_instance_init: vkd3d-proton - build: 020fc9441762f67+ (v3.1-102-g020fc9441-GE-Proton(dirty)+).
+[Vulkan Loader] WARNING | LAYER: env var 'VK_INSTANCE_LAYERS' defined and adding layers "VK_LAYER_KHRONOS_validation"
+[Vulkan Loader] WARNING | LAYER: env var 'VK_INSTANCE_LAYERS' defined and adding layers "VK_LAYER_KHRONOS_validation"
+[Vulkan Loader] INFO | LAYER:   Insert instance layer "VK_LAYER_KHRONOS_validation" (<scratch-root>/work/heap-validation-4620/layer-root/usr/lib/x86_64-linux-gnu/libVkLayer_khronos_validation.so)
+22200.022:00f8:0188:info:vkd3d-proton:vkd3d_init_debug_messenger_callback: Validation layers seem to be loaded correctly.
+[Vulkan Loader] INFO | LAYER:   Inserted device layer "VK_LAYER_KHRONOS_validation" (<scratch-root>/work/heap-validation-4620/layer-root/usr/lib/x86_64-linux-gnu/libVkLayer_khronos_validation.so)
+DEVICE 1002:13c0 software=false
+HEAP attempt=1 kind=0 bytes=134217728 source=driver hr=0x00000000 object=true
+CALL existing_heap_fit elapsed_us=265 present=true injected=0 driver=1
+PLACED_BEGIN bytes=65536
+PLACED_END bytes=65536
+CALL real_placed_buffer elapsed_us=305 present=true injected=0 driver=1
+TEARDOWN released=1 held=0
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 487 filtered out; finished in 0.15s
+
+[marked/radeon/fixed/layer/healthy_placed_buffer_control.log]
+[Vulkan Loader] WARNING | LAYER: env var 'VK_INSTANCE_LAYERS' defined and adding layers "VK_LAYER_KHRONOS_validation"
+[Vulkan Loader] WARNING | LAYER: env var 'VK_INSTANCE_LAYERS' defined and adding layers "VK_LAYER_KHRONOS_validation"
+[Vulkan Loader] INFO | LAYER:   Insert instance layer "VK_LAYER_KHRONOS_validation" (<scratch-root>/work/heap-validation-4620/layer-root/usr/lib/x86_64-linux-gnu/libVkLayer_khronos_validation.so)
+warn:  OpenXR: Unable to get required Vulkan instance extensions size
+[Vulkan Loader] WARNING | LAYER: env var 'VK_INSTANCE_LAYERS' defined and adding layers "VK_LAYER_KHRONOS_validation"
+[Vulkan Loader] WARNING | LAYER: env var 'VK_INSTANCE_LAYERS' defined and adding layers "VK_LAYER_KHRONOS_validation"
+[Vulkan Loader] INFO | LAYER:   Insert instance layer "VK_LAYER_KHRONOS_validation" (<scratch-root>/work/heap-validation-4620/layer-root/usr/lib/x86_64-linux-gnu/libVkLayer_khronos_validation.so)
+Validation Error: [ VUID-VkPhysicalDeviceProperties2-pNext-pNext ] | MessageID = 0xdd73dbcf
+vkGetPhysicalDeviceProperties2KHR(): pProperties->pNext chain includes a structure with unknown VkStructureType (1000573001).
+pNext -> [VkPhysicalDeviceMaintenance10PropertiesKHR] -> [VkPhysicalDeviceMaintenance9PropertiesKHR] -> [VkPhysicalDeviceMaintenance6Properties] -> [VkPhysicalDeviceMaintenance5Properties] -> [Unknown VkStructureType 1000573001] -> [VkPhysicalDeviceVertexAttributeDivisorPropertiesEXT] -> [VkPhysicalDeviceTransformFeedbackPropertiesEXT] -> [VkPhysicalDeviceSampleLocationsPropertiesEXT] -> [VkPhysicalDeviceRobustness2PropertiesKHR] -> [VkPhysicalDeviceMultiDrawPropertiesEXT] -> [VkPhysicalDeviceLineRasterizationProperties] -> [VkPhysicalDeviceGraphicsPipelineLibraryPropertiesEXT] -> [VkPhysicalDeviceExtendedDynamicState3PropertiesEXT] -> [VkPhysicalDeviceDescriptorHeapPropertiesEXT] -> [VkPhysicalDeviceDescriptorBufferPropertiesEXT] -> [VkPhysicalDeviceCustomBorderColorPropertiesEXT] -> [VkPhysicalDeviceConservativeRasterizationPropertiesEXT] -> [VkPhysicalDeviceVulkan13Properties] -> [VkPhysicalDeviceVulkan12Properties] -> [VkPhysicalDeviceVulkan11Properties]
+[Vulkan Loader] WARNING | LAYER: env var 'VK_INSTANCE_LAYERS' defined and adding layers "VK_LAYER_KHRONOS_validation"
+[Vulkan Loader] WARNING | LAYER: env var 'VK_INSTANCE_LAYERS' defined and adding layers "VK_LAYER_KHRONOS_validation"
+[Vulkan Loader] INFO | LAYER:   Insert instance layer "VK_LAYER_KHRONOS_validation" (<scratch-root>/work/heap-validation-4620/layer-root/usr/lib/x86_64-linux-gnu/libVkLayer_khronos_validation.so)
+info:  Found device: AMD Ryzen 9 9955HX 16-Core Processor (RADV RAPHAEL_MENDOCINO) (radv 26.2.4)
+warn:  OpenXR: Unable to get required Vulkan Device extensions size
+22200.909:00f4:0160:info:vkd3d-proton:vkd3d_instance_init: vkd3d-proton - build: 020fc9441762f67+ (v3.1-102-g020fc9441-GE-Proton(dirty)+).
+[Vulkan Loader] WARNING | LAYER: env var 'VK_INSTANCE_LAYERS' defined and adding layers "VK_LAYER_KHRONOS_validation"
+[Vulkan Loader] WARNING | LAYER: env var 'VK_INSTANCE_LAYERS' defined and adding layers "VK_LAYER_KHRONOS_validation"
+[Vulkan Loader] INFO | LAYER:   Insert instance layer "VK_LAYER_KHRONOS_validation" (<scratch-root>/work/heap-validation-4620/layer-root/usr/lib/x86_64-linux-gnu/libVkLayer_khronos_validation.so)
+22200.914:00f4:0160:info:vkd3d-proton:vkd3d_init_debug_messenger_callback: Validation layers seem to be loaded correctly.
+[Vulkan Loader] INFO | LAYER:   Inserted device layer "VK_LAYER_KHRONOS_validation" (<scratch-root>/work/heap-validation-4620/layer-root/usr/lib/x86_64-linux-gnu/libVkLayer_khronos_validation.so)
+DEVICE 1002:13c0 software=false
+HEAP attempt=1 kind=0 bytes=134217728 source=driver hr=0x00000000 object=true
+CALL existing_heap_fit elapsed_us=212 present=true injected=0 driver=1
+PLACED_BEGIN bytes=65536
+PLACED_END bytes=65536
+CALL real_placed_buffer elapsed_us=247 present=true injected=0 driver=1
+TEARDOWN released=1 held=0
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 490 filtered out; finished in 0.12s
+
+[marked/radeon/fixed/layer/injected_transient_oom_then_retry.log]
+warn:  OpenXR: Unable to get required Vulkan instance extensions size
+[Vulkan Loader] WARNING | LAYER: env var 'VK_INSTANCE_LAYERS' defined and adding layers "VK_LAYER_KHRONOS_validation"
+[Vulkan Loader] WARNING | LAYER: env var 'VK_INSTANCE_LAYERS' defined and adding layers "VK_LAYER_KHRONOS_validation"
+[Vulkan Loader] INFO | LAYER:   Insert instance layer "VK_LAYER_KHRONOS_validation" (<scratch-root>/work/heap-validation-4620/layer-root/usr/lib/x86_64-linux-gnu/libVkLayer_khronos_validation.so)
+Validation Error: [ VUID-VkPhysicalDeviceProperties2-pNext-pNext ] | MessageID = 0xdd73dbcf
+vkGetPhysicalDeviceProperties2KHR(): pProperties->pNext chain includes a structure with unknown VkStructureType (1000573001).
+pNext -> [VkPhysicalDeviceMaintenance10PropertiesKHR] -> [VkPhysicalDeviceMaintenance9PropertiesKHR] -> [VkPhysicalDeviceMaintenance6Properties] -> [VkPhysicalDeviceMaintenance5Properties] -> [Unknown VkStructureType 1000573001] -> [VkPhysicalDeviceVertexAttributeDivisorPropertiesEXT] -> [VkPhysicalDeviceTransformFeedbackPropertiesEXT] -> [VkPhysicalDeviceSampleLocationsPropertiesEXT] -> [VkPhysicalDeviceRobustness2PropertiesKHR] -> [VkPhysicalDeviceMultiDrawPropertiesEXT] -> [VkPhysicalDeviceLineRasterizationProperties] -> [VkPhysicalDeviceGraphicsPipelineLibraryPropertiesEXT] -> [VkPhysicalDeviceExtendedDynamicState3PropertiesEXT] -> [VkPhysicalDeviceDescriptorHeapPropertiesEXT] -> [VkPhysicalDeviceDescriptorBufferPropertiesEXT] -> [VkPhysicalDeviceCustomBorderColorPropertiesEXT] -> [VkPhysicalDeviceConservativeRasterizationPropertiesEXT] -> [VkPhysicalDeviceVulkan13Properties] -> [VkPhysicalDeviceVulkan12Properties] -> [VkPhysicalDeviceVulkan11Properties]
+[Vulkan Loader] WARNING | LAYER: env var 'VK_INSTANCE_LAYERS' defined and adding layers "VK_LAYER_KHRONOS_validation"
+[Vulkan Loader] WARNING | LAYER: env var 'VK_INSTANCE_LAYERS' defined and adding layers "VK_LAYER_KHRONOS_validation"
+[Vulkan Loader] INFO | LAYER:   Insert instance layer "VK_LAYER_KHRONOS_validation" (<scratch-root>/work/heap-validation-4620/layer-root/usr/lib/x86_64-linux-gnu/libVkLayer_khronos_validation.so)
+info:  Found device: AMD Ryzen 9 9955HX 16-Core Processor (RADV RAPHAEL_MENDOCINO) (radv 26.2.4)
+warn:  OpenXR: Unable to get required Vulkan Device extensions size
+22201.265:0178:01c4:info:vkd3d-proton:vkd3d_instance_init: vkd3d-proton - build: 020fc9441762f67+ (v3.1-102-g020fc9441-GE-Proton(dirty)+).
+[Vulkan Loader] WARNING | LAYER: env var 'VK_INSTANCE_LAYERS' defined and adding layers "VK_LAYER_KHRONOS_validation"
+[Vulkan Loader] WARNING | LAYER: env var 'VK_INSTANCE_LAYERS' defined and adding layers "VK_LAYER_KHRONOS_validation"
+[Vulkan Loader] INFO | LAYER:   Insert instance layer "VK_LAYER_KHRONOS_validation" (<scratch-root>/work/heap-validation-4620/layer-root/usr/lib/x86_64-linux-gnu/libVkLayer_khronos_validation.so)
+22201.269:0178:01c4:info:vkd3d-proton:vkd3d_init_debug_messenger_callback: Validation layers seem to be loaded correctly.
+[Vulkan Loader] INFO | LAYER:   Inserted device layer "VK_LAYER_KHRONOS_validation" (<scratch-root>/work/heap-validation-4620/layer-root/usr/lib/x86_64-linux-gnu/libVkLayer_khronos_validation.so)
+DEVICE 1002:13c0 software=false
+HEAP attempt=1 kind=0 bytes=134217728 source=injected hr=0x8007000e
+CALL initial_oom elapsed_us=24 present=false injected=1 driver=0
+CALL immediate_card_retry elapsed_us=34 present=false injected=1 driver=0
+HEAP attempt=2 kind=1 bytes=134217728 source=injected hr=0x887a0004
+CALL first_other_kind elapsed_us=46 present=false injected=2 driver=0
+HEAP attempt=3 kind=0 bytes=134217728 source=driver hr=0x00000000 object=true
+CALL eligible_card_retry elapsed_us=1101081 present=true injected=2 driver=1
+CALL eligible_other_kind_retry elapsed_us=1101098 present=false injected=2 driver=1
+CALL existing_heap_fit elapsed_us=1101121 present=true injected=2 driver=1
+PLACED_BEGIN bytes=65536
+PLACED_END bytes=65536
+CALL real_placed_buffer elapsed_us=1101164 present=true injected=2 driver=1
+TEARDOWN released=1 held=0
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 490 filtered out; finished in 1.23s

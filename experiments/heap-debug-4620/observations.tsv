@@ -1,0 +1,17 @@
+dataset	adapter	variant	layer_mode	case	dxgi_adapter	instance_layer	device_layer	debug_sentinel	loader_warning	loader_error	openxr_warning	validation_info	validation_warning	validation_error	placed_validation	startup_vuids	fixture_vuids	placed_vuids	injected	native_heap	placed_bytes_marker	placed_success	released	passed
+original	nvidia	baseline	layer	existing_fit_survives_transient_oom	10de:2d59	1	1	present	6	0	2	0	0	2	0	VUID-VkBufferUsageFlags2CreateInfo-usage-parameter	VUID-VkBufferUsageFlags2CreateInfo-usage-parameter		1	1	0	0	1	1
+original	nvidia	baseline	layer	injected_transient_oom_then_retry	10de:2d59	1	1	present	10	0	2	0	0	1	0	VUID-VkBufferUsageFlags2CreateInfo-usage-parameter			2	0	0	0	0	1
+original	nvidia	fixed	layer	existing_fit_survives_transient_oom	10de:2d59	1	1	present	6	0	2	0	0	2	0	VUID-VkBufferUsageFlags2CreateInfo-usage-parameter	VUID-VkBufferUsageFlags2CreateInfo-usage-parameter		1	1	0	0	1	1
+original	nvidia	fixed	layer	injected_transient_oom_then_retry	10de:2d59	1	1	present	6	0	2	0	0	2	0	VUID-VkBufferUsageFlags2CreateInfo-usage-parameter	VUID-VkBufferUsageFlags2CreateInfo-usage-parameter		2	1	0	1	1	1
+original	radeon	baseline	layer	existing_fit_survives_transient_oom	1002:13c0	1	1	present	6	0	2	0	0	1	0	VUID-VkPhysicalDeviceProperties2-pNext-pNext			1	1	0	0	1	1
+original	radeon	baseline	layer	injected_transient_oom_then_retry	1002:13c0	1	1	present	8	0	2	1	0	1	0	VUID-VkPhysicalDeviceProperties2-pNext-pNext			2	0	0	0	0	1
+original	radeon	baseline	no-layer-control	existing_fit_survives_transient_oom	1002:13c0	0	0	absent	0	0	2	1	0	0	0				1	1	0	0	1	1
+original	radeon	baseline	no-layer-control	injected_transient_oom_then_retry	1002:13c0	0	0	absent	0	0	2	1	0	0	0				2	0	0	0	0	1
+original	radeon	fixed	layer	existing_fit_survives_transient_oom	1002:13c0	1	1	present	6	0	2	0	0	1	0	VUID-VkPhysicalDeviceProperties2-pNext-pNext			1	1	0	0	1	1
+original	radeon	fixed	layer	injected_transient_oom_then_retry	1002:13c0	1	1	present	8	0	2	0	0	1	0	VUID-VkPhysicalDeviceProperties2-pNext-pNext			2	1	0	1	1	1
+marked	nvidia	baseline	layer	healthy_placed_buffer_control	10de:2d59	1	1	present	8	0	2	0	0	2	0	VUID-VkBufferUsageFlags2CreateInfo-usage-parameter	VUID-VkBufferUsageFlags2CreateInfo-usage-parameter		0	1	65536	1	1	1
+marked	nvidia	fixed	layer	healthy_placed_buffer_control	10de:2d59	1	1	present	6	0	2	0	0	2	0	VUID-VkBufferUsageFlags2CreateInfo-usage-parameter	VUID-VkBufferUsageFlags2CreateInfo-usage-parameter		0	1	65536	1	1	1
+marked	nvidia	fixed	layer	injected_transient_oom_then_retry	10de:2d59	1	1	present	6	0	2	0	0	2	0	VUID-VkBufferUsageFlags2CreateInfo-usage-parameter	VUID-VkBufferUsageFlags2CreateInfo-usage-parameter		2	1	65536	1	1	1
+marked	radeon	baseline	layer	healthy_placed_buffer_control	1002:13c0	1	1	present	8	0	2	0	0	1	0	VUID-VkPhysicalDeviceProperties2-pNext-pNext			0	1	65536	1	1	1
+marked	radeon	fixed	layer	healthy_placed_buffer_control	1002:13c0	1	1	present	8	0	2	0	0	1	0	VUID-VkPhysicalDeviceProperties2-pNext-pNext			0	1	65536	1	1	1
+marked	radeon	fixed	layer	injected_transient_oom_then_retry	1002:13c0	1	1	present	6	0	2	0	0	1	0	VUID-VkPhysicalDeviceProperties2-pNext-pNext			2	1	65536	1	1	1

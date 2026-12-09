@@ -1,0 +1,13 @@
+variant	case	phase	adapter	scenario_native_heaps	scenario_injected_requests	scenario_placed_bytes	scenario_released_heaps	corruption	error	warning	info	message	unknown	stored	retrievable	denied	discarded	denied_total	discarded_total
+baseline	injected_transient_oom_then_retry	startup	1414:008c	0	2	0	0	0	0	0	0	0	0	0	0	9	0	9	0
+baseline	injected_transient_oom_then_retry	fixture	1414:008c	0	2	0	0	0	0	0	0	0	0	0	0	0	0	9	0
+baseline	existing_fit_survives_transient_oom	startup	1414:008c	1	1	0	1	0	0	0	0	0	0	0	0	9	0	9	0
+baseline	existing_fit_survives_transient_oom	fixture	1414:008c	1	1	0	1	0	0	0	4	0	0	4	4	0	0	9	0
+baseline	healthy_placed_buffer_control	startup	1414:008c	1	0	65536	1	0	0	0	0	0	0	0	0	9	0	9	0
+baseline	healthy_placed_buffer_control	fixture	1414:008c	1	0	65536	1	0	0	0	6	0	0	6	6	0	0	9	0
+fixed	injected_transient_oom_then_retry	startup	1414:008c	1	2	65536	1	0	0	0	0	0	0	0	0	9	0	9	0
+fixed	injected_transient_oom_then_retry	fixture	1414:008c	1	2	65536	1	0	0	0	6	0	0	6	6	0	0	9	0
+fixed	existing_fit_survives_transient_oom	startup	1414:008c	1	1	0	1	0	0	0	0	0	0	0	0	9	0	9	0
+fixed	existing_fit_survives_transient_oom	fixture	1414:008c	1	1	0	1	0	0	0	4	0	0	4	4	0	0	9	0
+fixed	healthy_placed_buffer_control	startup	1414:008c	1	0	65536	1	0	0	0	0	0	0	0	0	9	0	9	0
+fixed	healthy_placed_buffer_control	fixture	1414:008c	1	0	65536	1	0	0	0	6	0	0	6	6	0	0	9	0

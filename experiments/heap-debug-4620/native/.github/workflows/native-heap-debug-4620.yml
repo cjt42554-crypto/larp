@@ -1,0 +1,145 @@
+name: Native Windows WARP heap recovery with D3D12 Debug Layer
+
+on:
+  push:
+    branches:
+      - verification/windows-heap-debug-4620
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  warp:
+    name: WARP / MSVC / ${{ matrix.variant }}
+    runs-on: windows-2025
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - variant: baseline
+            repository: larpcity/larp
+            revision: fa29b64edab86746ee7b1dbbb99984b42e517077
+          - variant: fixed
+            repository: cjt42554-crypto/larp
+            revision: bcfdd6225f319fea79d94911047900a781e06d39
+    defaults:
+      run:
+        shell: pwsh
+    env:
+      CARGO_BUILD_JOBS: "2"
+      CARGO_PROFILE_TEST_DEBUG: "0"
+      HEAP_FAULT_VENDOR: "1414"
+      HEAP_FAULT_EXPECT: ${{ matrix.variant }}
+      HEAP_D3D12_DEBUG: "1"
+
+    steps:
+      - name: Check out the verification sources
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          path: verification
+          persist-credentials: false
+      - name: Check out the exact tested revision
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          repository: ${{ matrix.repository }}
+          ref: ${{ matrix.revision }}
+          path: larp
+          persist-credentials: false
+      - name: Copy the source and add the test-only hook
+        env:
+          EXPECTED_REVISION: ${{ matrix.revision }}
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $source = Join-Path $env:GITHUB_WORKSPACE 'larp'
+          $fixture = Join-Path $env:GITHUB_WORKSPACE 'verification/.github/verification/heap-debug-4620/prepare.py'
+          $checkout = Join-Path $env:RUNNER_TEMP 'heap-recovery-source'
+          $actual = (git -C $source rev-parse HEAD).Trim()
+          if ($LASTEXITCODE -ne 0 -or $actual -ne $env:EXPECTED_REVISION) { throw "Unexpected revision $actual" }
+          Write-Host "Revision $actual"
+          python -c "import sys; assert sys.version_info >= (3, 12)"
+          if ($LASTEXITCODE -ne 0) { throw 'Python 3.12 or newer is required' }
+          python $fixture $source $checkout --revision $actual
+          if ($LASTEXITCODE -ne 0) { throw 'Fixture preparation failed' }
+      - name: Build the MSVC test executable
+        working-directory: ${{ runner.temp }}/heap-recovery-source
+        run: |
+          rustc -vV
+          if ((rustc -vV | Out-String) -notmatch 'host: x86_64-pc-windows-msvc') { throw 'Expected native x64 MSVC Rust' }
+          cargo test --locked --target x86_64-pc-windows-msvc -p larp-gpu --lib --no-run
+          if ($LASTEXITCODE -ne 0) { throw 'Native MSVC build failed' }
+      - name: Inspect the system D3D12 debug DLL
+        run: |
+          $path = Join-Path $env:windir 'System32/d3d12SDKLayers.dll'
+          if (Test-Path -LiteralPath $path) {
+            $version = (Get-Item -LiteralPath $path).VersionInfo.FileVersion
+            Write-Host "System D3D12 debug DLL file version $version"
+          } else {
+            Write-Host 'System D3D12 debug DLL not present at the standard path'
+          }
+      - name: Run three separate processes on Microsoft WARP
+        working-directory: ${{ runner.temp }}/heap-recovery-source
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $scenarios = @(
+            'injected_transient_oom_then_retry',
+            'existing_fit_survives_transient_oom',
+            'healthy_placed_buffer_control'
+          )
+          $availability = @()
+          $incompleteStartup = @()
+          $counts = 'D3D12_DEBUG_COUNTS phase={0} corruption=0 error=0 warning=\d+ info=\d+ message=\d+ unknown=0 stored=(\d+) retrievable=\1 denied=(\d+) discarded=0\b'
+          foreach ($scenario in $scenarios) {
+            $test = "heaps::heap_recovery_fixture::$scenario"
+            Write-Host "Running $test"
+            $output = & cargo test --locked --target x86_64-pc-windows-msvc -p larp-gpu --lib $test -- --ignored --exact --nocapture --test-threads=1 2>&1
+            $exit = $LASTEXITCODE
+            $output | ForEach-Object { Write-Host $_ }
+            $text = $output | Out-String
+            if ($exit -ne 0 -or $text -notmatch 'test result: ok\. 1 passed; 0 failed') {
+              throw "$scenario failed or was not executed"
+            }
+            if ($text -notmatch 'DEVICE 1414:008c software=true') {
+              throw "$scenario did not use the Microsoft WARP software adapter"
+            }
+            if ($text -notmatch 'TEARDOWN released=\d+ held=0') {
+              throw "$scenario did not release the fixture heap"
+            }
+            $didPlace = $scenario -eq 'healthy_placed_buffer_control' -or
+              ($scenario -eq 'injected_transient_oom_then_retry' -and $env:HEAP_FAULT_EXPECT -eq 'fixed')
+            if ($didPlace -and ($text -notmatch 'PLACED_BEGIN bytes=65536' -or $text -notmatch 'PLACED_END bytes=65536')) {
+              throw "$scenario did not place the 64 KiB buffer"
+            }
+            if ($text -match 'D3D12_DEBUG_LAYER enabled') {
+              $availability += 'enabled'
+              $startup = [regex]::Match($text, ($counts -f 'startup'))
+              if (!$startup.Success) {
+                throw "$scenario has Debug Layer errors or incomplete InfoQueue retrieval during startup"
+              }
+              if ($startup.Groups[2].Value -ne '0') {
+                if ($text -match 'D3D12_DEBUG_FILTER phase=startup covers_warnings_and_errors=true\b') {
+                  Write-Host "$scenario startup default filter excluded $($startup.Groups[2].Value) INFO/MESSAGE entries"
+                } else {
+                  $incompleteStartup += $scenario
+                  Write-Warning "$scenario startup default filter excluded entries whose severity could not be verified"
+                }
+              }
+              $fixture = [regex]::Match($text, ($counts -f 'fixture'))
+              if (!$fixture.Success -or $fixture.Groups[2].Value -ne '0') {
+                throw "$scenario has Debug Layer errors or incomplete InfoQueue coverage during the fixture"
+              }
+            } elseif ($text -match 'D3D12_DEBUG_LAYER unavailable hr=0x([0-9a-f]{8})') {
+              $availability += "unavailable (0x$($Matches[1]))"
+              Write-Warning "$scenario passed without Debug Layer validation"
+            } else {
+              throw "$scenario did not report Debug Layer availability"
+            }
+          }
+          $coverage = @($availability | Select-Object -Unique)
+          if ($coverage.Count -ne 1) { throw 'Inconsistent Debug Layer state across WARP processes' }
+          "Windows WARP Debug Layer coverage: $($coverage[0])" | Add-Content -LiteralPath $env:GITHUB_STEP_SUMMARY
+          if ($incompleteStartup.Count -ne 0) {
+            "Startup InfoQueue coverage unverified: $($incompleteStartup -join ', ')" | Add-Content -LiteralPath $env:GITHUB_STEP_SUMMARY
+            throw 'The startup storage filter could hide diagnostics above INFO/MESSAGE'
+          }
