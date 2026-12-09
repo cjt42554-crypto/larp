@@ -11,12 +11,12 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - name: "2818 current-main AVX2 audio"
-            feature: avx2
-            sha: dfc5fdf103280ddc2d6784eb8f4fd6e5ecb0a781
-          - name: "4489 current-main fused half"
-            feature: half
-            sha: a557e21a4f34e14f40a1d75dbaa6e3c96ad8c4b9
+          - name: "4565 device-calibrated FP32 FMA"
+            feature: fma
+            sha: 2d024bc6e2d0391e7f0c959b6b25b77eeec68d92
+          - name: "4559 Classic Ctrl and radial driving integration"
+            feature: input
+            sha: a2fa2e32f0e8fe973db023c4f86c7c65c59fb483
     runs-on: windows-latest
     timeout-minutes: 40
     env:
@@ -35,23 +35,20 @@ jobs:
           if ((git rev-parse HEAD) -ne $env:EXPECTED_COMMIT) { throw "Unexpected checkout" }
           git log -1 --format="%H %s"
           rustc -Vv
-      - name: Confirm runtime AVX2 and run both SIMD tests
-        if: matrix.feature == 'avx2'
+      - name: Check the new FMA gate and emission tests
+        if: matrix.feature == 'fma'
         run: |
-          $file = Join-Path $env:RUNNER_TEMP 'check_avx2.rs'
-          $exe = Join-Path $env:RUNNER_TEMP 'check_avx2.exe'
-          'fn main() { let available = std::is_x86_feature_detected!("avx2"); println!("Available at runtime: avx2={available}"); assert!(available); }' | Set-Content -Encoding utf8 $file
-          rustc --edition 2024 -C target-cpu=x86-64 -o $exe $file
+          cargo test --locked -p larp-gpu --lib fma_classifier_checks_both_paths_and_only_enables_an_improvement
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-          & $exe
+          cargo test --locked -p larp-shader --lib precise
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-          foreach ($name in @('avx2_window_overlap_and_pcm_match_scalar','decoder_avx2_matches_scalar_end_to_end')) {
-              $test = 'xma::tests::' + $name
-              $output = cargo test --locked -p larp-formats --lib $test -- --exact --nocapture 2>&1
-              $code = $LASTEXITCODE
-              $output | ForEach-Object { Write-Output $_ }
-              if ($code -ne 0 -or !($output -match 'test result: ok[.] 1 passed; 0 failed')) { throw "Test did not run successfully: $name" }
-          }
+          cargo test --locked -p larp-gpu --lib a_host_float_mode_changes_the_translation_identity
+      - name: Exercise the merged input modules
+        if: matrix.feature == 'input'
+        run: |
+          cargo test --locked -p larp-hle --lib gameinput
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          cargo test --locked -p larp-hle --lib resolve_hud_state_handles_unknown_table_and_uninstalled_hook
       - name: Run workspace unit and documentation tests
         run: cargo test --locked --workspace
       - name: Check legacy PSO blob scoping
