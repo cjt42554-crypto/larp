@@ -1,0 +1,35 @@
+name: Structured guest MED3 readback on Microsoft WARP
+on:
+  push:
+    branches: [verification/windows-med3-structured-4612]
+permissions:
+  contents: read
+jobs:
+  warp:
+    if: github.repository == 'cjt42554-crypto/larp'
+    name: Native WARP ${{ matrix.role }}
+    runs-on: windows-latest
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - role: candidate
+            sha: d2a832c2823b5bc3e89e78c1a4511b95309e3ef5
+    env:
+      CARGO_TERM_COLOR: never
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          path: harness
+          persist-credentials: false
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          ref: ${{ matrix.sha }}
+          path: source
+          persist-credentials: false
+      - name: Translate guest MED3 and execute on native WARP
+        shell: pwsh
+        env:
+          MED3_PROBE_SHA: ${{ matrix.sha }}
+        run: ./harness/.github/verification/native-med3/run.ps1 source
