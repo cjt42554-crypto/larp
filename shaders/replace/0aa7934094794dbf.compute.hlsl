@@ -116,7 +116,8 @@ void main(uint3 group : SV_GroupID, uint thread : SV_GroupIndex) {
     uint workBase = entry.y * 8;
     for (uint round = 0; round < header.w; ++round) {
         AllMemoryBarrierWithGroupSync();
-        uint operations = round < streamRounds ? program[table + pc++] : 0;
+        uint operations = 0;
+        if (round < streamRounds) operations = program[table + pc++];
         if (thread == 0) sharedMaxOperations = 0;
         AllMemoryBarrierWithGroupSync();
         InterlockedMax(sharedMaxOperations, operations);
