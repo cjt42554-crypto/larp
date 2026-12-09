@@ -1,0 +1,31 @@
+name: Native Windows partitioned convolution comparison
+on:
+  push:
+    branches: [verification/windows-stream-dsp-2264]
+permissions:
+  contents: read
+jobs:
+  dsp:
+    name: Parent and PR stream output on MSVC
+    runs-on: windows-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          path: harness
+          persist-credentials: false
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          repository: larpcity/larp
+          ref: 13e71fe84009bd3fe9a8832f9b9776dd4b3195c4
+          path: parent
+          persist-credentials: false
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          repository: larpcity/larp
+          ref: e902f10e05d751ccb3b4eb511627593b0133a6d7
+          path: pr
+          persist-credentials: false
+      - name: Run the finite streaming test on each exact revision
+        shell: pwsh
+        run: ./harness/.github/verification/dsp2264/run.ps1

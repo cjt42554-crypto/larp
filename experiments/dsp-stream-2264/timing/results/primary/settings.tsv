@@ -1,0 +1,12 @@
+parent	13e71fe84009bd3fe9a8832f9b9776dd4b3195c4
+head	e902f10e05d751ccb3b4eb511627593b0133a6d7
+kernel	7.0.0-44-generic
+machine	x86_64
+cpu_model	AMD Ryzen 9 9955HX 16-Core Processor
+logical_cpu	14
+warmup_batches	4
+rustc	rustc 1.99.1 (58cf8f9c3 2026-10-13)
+thread_siblings	14,30
+governor	powersave
+ab_pairs	64
+aa_pairs	32

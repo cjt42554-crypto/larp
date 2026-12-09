@@ -1,0 +1,16 @@
+Microsoft Windows Server 2025
+BuildNumber : 26100
+Name : INTEL(R) XEON(R) PLATINUM 8573C
+release: 1.100.1
+DSP_REVISION parent 13e71fe84009bd3fe9a8832f9b9776dd4b3195c4
+test modules::dsp::stream_reference::valid_dsp_stream_matches_direct_f64_reference ... DSP CPU avx2=true fma=true
+DSP_STREAM partitions=1 blocks=15 samples=15360 peak=9.047801327e-2 max=1.909211278e-8 rms=2.340463881e-9
+DSP_STREAM partitions=13 blocks=27 samples=27648 peak=2.453708202e-1 max=4.980392987e-8 rms=5.322370760e-9
+DSP_STREAM partitions=64 blocks=78 samples=79872 peak=2.453708202e-1 max=5.219044397e-8 rms=6.593903870e-9
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 233 filtered out; finished in 0.03s
+DSP_REVISION pr e902f10e05d751ccb3b4eb511627593b0133a6d7
+test modules::dsp::stream_reference::valid_dsp_stream_matches_direct_f64_reference ... DSP CPU avx2=true fma=true
+DSP_STREAM partitions=1 blocks=15 samples=15360 peak=9.047801327e-2 max=1.804437488e-8 rms=2.342823962e-9
+DSP_STREAM partitions=13 blocks=27 samples=27648 peak=2.453708202e-1 max=4.470348358e-8 rms=5.355673099e-9
+DSP_STREAM partitions=64 blocks=78 samples=79872 peak=2.453708202e-1 max=5.804758985e-8 rms=6.729435100e-9
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 234 filtered out; finished in 0.03s
