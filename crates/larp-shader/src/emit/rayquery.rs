@@ -578,24 +578,29 @@ fn emit_ray_valid(
     direction: [V; 3],
 ) -> (V, V) {
     let zero = s.m.i32(0);
+    let inf = s.m.i32(f32::INFINITY.to_bits());
     let min_bits = s.m.cast(c, Cast::Bitcast, tmin, s.t.i32);
-    let (min_bits, clamped_tmin) = if clamp_tmin {
-        let inf = s.m.i32(f32::INFINITY.to_bits());
-        let non_negative = s.m.cmp(c, pred::IULE, min_bits, inf);
-        let bits = s.m.select(c, non_negative, min_bits, zero);
-        (bits, s.m.cast(c, Cast::Bitcast, bits, s.t.f32))
-    } else {
-        (min_bits, tmin)
-    };
-    // Non-negative floats have the same order as their integer encodings. A signed
-    // comparison rejects negative TMax, except that -0 is the same endpoint as +0.
     let max_bits = s.m.cast(c, Cast::Bitcast, tmax, s.t.i32);
     let neg_zero = s.m.i32((-0.0_f32).to_bits());
     let max_is_neg_zero = s.m.cmp(c, pred::EQ, max_bits, neg_zero);
-    let max_key = s.m.select(c, max_is_neg_zero, zero, max_bits);
-    let in_order = s.m.cmp(c, pred::SLE, min_bits, max_key);
-    let ordered = s.m.cmp(c, pred::ORD, tmin, tmax);
-    let mut valid = s.m.bin(c, Bin::And, ordered, in_order);
+    let (mut valid, clamped_tmin) = if clamp_tmin {
+        let non_negative = s.m.cmp(c, pred::IULE, min_bits, inf);
+        let bits = s.m.select(c, non_negative, min_bits, zero);
+        // A signed comparison rejects negative TMax, except that -0 is the same endpoint as +0.
+        let max_key = s.m.select(c, max_is_neg_zero, zero, max_bits);
+        let in_order = s.m.cmp(c, pred::SLE, bits, max_key);
+        let ordered = s.m.cmp(c, pred::ORD, tmin, tmax);
+        (s.m.bin(c, Bin::And, ordered, in_order), s.m.cast(c, Cast::Bitcast, bits, s.t.f32))
+    } else {
+        // TMin is a known non-negative, ordered constant. For +0 the unsigned interval
+        // reduces to TMax bits <= +inf, with -0 accepted separately.
+        let upper_ok = s.m.cmp(c, pred::IULE, max_bits, inf);
+        let fits = s.m.cmp(c, pred::IULE, min_bits, max_bits);
+        let positive_range = s.m.bin(c, Bin::And, upper_ok, fits);
+        let min_is_zero = s.m.cmp(c, pred::EQ, min_bits, zero);
+        let equal_zeros = s.m.bin(c, Bin::And, min_is_zero, max_is_neg_zero);
+        (s.m.bin(c, Bin::Or, positive_range, equal_zeros), tmin)
+    };
     for &v in origin.iter().chain(&direction) {
         let ordered = s.m.cmp(c, pred::ORD, v, v);
         valid = s.m.bin(c, Bin::And, valid, ordered);
