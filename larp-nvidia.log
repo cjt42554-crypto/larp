@@ -1,0 +1,91 @@
+wineserver: using server-side synchronization.
+
+running 1 test
+test emit::buffer_tests::gpu::larp_probe::probe_fmac_legacy ... warn:  CreateDXGIFactory2: Ignoring flags
+info:  Game: larp_shader-cad1ec3a4675d981.exe
+info:  DXVK: v3.2-11-ga541938e36e0587-GE-Proton(dirty)
+info:  Build: x86_64 gcc 14.0.0
+info:  Found config env: dxgi.hideNvidiaGpu = False
+info:  Effective configuration:
+info:    dxgi.hideNvidiaGpu = False
+info:  Vulkan: Found vkGetInstanceProcAddr in winevulkan.dll @ 0x6ffffde48bd0
+info:  Extension providers:
+info:    Platform WSI
+info:    OpenVR
+info:  OpenVR: could not open registry key, status 2
+info:  OpenVR: Failed to locate module
+info:    OpenXR
+warn:  OpenXR: Unable to get required Vulkan instance extensions size
+info:  Enabled instance extensions:
+info:    VK_EXT_surface_maintenance1
+info:    VK_EXT_swapchain_colorspace
+info:    VK_KHR_get_surface_capabilities2
+info:    VK_KHR_surface
+info:    VK_KHR_win32_surface
+info:  Found device: NVIDIA GeForce RTX 5060 Laptop GPU (NVIDIA 580.178.4)
+warn:  OpenXR: Unable to get required Vulkan Device extensions size
+14912.723:00f4:00fc:warn:vkd3d-proton:openvr_instance_extensions: Failed to open VR registry key, status 2.
+14912.723:00f4:00fc:warn:vkd3d-proton:openxr_vulkan_extensions: Failed to get OpenXR extensions size from wineopenxr.
+14912.723:00f4:00fc:info:vkd3d-proton:vkd3d_instance_apply_application_workarounds: Application DB JSON hash: 223cafeee92f1be3d9ffa40a8b6447134b61ea6a
+14912.723:00f4:00fc:info:vkd3d-proton:vkd3d_get_engine_version_from_static_db: Parsing static application database hash: 4f8a35a295dd60b6f8291dbfe9d23c054f3dd6a0
+14912.723:00f4:00fc:info:vkd3d-proton:vkd3d_instance_deduce_config_flags_from_environment: VKD3D_SHADER_OVERRIDE, VKD3D_SHADER_DUMP_PATH or VKD3D_QA_HASHES is used, pipeline_library_ignore_spirv option is enforced.
+14912.723:00f4:00fc:info:vkd3d-proton:vkd3d_instance_deduce_config_flags_from_environment: shader_cache is used, global_pipeline_cache is enforced.
+14912.723:00f4:00fc:info:vkd3d-proton:vkd3d_config_flags_init_once: VKD3D_CONFIG=''.
+14912.723:00f4:00fc:warn:vkd3d-proton:vkd3d_check_extensions: Optional user instance extension "VK_KHR_surface_maintenance1" is not supported.
+14912.723:00f4:00fc:info:vkd3d-proton:vkd3d_get_vk_version: vkd3d-proton - applicationVersion: 3.2.0.
+14912.723:00f4:00fc:info:vkd3d-proton:vkd3d_instance_init: vkd3d-proton - build: 020fc9441762f67+ (v3.1-102-g020fc9441-GE-Proton(dirty)+).
+14912.726:00f4:00fc:warn:vkd3d-proton:openvr_device_extensions: Failed to open VR registry key, status 2.
+14912.726:00f4:00fc:warn:vkd3d-proton:openxr_vulkan_extensions: Failed to get OpenXR extensions size from wineopenxr.
+14912.766:00f4:00fc:warn:vkd3d-proton:vkd3d_check_extensions: Optional user device extension "VK_KHR_swapchain_maintenance1" is not supported.
+14912.792:00f4:00fc:warn:vkd3d-proton:vkd3d_physical_device_info_apply_workarounds: Disabling present_id2, wait2 and timing on pre-595 NV drivers.
+14912.792:00f4:00fc:warn:vkd3d-proton:vkd3d_physical_device_info_apply_workarounds: Disabling shader_float_controls2 on NV drivers due to buggy implementation.
+14913.379:00f4:00fc:warn:vkd3d-proton:d3d12_device_create_vkd3d_queues: Could not allocate an out of band queue for queue family 2. All out of band work will happen on the in band queue.
+14913.379:00f4:00fc:warn:vkd3d-proton:d3d12_device_create_vkd3d_queues: Could not allocate an out of band queue for queue family 3. All out of band work will happen on the in band queue.
+14913.383:00f4:00fc:info:vkd3d-proton:vkd3d_memory_info_decide_hvv_usage: Topology: No more than 1 device local heap, HVV access is viable.
+14913.383:00f4:00fc:info:vkd3d-proton:vkd3d_memory_info_upload_hvv_memory_properties: Topology: largest device local heap is too small (8546942976 bytes) for effective ReBAR.
+14913.383:00f4:00fc:info:vkd3d-proton:vkd3d_bindless_state_get_bindless_flags: Enabling fast paths for advanced ExecuteIndirect() graphics and compute (EXT_dgc).
+14913.383:00f4:00fc:info:vkd3d-proton:vkd3d_bindless_state_get_bindless_flags: Device supports VK_EXT_mutable_descriptor_type.
+14913.383:00f4:00fc:info:vkd3d-proton:vkd3d_bindless_state_add_binding: Device supports VK_EXT_descriptor_buffer!
+14913.383:00f4:00fc:info:vkd3d-proton:vkd3d_bindless_state_add_binding: Device supports VK_EXT_descriptor_buffer!
+14913.383:00f4:00fc:info:vkd3d-proton:vkd3d_bindless_state_add_binding: Device supports VK_EXT_descriptor_buffer!
+14913.388:00f4:00fc:info:vkd3d-proton:d3d12_device_caps_init_shader_model: Enabling support for SM 6.6.
+14913.388:00f4:00fc:info:vkd3d-proton:d3d12_device_caps_init_shader_model: Enabling support for SM 6.7.
+14913.388:00f4:00fc:info:vkd3d-proton:d3d12_device_caps_init_shader_model: Enabling support for SM 6.8.
+14913.388:00f4:00fc:fixme:vkd3d-proton:d3d12_device_caps_init_feature_options1: TotalLaneCount = 2496, may be inaccurate.
+14913.388:00f4:00fc:info:vkd3d-proton:d3d12_device_determine_ray_tracing_tier: DXR support enabled.
+14913.388:00f4:00fc:info:vkd3d-proton:d3d12_device_determine_ray_tracing_tier: DXR 1.1 support enabled.
+14913.388:00f4:00fc:info:vkd3d-proton:d3d12_device_caps_init_feature_level: DX Ultimate supported!
+14913.388:00f4:00fc:info:vkd3d-proton:vkd3d_pipeline_library_init_disk_cache: Remapping VKD3D_SHADER_CACHE to: vkd3d-proton.cache.
+14913.388:00f4:00fc:info:vkd3d-proton:vkd3d_pipeline_library_init_disk_cache: Attempting to load disk cache from: vkd3d-proton.cache.
+warn:  CreateDXGIFactory2: Ignoring flags
+DEVICE 10de:2d59 flags=0x0 wave_min=32 wave_max=32
+14913.388:00f4:0184:info:vkd3d-proton:vkd3d_pipeline_library_disk_thread_main: Performing async setup of stream archive ...
+14913.389:00f4:0184:info:vkd3d-proton:vkd3d_pipeline_library_disk_cache_merge: Promoting write cache to read cache. No need to merge any disk caches.
+14913.389:00f4:0184:info:vkd3d-proton:vkd3d_pipeline_library_disk_cache_initial_setup: Merging pipeline libraries took 0.300 ms.
+14913.389:00f4:0184:info:vkd3d-proton:vkd3d_pipeline_library_disk_cache_initial_setup: Mapping read-only cache took 0.069 ms.
+14913.389:00f4:0184:info:vkd3d-proton:vkd3d_pipeline_library_disk_cache_initial_setup: Parsing stream archive took 0.001 ms.
+14913.389:00f4:0184:info:vkd3d-proton:vkd3d_pipeline_library_disk_cache_initial_setup: Cannot load existing on-disk cache due to driver version mismatch.
+14913.389:00f4:0184:info:vkd3d-proton:vkd3d_pipeline_library_disk_thread_main: Done performing async setup of stream archive.
+14913.391:00f4:00fc:info:vkd3d-proton:vkd3d_shader_dump_blob: Dumping blob to [experiment]/larp-nvidia/spirv/f8ec4909d75337c9.rs.
+14913.391:00f4:00fc:info:vkd3d-proton:vkd3d_shader_dump_blob: Dumping blob to [experiment]/larp-nvidia/spirv/6d971557126d2ce8.dxil.
+14913.392:00f4:00fc:info:vkd3d-proton:vkd3d_shader_dump_blob: Dumping blob to [experiment]/larp-nvidia/spirv/6d971557126d2ce8.spv.
+14913.427:00f4:0184:info:vkd3d-proton:vkd3d_pipeline_library_disk_thread_main: Pipeline cache marked dirty. Flush is scheduled.
+14913.440:00f4:00fc:info:vkd3d-proton:vkd3d_shader_dump_blob: Dumping blob to [experiment]/larp-nvidia/spirv/f8ec4909d75337c9.rs.
+14913.441:00f4:00fc:info:vkd3d-proton:vkd3d_shader_dump_blob: Dumping blob to [experiment]/larp-nvidia/spirv/e76bf31e17062386.dxil.
+14913.441:00f4:00fc:info:vkd3d-proton:vkd3d_shader_dump_blob: Dumping blob to [experiment]/larp-nvidia/spirv/e76bf31e17062386.spv.
+14913.459:00f4:00fc:info:vkd3d-proton:vkd3d_shader_dump_blob: Dumping blob to [experiment]/larp-nvidia/spirv/f8ec4909d75337c9.rs.
+14913.459:00f4:00fc:info:vkd3d-proton:vkd3d_shader_dump_blob: Dumping blob to [experiment]/larp-nvidia/spirv/6a5298220f15c872.dxil.
+14913.459:00f4:00fc:info:vkd3d-proton:vkd3d_shader_dump_blob: Dumping blob to [experiment]/larp-nvidia/spirv/6a5298220f15c872.spv.
+14913.477:00f4:00fc:info:vkd3d-proton:vkd3d_shader_dump_blob: Dumping blob to [experiment]/larp-nvidia/spirv/f8ec4909d75337c9.rs.
+14913.477:00f4:00fc:info:vkd3d-proton:vkd3d_shader_dump_blob: Dumping blob to [experiment]/larp-nvidia/spirv/6d971557126d2ce8.dxil.
+14913.477:00f4:00fc:info:vkd3d-proton:vkd3d_shader_dump_blob: Dumping blob to [experiment]/larp-nvidia/spirv/6d971557126d2ce8.spv.
+14913.488:00f4:00fc:info:vkd3d-proton:vkd3d_shader_dump_blob: Dumping blob to [experiment]/larp-nvidia/spirv/f8ec4909d75337c9.rs.
+14913.488:00f4:00fc:info:vkd3d-proton:vkd3d_shader_dump_blob: Dumping blob to [experiment]/larp-nvidia/spirv/e76bf31e17062386.dxil.
+14913.488:00f4:00fc:info:vkd3d-proton:vkd3d_shader_dump_blob: Dumping blob to [experiment]/larp-nvidia/spirv/e76bf31e17062386.spv.
+14913.500:00f4:00fc:info:vkd3d-proton:vkd3d_shader_dump_blob: Dumping blob to [experiment]/larp-nvidia/spirv/f8ec4909d75337c9.rs.
+14913.501:00f4:00fc:info:vkd3d-proton:vkd3d_shader_dump_blob: Dumping blob to [experiment]/larp-nvidia/spirv/6a5298220f15c872.dxil.
+14913.501:00f4:00fc:info:vkd3d-proton:vkd3d_shader_dump_blob: Dumping blob to [experiment]/larp-nvidia/spirv/6a5298220f15c872.spv.
+ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 123 filtered out; finished in 1.19s
+

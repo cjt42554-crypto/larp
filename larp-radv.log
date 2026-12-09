@@ -1,0 +1,83 @@
+wineserver: using server-side synchronization.
+
+running 1 test
+test emit::buffer_tests::gpu::larp_probe::probe_fmac_legacy ... warn:  CreateDXGIFactory2: Ignoring flags
+info:  Game: larp_shader-cad1ec3a4675d981.exe
+info:  DXVK: v3.2-11-ga541938e36e0587-GE-Proton(dirty)
+info:  Build: x86_64 gcc 14.0.0
+info:  Vulkan: Found vkGetInstanceProcAddr in winevulkan.dll @ 0x6ffffde48bd0
+info:  Extension providers:
+info:    Platform WSI
+info:    OpenVR
+info:  OpenVR: could not open registry key, status 2
+info:  OpenVR: Failed to locate module
+info:    OpenXR
+warn:  OpenXR: Unable to get required Vulkan instance extensions size
+info:  Enabled instance extensions:
+info:    VK_EXT_swapchain_colorspace
+info:    VK_KHR_get_surface_capabilities2
+info:    VK_KHR_surface
+info:    VK_KHR_surface_maintenance1
+info:    VK_KHR_win32_surface
+info:  Found device: AMD Ryzen 9 9955HX 16-Core Processor (RADV RAPHAEL_MENDOCINO) (radv 26.2.4)
+warn:  OpenXR: Unable to get required Vulkan Device extensions size
+14821.675:00f4:00fc:warn:vkd3d-proton:openvr_instance_extensions: Failed to open VR registry key, status 2.
+14821.675:00f4:00fc:warn:vkd3d-proton:openxr_vulkan_extensions: Failed to get OpenXR extensions size from wineopenxr.
+14821.675:00f4:00fc:info:vkd3d-proton:vkd3d_instance_apply_application_workarounds: Application DB JSON hash: 223cafeee92f1be3d9ffa40a8b6447134b61ea6a
+14821.675:00f4:00fc:info:vkd3d-proton:vkd3d_get_engine_version_from_static_db: Parsing static application database hash: 4f8a35a295dd60b6f8291dbfe9d23c054f3dd6a0
+14821.675:00f4:00fc:info:vkd3d-proton:vkd3d_instance_deduce_config_flags_from_environment: VKD3D_SHADER_OVERRIDE, VKD3D_SHADER_DUMP_PATH or VKD3D_QA_HASHES is used, pipeline_library_ignore_spirv option is enforced.
+14821.675:00f4:00fc:info:vkd3d-proton:vkd3d_instance_deduce_config_flags_from_environment: shader_cache is used, global_pipeline_cache is enforced.
+14821.675:00f4:00fc:info:vkd3d-proton:vkd3d_config_flags_init_once: VKD3D_CONFIG=''.
+14821.675:00f4:00fc:info:vkd3d-proton:vkd3d_get_vk_version: vkd3d-proton - applicationVersion: 3.2.0.
+14821.675:00f4:00fc:info:vkd3d-proton:vkd3d_instance_init: vkd3d-proton - build: 020fc9441762f67+ (v3.1-102-g020fc9441-GE-Proton(dirty)+).
+14821.677:00f4:00fc:warn:vkd3d-proton:openvr_device_extensions: Failed to open VR registry key, status 2.
+14821.677:00f4:00fc:warn:vkd3d-proton:openxr_vulkan_extensions: Failed to get OpenXR extensions size from wineopenxr.
+14821.717:00f4:00fc:info:vkd3d-proton:vkd3d_physical_device_info_init_maint9: Implementation supports eliding QFOT for non-compressed optimal images.
+14821.718:00f4:00fc:info:vkd3d-proton:vkd3d_physical_device_info_init_maint10: Implementation can copy depth aspect on compute queue.
+14821.718:00f4:00fc:info:vkd3d-proton:vkd3d_physical_device_info_init_maint10: Implementation can copy stencil aspect on compute queue.
+14821.723:00f4:00fc:info:vkd3d-proton:d3d12_device_init_workarounds: Detected Linux kernel version 7.0.0
+14821.723:00f4:00fc:info:vkd3d-proton:d3d12_device_init_workarounds: Force legacy memory model for coherent images on older RADV versions.
+14821.725:00f4:00fc:info:vkd3d-proton:d3d12_device_init_vendor_hacks: Loaded amdxc64.dll successfully.
+14821.729:00f4:00fc:warn:vkd3d-proton:vkd3d_init_depth_stencil_formats: Mapping VK_FORMAT_D24_UNORM_S8_UINT to VK_FORMAT_D32_SFLOAT_S8_UINT.
+14821.729:00f4:00fc:info:vkd3d-proton:vkd3d_memory_info_decide_hvv_usage: Topology: No more than 1 device local heap, HVV access is viable.
+14821.729:00f4:00fc:info:vkd3d-proton:vkd3d_memory_info_upload_hvv_memory_properties: Topology: largest device local heap is too small (5475643392 bytes) for effective ReBAR.
+14821.729:00f4:00fc:info:vkd3d-proton:vkd3d_bindless_state_init_heap: VK_EXT_descriptor_heap enabled (64 / 16 size, raw uav counter off).
+14821.745:00f4:00fc:info:vkd3d-proton:d3d12_device_caps_init_shader_model: Enabling support for SM 6.6.
+14821.745:00f4:00fc:info:vkd3d-proton:d3d12_device_caps_init_shader_model: Enabling support for SM 6.7.
+14821.745:00f4:00fc:info:vkd3d-proton:d3d12_device_caps_init_shader_model: Enabling support for SM 6.8.
+14821.745:00f4:00fc:fixme:vkd3d-proton:d3d12_device_caps_init_feature_options1: TotalLaneCount = 128, may be inaccurate.
+14821.745:00f4:00fc:info:vkd3d-proton:d3d12_device_determine_ray_tracing_tier: DXR support enabled.
+14821.745:00f4:00fc:info:vkd3d-proton:d3d12_device_determine_ray_tracing_tier: DXR 1.1 support enabled.
+14821.745:00f4:00fc:info:vkd3d-proton:d3d12_device_caps_init_feature_level: DX Ultimate supported!
+14821.745:00f4:00fc:info:vkd3d-proton:vkd3d_pipeline_library_init_disk_cache: Remapping VKD3D_SHADER_CACHE to: vkd3d-proton.cache.
+14821.745:00f4:00fc:info:vkd3d-proton:vkd3d_pipeline_library_init_disk_cache: Attempting to load disk cache from: vkd3d-proton.cache.
+warn:  CreateDXGIFactory2: Ignoring flags
+DEVICE 1002:13c0 flags=0x0 wave_min=32 wave_max=64
+14821.746:00f4:016c:info:vkd3d-proton:vkd3d_pipeline_library_disk_thread_main: Performing async setup of stream archive ...
+14821.746:00f4:016c:info:vkd3d-proton:vkd3d_pipeline_library_disk_cache_merge: No write cache exists. No need to merge any disk caches.
+14821.746:00f4:016c:info:vkd3d-proton:vkd3d_pipeline_library_disk_cache_initial_setup: Merging pipeline libraries took 0.370 ms.
+14821.746:00f4:016c:info:vkd3d-proton:vkd3d_pipeline_library_disk_cache_initial_setup: Failed to map read-only cache: vkd3d-proton.cache.
+14821.746:00f4:016c:info:vkd3d-proton:vkd3d_pipeline_library_disk_thread_main: Done performing async setup of stream archive.
+14821.748:00f4:00fc:info:vkd3d-proton:vkd3d_shader_dump_blob: Dumping blob to [experiment]/larp-radeon/spirv/f8ec4909d75337c9.rs.
+14821.749:00f4:00fc:info:vkd3d-proton:vkd3d_shader_dump_blob: Dumping blob to [experiment]/larp-radeon/spirv/6d971557126d2ce8.dxil.
+14821.752:00f4:00fc:info:vkd3d-proton:vkd3d_shader_dump_blob: Dumping blob to [experiment]/larp-radeon/spirv/6d971557126d2ce8.spv.
+14821.758:00f4:016c:info:vkd3d-proton:vkd3d_pipeline_library_disk_thread_main: Pipeline cache marked dirty. Flush is scheduled.
+14821.767:00f4:00fc:info:vkd3d-proton:vkd3d_shader_dump_blob: Dumping blob to [experiment]/larp-radeon/spirv/f8ec4909d75337c9.rs.
+14821.767:00f4:00fc:info:vkd3d-proton:vkd3d_shader_dump_blob: Dumping blob to [experiment]/larp-radeon/spirv/e76bf31e17062386.dxil.
+14821.768:00f4:00fc:info:vkd3d-proton:vkd3d_shader_dump_blob: Dumping blob to [experiment]/larp-radeon/spirv/e76bf31e17062386.spv.
+14821.774:00f4:00fc:info:vkd3d-proton:vkd3d_shader_dump_blob: Dumping blob to [experiment]/larp-radeon/spirv/f8ec4909d75337c9.rs.
+14821.774:00f4:00fc:info:vkd3d-proton:vkd3d_shader_dump_blob: Dumping blob to [experiment]/larp-radeon/spirv/6a5298220f15c872.dxil.
+14821.775:00f4:00fc:info:vkd3d-proton:vkd3d_shader_dump_blob: Dumping blob to [experiment]/larp-radeon/spirv/6a5298220f15c872.spv.
+14821.782:00f4:00fc:info:vkd3d-proton:vkd3d_shader_dump_blob: Dumping blob to [experiment]/larp-radeon/spirv/f8ec4909d75337c9.rs.
+14821.782:00f4:00fc:info:vkd3d-proton:vkd3d_shader_dump_blob: Dumping blob to [experiment]/larp-radeon/spirv/6d971557126d2ce8.dxil.
+14821.783:00f4:00fc:info:vkd3d-proton:vkd3d_shader_dump_blob: Dumping blob to [experiment]/larp-radeon/spirv/6d971557126d2ce8.spv.
+14821.788:00f4:00fc:info:vkd3d-proton:vkd3d_shader_dump_blob: Dumping blob to [experiment]/larp-radeon/spirv/f8ec4909d75337c9.rs.
+14821.788:00f4:00fc:info:vkd3d-proton:vkd3d_shader_dump_blob: Dumping blob to [experiment]/larp-radeon/spirv/e76bf31e17062386.dxil.
+14821.789:00f4:00fc:info:vkd3d-proton:vkd3d_shader_dump_blob: Dumping blob to [experiment]/larp-radeon/spirv/e76bf31e17062386.spv.
+14821.800:00f4:00fc:info:vkd3d-proton:vkd3d_shader_dump_blob: Dumping blob to [experiment]/larp-radeon/spirv/f8ec4909d75337c9.rs.
+14821.801:00f4:00fc:info:vkd3d-proton:vkd3d_shader_dump_blob: Dumping blob to [experiment]/larp-radeon/spirv/6a5298220f15c872.dxil.
+14821.801:00f4:00fc:info:vkd3d-proton:vkd3d_shader_dump_blob: Dumping blob to [experiment]/larp-radeon/spirv/6a5298220f15c872.spv.
+ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 123 filtered out; finished in 0.26s
+

@@ -1,0 +1,31 @@
+Native HIP: 131/131 against each exact operation model
+larp-radv.tsv
+  guest_wave=32 legacy   finite expected=14/51 split=51/51
+  guest_wave=32 legacy   zero   expected=80/80 split=80/80
+  guest_wave=32 normal   finite expected=14/51 split=51/51
+  guest_wave=32 normal   zero   expected=80/80 split=80/80
+  guest_wave=32 separate finite expected=51/51 split=51/51
+  guest_wave=32 separate zero   expected=80/80 split=80/80
+  guest_wave=64 legacy   finite expected=14/51 split=51/51
+  guest_wave=64 legacy   zero   expected=80/80 split=80/80
+  guest_wave=64 normal   finite expected=14/51 split=51/51
+  guest_wave=64 normal   zero   expected=80/80 split=80/80
+  guest_wave=64 separate finite expected=51/51 split=51/51
+  guest_wave=64 separate zero   expected=80/80 split=80/80
+larp-nvidia.tsv
+  guest_wave=32 legacy   finite expected=14/51 split=51/51
+  guest_wave=32 legacy   zero   expected=80/80 split=80/80
+  guest_wave=32 normal   finite expected=51/51 split=14/51
+  guest_wave=32 normal   zero   expected=80/80 split=80/80
+  guest_wave=32 separate finite expected=51/51 split=51/51
+  guest_wave=32 separate zero   expected=80/80 split=80/80
+  guest_wave=64 legacy   finite expected=14/51 split=51/51
+  guest_wave=64 legacy   zero   expected=80/80 split=80/80
+  guest_wave=64 normal   finite expected=51/51 split=14/51
+  guest_wave=64 normal   zero   expected=80/80 split=80/80
+  guest_wave=64 separate finite expected=51/51 split=51/51
+  guest_wave=64 separate zero   expected=80/80 split=80/80
+vulkan-radv.tsv
+  glsl_fma fused=14/51 split=51/51
+  fma_khr  fused=51/51 split=14/51
+  separate fused=14/51 split=51/51
