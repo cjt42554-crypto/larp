@@ -13,7 +13,7 @@ use super::bitcode::{Attr, Bin, Cast, Rmw, Term, V, pred};
 use super::container::SigElement;
 use super::shader::{Shader, flags};
 use crate::ShaderError;
-use crate::gfx10::{Dpp, Fields, NULL, Operand};
+use crate::gfx10::{Dpp, Fields, MODE_IEEE, NULL, Operand, mode_bits};
 use crate::io::{Barycentric, Export, Input, Interp, Io, Target};
 use crate::ir::{EXEC, Exit, Inst, Program, Reg, Value};
 use crate::native::{HwStage, NativeProgram, ResourceType, RootType, StageIo, Usage, UsedResource};
@@ -114,12 +114,32 @@ enum Stop {
 pub(crate) fn lower(parts: &Parts) -> Result<Lowered, ShaderError> {
     let _zone = larp_tracy::zone!("shader: lower");
     let fixed = Fixed::new(parts);
+    let exact = lower_with_ieee(parts, &fixed, &fixed.ieee);
+    if parts.native.stage != HwStage::Cs
+        && fixed.ieee.runtime_med3
+        && matches!(&exact, Err(ShaderError::Unsupported { .. }))
+    {
+        // Graphics stages cannot widen branches to a console wave. Also, a runtime MODE
+        // update inside a whole-wave section can prevent its usual reduction from lowering.
+        // Keep the previous MED3 in those shaders. Exact s_getreg reads still need a value.
+        let ieee = IeeeUses::find(
+            parts.p, &fixed.float_modes, &fixed.phi_at, &fixed.readers, false,
+        );
+        take_needs();
+        if let Ok(shader) = lower_with_ieee(parts, &fixed, &ieee) {
+            return Ok(shader);
+        }
+    }
+    exact
+}
+
+fn lower_with_ieee(parts: &Parts, fixed: &Fixed, ieee: &IeeeUses) -> Result<Lowered, ShaderError> {
     let mut bad = HashMap::new();
     let (mut ask, mut together, mut wavewise) = (HashSet::new(), HashSet::new(), HashSet::new());
     loop {
         // The kills are counted for the attempt that stands, not for each one tried.
         LIVE_QUADS.set([0; 2]);
-        match Lower::new(parts, &fixed, &bad, &ask, &together, &wavewise).run() {
+        match Lower::new(parts, fixed, ieee, &bad, &ask, &together, &wavewise).run() {
             Ok(l) => return Ok(l),
             Err(Stop::Retry(v, why)) => {
                 if bad.insert(v, why).is_some() {
@@ -239,6 +259,10 @@ pub(super) struct Readers {
 }
 
 impl Readers {
+    fn has_read(&self, value: Value) -> bool {
+        self.insts.contains_key(&value) || self.phis.contains_key(&value)
+    }
+
     fn of(p: &Program, res: &Resources) -> Self {
         let mut r = Readers {
             phis: HashMap::new(),
@@ -321,6 +345,7 @@ struct Fixed<'a> {
     interps: HashMap<Site, &'a Interp>,
     def_block: HashMap<Value, usize>,
     float_modes: Vec<FloatMode>,
+    ieee: IeeeUses,
     /// [`all_lane_blocks`], made at the first attempt that needs it ([`Fixed::whole_blocks`]):
     /// a program with no descriptor join and no left-out branch never pays for it.
     whole_blocks: std::cell::OnceCell<Option<Vec<bool>>>,
@@ -341,9 +366,25 @@ impl<'a> Fixed<'a> {
         }
         let whole_blocks = std::cell::OnceCell::new();
         let left = crate::ir::left(p);
+        let readers = Readers::of(p, x.res);
+        let mut has_ieee_write = false;
+        let mut defs = HashMap::new();
+        for (b, block) in p.blocks.iter().enumerate() {
+            for &(reg, value) in block.insts.iter().flat_map(|inst| &inst.writes) {
+                has_ieee_write |= reg == Reg::ModeIeee;
+                defs.insert(value, b);
+            }
+            defs.extend(block.phis.iter().map(|phi| (phi.value, b)));
+        }
+        let float_modes = float_modes(p);
+        let ieee = if has_ieee_write {
+            IeeeUses::find(p, &float_modes, &phi_at, &readers, true)
+        } else {
+            IeeeUses::default()
+        };
         Fixed {
             phi_at,
-            readers: Readers::of(p, x.res),
+            readers,
             params: x.res.params.iter().map(|&(v, p, d)| (v, (p, d))).collect(),
             descriptors: x
                 .res
@@ -369,19 +410,9 @@ impl<'a> Fixed<'a> {
                 }
                 m
             },
-            def_block: p
-                .blocks
-                .iter()
-                .enumerate()
-                .flat_map(|(b, block)| {
-                    block
-                        .insts
-                        .iter()
-                        .flat_map(move |i| i.writes.iter().map(move |w| (w.1, b)))
-                        .chain(block.phis.iter().map(move |phi| (phi.value, b)))
-                })
-                .collect(),
-            float_modes: float_modes(p),
+            def_block: defs,
+            float_modes,
+            ieee,
             every: if left.is_empty() {
                 None
             } else {
@@ -734,6 +765,7 @@ struct Lower<'a> {
     /// The tracked MODE fields on entry to each IR block and at the current instruction.
     float_modes: &'a [FloatMode],
     float_mode: FloatMode,
+    ieee: &'a IeeeUses,
     /// The queries of the sites with a candidate body, by site ordinal
     /// ([`rayquery::OpenQuery`]).
     ray_queries: HashMap<u32, rayquery::OpenQuery>,
@@ -743,13 +775,33 @@ struct Lower<'a> {
     user_zero_loading: bool,
 }
 
-/// Statically known MODE fields. Each field can be unknown independently.
+/// Whether MODE.IEEE is known at compilation, defined by the running program,
+/// or may still have the unknown initial setting of the guest wave.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+enum IeeeMode {
+    #[default]
+    Unknown,
+    Fixed(bool),
+    Runtime,
+}
+
+impl IeeeMode {
+    fn join(self, other: Self) -> Self {
+        match (self, other) {
+            (Self::Unknown, _) | (_, Self::Unknown) => Self::Unknown,
+            (Self::Fixed(a), Self::Fixed(b)) if a == b => Self::Fixed(a),
+            _ => Self::Runtime,
+        }
+    }
+}
+
+/// MODE fields tracked independently of one another.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 struct FloatMode {
     /// Bits 3:2, with 0 for round-nearest-even and 3 for round-toward-zero.
     round16: Option<u8>,
     /// Bit 9, currently used by V_MED3_F32's ordered reduction on NaNs.
-    ieee: Option<bool>,
+    ieee: IeeeMode,
 }
 
 impl FloatMode {
@@ -757,7 +809,7 @@ impl FloatMode {
     // The guest's initial IEEE bit is unknown.
     const INITIAL: Self = Self {
         round16: Some(0),
-        ieee: None,
+        ieee: IeeeMode::Unknown,
     };
 
     fn after(mut self, inst: &Inst) -> Self {
@@ -766,22 +818,22 @@ impl FloatMode {
             (
                 "s_setreg_imm32_b32" | "s_setreg_b32",
                 Fields::Sop { src, imm: Some(h), .. },
-            ) if h & 0x3F == 1 => {
-                let off = h >> 6 & 0x1F;
-                let end = off + (h >> 11 & 0x1F) + 1;
+            ) => {
+                let Some(bits) = mode_bits(*h) else { return self };
                 let literal = match src.first() {
                     Some(&Operand::Literal(x)) => Some(x),
                     _ => None,
                 };
-                if off < 4 && end > 2 {
-                    self.round16 = if off <= 2 && end >= 4 {
-                        literal.map(|x| (x >> (2 - off) & 3) as u8)
+                if bits.start < 4 && bits.end > 2 {
+                    self.round16 = if bits.start <= 2 && bits.end >= 4 {
+                        literal.map(|x| (x >> (2 - bits.start) & 3) as u8)
                     } else {
                         None
                     };
                 }
-                if off <= 9 && end > 9 {
-                    self.ieee = literal.map(|x| x >> (9 - off) & 1 != 0);
+                if bits.contains(&MODE_IEEE) {
+                    self.ieee = literal
+                        .map_or(IeeeMode::Runtime, |x| IeeeMode::Fixed(x >> (MODE_IEEE - bits.start) & 1 != 0));
                 }
             }
             _ => {}
@@ -792,13 +844,13 @@ impl FloatMode {
     fn join(self, other: Self) -> Self {
         Self {
             round16: if self.round16 == other.round16 { self.round16 } else { None },
-            ieee: if self.ieee == other.ieee { self.ieee } else { None },
+            ieee: self.ieee.join(other.ieee),
         }
     }
 }
 
-/// The tracked MODE fields each block starts with. Disagreeing incoming paths lose
-/// only the field on which they disagree.
+/// The MODE fields at each block's entry. Different known IEEE values are joined at
+/// runtime. A path with unknown initial mode cannot supply that value.
 fn float_modes(p: &Program) -> Vec<FloatMode> {
     // None: not reached yet.
     let mut entry = vec![None; p.blocks.len()];
@@ -824,6 +876,69 @@ fn float_modes(p: &Program) -> Vec<FloatMode> {
         }
     }
 }
+
+#[derive(Default)]
+struct IeeeUses {
+    /// Values that need a DXIL representation, including incoming phi values.
+    runtime: HashSet<Value>,
+    /// Runtime consumers and observed reads of a statically known bit.
+    reads: HashSet<Site>,
+    /// Whether graphics stages can retry without needing a MODE value for MED3.
+    runtime_med3: bool,
+}
+
+impl IeeeUses {
+    fn find(
+        p: &Program,
+        entry: &[FloatMode],
+        phi_at: &HashMap<Value, (usize, usize)>,
+        readers: &Readers,
+        enable_runtime_med3: bool,
+    ) -> Self {
+        let mut result = Self::default();
+        let mut pending = Vec::new();
+        for (b, (block, mut mode)) in p.blocks.iter().zip(entry.iter().copied()).enumerate() {
+            for (i, inst) in block.insts.iter().enumerate() {
+                if let Some(value) = inst.read(Reg::ModeIeee)
+                    && inst.writes.iter().any(|&(_, v)| readers.has_read(v))
+                {
+                    let readback = inst.name() == "s_getreg_b32";
+                    match mode.ieee {
+                        IeeeMode::Runtime if readback || enable_runtime_med3 => {
+                            pending.push(value);
+                            result.reads.insert((b, i));
+                            result.runtime_med3 |= !readback;
+                        }
+                        IeeeMode::Fixed(_) if readback => {
+                            result.reads.insert((b, i));
+                        }
+                        _ => {}
+                    }
+                }
+                mode = mode.after(inst);
+            }
+        }
+        while let Some(value) = pending.pop() {
+            if result.runtime.insert(value)
+                && let Some(&(b, i)) = phi_at.get(&value)
+            {
+                pending.extend(&p.blocks[b].phis[i].args);
+            }
+        }
+        result
+    }
+}
+
+/// Branches whose host lanes may part. MODE is the guest wave's own bit, so these branches
+/// must keep the wave together even when they only select a source of a later MODE write.
+pub(super) fn ieee_lane_branches(st: &Structured) -> impl Iterator<Item = usize> + '_ {
+    st.exits.iter().enumerate().filter_map(|(b, exit)| {
+        let LaneExit::Branch { when, .. } = *exit else { return None };
+        is_lane_branch(st, b, when).then_some(b)
+    })
+}
+
+pub(super) const IEEE_WAVE: Why = "MODE.IEEE without full guest-wave control flow";
 
 /// What a thread knows behind a branch a stripped form left out ([`Lower::gone`]).
 #[derive(Debug, Clone, Copy)]
@@ -915,6 +1030,10 @@ pub(super) fn lane_regions(st: &Structured) -> Option<Vec<(usize, Vec<bool>)>> {
     branch_regions(st, false)
 }
 
+fn is_lane_branch(st: &Structured, b: usize, when: Bool) -> bool {
+    !st.wide.contains(&b) && st.bools.support(when).iter().any(|a| !matches!(a, Atom::Uniform(_)))
+}
+
 /// [`lane_regions`]; with `every`, of every branch (a wave-wide or uniform one too).
 pub(super) fn branch_regions(st: &Structured, every: bool) -> Option<Vec<(usize, Vec<bool>)>> {
     let n = st.exits.len();
@@ -925,10 +1044,7 @@ pub(super) fn branch_regions(st: &Structured, every: bool) -> Option<Vec<(usize,
             LaneExit::Jump(t) => succ[b] = ([t, 0], 1),
             LaneExit::Branch { taken, not_taken, when } => {
                 succ[b] = ([taken, not_taken], 2);
-                if every
-                    || !(st.wide.contains(&b)
-                        || st.bools.support(when).iter().all(|a| matches!(a, Atom::Uniform(_))))
-                {
+                if every || is_lane_branch(st, b, when) {
                     branches.push(b);
                 }
             }
@@ -2807,6 +2923,7 @@ impl<'a> Lower<'a> {
     fn new(
         x: &'a Parts<'a>,
         fixed: &'a Fixed<'a>,
+        ieee: &'a IeeeUses,
         bad: &'a HashMap<Value, Why>,
         ask: &'a HashSet<usize>,
         together: &'a HashSet<usize>,
@@ -3207,6 +3324,7 @@ impl<'a> Lower<'a> {
             live_guards: HashMap::new(),
             float_modes: &fixed.float_modes,
             float_mode: FloatMode::INITIAL,
+            ieee,
             ray_queries: HashMap::new(),
             user_zero: None,
             user_zero_loading: false,
@@ -3397,7 +3515,17 @@ impl<'a> Lower<'a> {
         let p = self.x.p;
         let mut inside: HashMap<Value, (usize, usize, usize)> = HashMap::new();
         for b in 0..p.blocks.len() {
-            let found = super::wave::sections(p, b);
+            let mut found = super::wave::sections(p, b);
+            // The section simulator follows lane arithmetic. Execute scalar
+            // MODE updates and their consumers through the normal lowering.
+            if !self.ieee.reads.is_empty() {
+                found.retain(|&start, section| {
+                    !(start + 1..section.end).any(|i| {
+                        self.ieee.reads.contains(&(b, i))
+                            || p.blocks[b].insts[i].write(Reg::ModeIeee).is_some_and(|v| self.ieee.runtime.contains(&v))
+                    })
+                });
+            }
             for (&start, sec) in &found {
                 for i in start + 1..sec.end {
                     for &(_, w) in &p.blocks[b].insts[i].writes {
@@ -3782,6 +3910,17 @@ impl<'a> Lower<'a> {
         #[cfg(test)]
         super::shader::HEAP_HANDLES.with(|h| h.borrow_mut().clear());
         let p = self.x.p;
+        // Host lanes must not select MODE or its scalar sources separately.
+        // An exact read also cannot use a program that has already left out an EXEC skip.
+        if !self.ieee.reads.is_empty()
+            && (self.local || ieee_lane_branches(self.x.st).next().is_some()
+                || p.blocks.iter().any(|block| {
+                    matches!(block.exit, Exit::Jump(_))
+                        && block.insts.last().is_some_and(|inst| inst.name() == "s_cbranch_execz")
+                }))
+        {
+            return Err(unsupported(0, IEEE_WAVE));
+        }
         self.halves_only = self.places_read_as_halves();
         let order = crate::ir::reverse_postorder(&p.blocks);
         for (n, &b) in order.iter().enumerate() {
@@ -3848,6 +3987,7 @@ impl<'a> Lower<'a> {
                 let val = match phi.reg {
                     Reg::S(c) if c == EXEC || c == EXEC + 1 => Val::Missing("a lane mask"),
                     _ if self.bad.contains_key(&phi.value) => Val::Missing(self.bad[&phi.value]),
+                    Reg::ModeIeee if !self.ieee.runtime.contains(&phi.value) => continue,
                     Reg::Scc => {
                         let v = self.s.m.phi(self.cur, self.s.t.i1);
                         self.data_phis.push((v, b, i));
@@ -4006,6 +4146,7 @@ impl<'a> Lower<'a> {
                     // refuses reads of undef).
                     None => Val::I32(self.s.m.i32(0)),
                 },
+                Reg::ModeIeee => Val::Missing("initial HW_REG_MODE.IEEE"),
             };
             self.vals.insert(v, val);
         }
@@ -5466,9 +5607,7 @@ impl<'a> Lower<'a> {
         self.s.m.select(c, nan, least, median)
     }
 
-    /// With MODE.IEEE set, each min in MED3's NaN path takes a signaling NaN
-    /// first and quiets it. With two NaNs of equal priority it takes the first.
-    fn med3_ieee(&mut self, inst: &Inst) -> Result<V, Why> {
+    fn med3_ieee_words(&mut self, inst: &Inst) -> Result<[V; 3], Why> {
         let Fields::Valu(v) = &inst.fields else {
             unreachable!()
         };
@@ -5487,7 +5626,14 @@ impl<'a> Lower<'a> {
             }
             Ok(bits)
         };
-        let words = [src(self, 0)?, src(self, 1)?, src(self, 2)?];
+        Ok([src(self, 0)?, src(self, 1)?, src(self, 2)?])
+    }
+
+    /// With MODE.IEEE set, each min in MED3's NaN path takes a signaling NaN
+    /// first and quiets it. With two NaNs of equal priority it takes the first.
+    fn med3_ieee(&mut self, words: [V; 3]) -> V {
+        let c = self.cur;
+        let abs_mask = self.s.m.i32(0x7FFF_FFFF);
         let [a, b, third] = words.map(|bits| self.as_float(bits));
         // Keep operand order even with two constant bounds. The native clamp
         // shortcut can otherwise hide which min sees a signaling NaN (#4612).
@@ -5541,6 +5687,46 @@ impl<'a> Lower<'a> {
         self.cur = join;
         let result = self.s.m.phi(join, self.s.t.i32);
         self.s.m.set_phi(result, vec![(median, numeric), (least, unordered)]);
+        self.as_float(result)
+    }
+
+    /// The same MODE.IEEE value supplies both MED3 and the guest's readback.
+    fn ieee_mode_value(&mut self, inst: &Inst) -> Result<V, Why> {
+        match self.float_mode.ieee {
+            IeeeMode::Fixed(on) => Ok(self.s.m.i32(u32::from(on))),
+            IeeeMode::Runtime => self.i32_of(inst.read(Reg::ModeIeee).ok_or("an untracked MODE.IEEE")?),
+            IeeeMode::Unknown => Err("initial HW_REG_MODE.IEEE"),
+        }
+    }
+
+    fn med3_runtime_ieee(&mut self, inst: &Inst, omod: u8) -> Result<V, Why> {
+        let mode = self.ieee_mode_value(inst)?;
+        // Materialize both sets of sources in the common block, before either
+        // arm can populate a shared cache of lazily lowered operands.
+        let words = self.med3_ieee_words(inst)?;
+        let (a, b, third) = (self.fsrc(inst, 0)?, self.fsrc(inst, 1)?, self.fsrc(inst, 2)?);
+        let zero = self.s.m.i32(0);
+        let enabled = self.s.m.cmp(self.cur, pred::NE, mode, zero);
+        let on = self.s.m.new_block();
+        let off = self.s.m.new_block();
+        let join = self.s.m.new_block();
+        self.s.m.terminate(self.cur, Term::CondBr(enabled, on, off));
+
+        self.cur = off;
+        let value = self.med3(a, b, third);
+        let value = self.float_scale(value, omod);
+        let off_bits = self.as_int(value);
+        self.s.m.terminate(off, Term::Br(join));
+
+        self.cur = on;
+        let value = self.med3_ieee(words);
+        let on_bits = self.as_int(value);
+        let on_tail = self.cur;
+        self.s.m.terminate(on_tail, Term::Br(join));
+
+        self.cur = join;
+        let result = self.s.m.phi(join, self.s.t.i32);
+        self.s.m.set_phi(result, vec![(on_bits, on_tail), (off_bits, off)]);
         Ok(self.as_float(result))
     }
 
@@ -6483,17 +6669,27 @@ impl<'a> Lower<'a> {
         self.s.m.bin(c, Bin::Or, old, field)
     }
 
+    fn float_scale(&mut self, f: V, omod: u8) -> V {
+        if omod == 0 {
+            return f;
+        }
+        let factor = [1.0f32, 2.0, 4.0, 0.5][usize::from(omod)];
+        let c = self.s.m.f32(factor.to_bits());
+        self.s.m.bin(self.cur, Bin::Mul, f, c)
+    }
+
     fn write_f(&mut self, inst: &Inst, f: V, guard: Option<V>) -> Result<(), Why> {
         let Fields::Valu(v) = &inst.fields else {
             unreachable!()
         };
         let mut f = f;
-        // GFX10 ignores OMOD when IEEE is set. MED3 is the operation for
-        // which this lowering models that bit.
-        if v.omod != 0 && !(self.float_mode.ieee == Some(true) && inst.name() == "v_med3_f32") {
-            let factor = [1.0f32, 2.0, 4.0, 0.5][usize::from(v.omod)];
-            let c = self.s.m.f32(factor.to_bits());
-            f = self.s.m.bin(self.cur, Bin::Mul, f, c);
+        // GFX10 ignores OMOD when IEEE is set. Runtime MED3 already scaled
+        // its disabled arm.
+        if v.omod != 0
+            && !(inst.name() == "v_med3_f32"
+                && (self.float_mode.ieee == IeeeMode::Fixed(true) || self.ieee.reads.contains(&self.cur_site)))
+        {
+            f = self.float_scale(f, v.omod);
         }
         if v.clamp {
             f = self.unary(7, f);
@@ -8043,12 +8239,40 @@ impl<'a> Lower<'a> {
         if inst.write(Reg::S(EXEC)).is_some() || self.is_mask(lo) {
             return Err(LANE_MASK);
         }
-        if matches!(
-            name,
-            "s_setreg_imm32_b32" | "s_setreg_b32" | "s_swappc_b64" | "s_version"
-        ) || name.starts_with("s_waitcnt")
+        if matches!(name, "s_setreg_imm32_b32" | "s_setreg_b32") {
+            let Some(mode) = inst.write(Reg::ModeIeee) else { return Ok(()) };
+            if !self.ieee.runtime.contains(&mode) {
+                return Ok(());
+            }
+            let bits = imm.and_then(mode_bits).ok_or("a MODE operand")?;
+            let shift = MODE_IEEE - bits.start;
+            let src = src.first().ok_or("a missing MODE operand")?;
+            let bit = if let Operand::Literal(value) = src {
+                self.s.m.i32(value >> shift & 1)
+            } else {
+                let value = self.operand(inst, src)?;
+                let shifted = if shift == 0 {
+                    value
+                } else {
+                    let shift = self.s.m.i32(u32::from(shift));
+                    self.s.m.bin(self.cur, Bin::LShr, value, shift)
+                };
+                let one = self.s.m.i32(1);
+                self.s.m.bin(self.cur, Bin::And, shifted, one)
+            };
+            self.set(Some(mode), Val::I32(bit));
+            return Ok(());
+        }
+        if name == "s_getreg_b32" && inst.read(Reg::ModeIeee).is_some() {
+            if lo.is_none_or(|value| !self.readers.has_read(value)) {
+                return Ok(());
+            }
+            let mode = self.ieee_mode_value(inst)?;
+            self.set(lo, Val::I32(mode));
+            return Ok(());
+        }
+        if matches!(name, "s_swappc_b64" | "s_version") || name.starts_with("s_waitcnt")
         {
-            // Static MODE writes are followed in `FloatMode` without a host instruction.
             // s_swappc_b64 is the vertex fetch call, whose results arrive as inputs.
             return Err("a register the emitter does not model");
         }
@@ -11051,8 +11275,13 @@ impl<'a> Lower<'a> {
                 let r = self.s.m.bin(c, Bin::Add, m, cc);
                 float(self, r)
             }
-            "v_med3_f32" if self.float_mode.ieee == Some(true) => {
-                let r = self.med3_ieee(inst)?;
+            "v_med3_f32" if self.float_mode.ieee == IeeeMode::Fixed(true) => {
+                let words = self.med3_ieee_words(inst)?;
+                let r = self.med3_ieee(words);
+                float(self, r)
+            }
+            "v_med3_f32" if self.ieee.reads.contains(&self.cur_site) => {
+                let r = self.med3_runtime_ieee(inst, v.omod)?;
                 float(self, r)
             }
             "v_max3_f32" | "v_min3_f32" | "v_med3_f32" => {
@@ -16236,7 +16465,7 @@ mod int_image_load_tests {
 
     #[test]
     fn ieee_mode_and_half_rounding_follow_explicit_cfg_writes_independently() {
-        use super::FloatMode;
+        use super::{FloatMode, IeeeMode};
 
         let med = vop3(0x157, 0, 257, 258, 259);
         let mut linear = med.to_vec();
@@ -16254,12 +16483,12 @@ mod int_image_load_tests {
         }
         linear.push(S_ENDPGM);
         let state = |round16, ieee| FloatMode { round16, ieee };
-        let enabled = state(Some(0), Some(true));
-        let both = state(Some(3), Some(true));
+        let enabled = state(Some(0), IeeeMode::Fixed(true));
+        let both = state(Some(3), IeeeMode::Fixed(true));
         assert_eq!(
             med3_modes(&linear),
-            [FloatMode::INITIAL, enabled, state(None, Some(true)), both, both,
-                state(Some(3), Some(false)), both, state(Some(3), None)]
+            [FloatMode::INITIAL, enabled, state(None, IeeeMode::Fixed(true)), both, both,
+                state(Some(3), IeeeMode::Fixed(false)), both, state(Some(3), IeeeMode::Runtime)]
         );
 
         let join = |right: [u32; 2]| {
@@ -16269,9 +16498,42 @@ mod int_image_load_tests {
             med3_modes(&words)
         };
         assert_eq!(join(set_mode(2, 8, 0x83)), [both]);
-        assert_eq!(join(set_mode(2, 8, 0x03)), [state(Some(3), None)]);
-        assert_eq!(join(set_mode(2, 8, 0x80)), [state(None, Some(true))]);
-        assert_eq!(join([0xB980_0000 | hwreg(1, 2, 8), 0xBF80_0007]), [FloatMode::default()]);
+        assert_eq!(join(set_mode(2, 8, 0x03)), [state(Some(3), IeeeMode::Runtime)]);
+        assert_eq!(join(set_mode(2, 8, 0x80)), [state(None, IeeeMode::Fixed(true))]);
+        assert_eq!(join([0xB980_0000 | hwreg(1, 2, 8), 0xBF80_0007]), [state(None, IeeeMode::Runtime)]);
+        assert_eq!(join([0xBF80_0007; 2]), [FloatMode::default()]);
+    }
+
+    #[test]
+    fn ieee_mode_survives_a_live_exec_skip() {
+        use crate::ir::Reg::ModeIeee;
+
+        // execz selects the original value or the SGPR-derived value for
+        // the whole wave. Both MED3 and s_getreg consume that same join.
+        let mode = hwreg(1, 9, 1);
+        let code = [
+            0xBA80_0000 | mode, 0, // s_setreg_imm32_b32 MODE.IEEE, 0
+            0x7D88_0000, // v_cmp_gt_u32 vcc, s0, v0
+            0xBE8C_246A, // s_and_saveexec_b64 s[12:13], vcc
+            0xBF88_0002, // s_cbranch_execz restore
+            0xB983_0000 | mode, // s_setreg_b32 MODE.IEEE, s3
+            0xBF80_0007, // s_nop 7
+            0xBEFE_040C, // restore: s_mov_b64 exec, s[12:13]
+            vop3(0x157, 0, 257, 258, 259)[0],
+            vop3(0x157, 0, 257, 258, 259)[1],
+            0xB906_0000 | mode, // s_getreg_b32 s6, MODE.IEEE
+            S_ENDPGM,
+        ];
+        let bytes: Vec<u8> = code.iter().flat_map(|w| w.to_le_bytes()).collect();
+        let program = ir::build(&bytes, true, 8).unwrap();
+        let join = program.blocks.last().unwrap();
+        let mode = join.phis.iter().find(|phi| phi.reg == ModeIeee).unwrap();
+        assert_eq!(mode.args.len(), 2);
+        for name in ["v_med3_f32", "s_getreg_b32"] {
+            let read = join.insts.iter().find(|inst| inst.name() == name).unwrap();
+            assert_eq!(read.read(ModeIeee), Some(mode.value));
+        }
+        assert!(ir::without_skips(&program, true).is_none());
     }
 
     #[test]
