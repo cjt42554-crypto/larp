@@ -1,0 +1,35 @@
+Native AMD 1002:13c0, HIP 70152801, gfx1036, Clang 21.1.8
+
+w32-i0-x0-d0-set0
+		.amdhsa_ieee_mode 1
+	v_mbcnt_lo_u32_b32 v5, -1, 0                               // 0000000016C4: D7650005 000100C1
+	s_setreg_imm32_b32 hwreg(HW_REG_MODE, 9, 1), 0             // 0000000016D0: BA800241 00000000
+	s_nop 7                                                    // 0000000016D8: BF800007
+	v_med3_f32 v0, v3, v4, v8                                  // 0000000016DC: D5570000 04220903
+	s_getreg_b32 s0, hwreg(HW_REG_MODE)                        // 0000000016EC: B900F801
+
+w32-i1-x0-d0-set1
+		.amdhsa_ieee_mode 0
+	v_mbcnt_lo_u32_b32 v5, -1, 0                               // 0000000016C4: D7650005 000100C1
+	s_setreg_imm32_b32 hwreg(HW_REG_MODE, 9, 1), 1             // 0000000016D0: BA800241 00000001
+	s_nop 7                                                    // 0000000016D8: BF800007
+	v_med3_f32 v0, v3, v4, v8                                  // 0000000016DC: D5570000 04220903
+	s_getreg_b32 s0, hwreg(HW_REG_MODE)                        // 0000000016EC: B900F801
+
+w64-i0-x0-d0-set0
+		.amdhsa_ieee_mode 1
+	v_mbcnt_lo_u32_b32 v5, -1, 0                               // 0000000016B4: D7650005 000100C1
+	v_mbcnt_hi_u32_b32 v5, -1, v5                              // 0000000016CC: D7660005 00020AC1
+	s_setreg_imm32_b32 hwreg(HW_REG_MODE, 9, 1), 0             // 0000000016D8: BA800241 00000000
+	s_nop 7                                                    // 0000000016E0: BF800007
+	v_med3_f32 v0, v3, v4, v8                                  // 0000000016E4: D5570000 04220903
+	s_getreg_b32 s0, hwreg(HW_REG_MODE)                        // 0000000016F4: B900F801
+
+w64-i1-x0-d0-set1
+		.amdhsa_ieee_mode 0
+	v_mbcnt_lo_u32_b32 v5, -1, 0                               // 0000000016B4: D7650005 000100C1
+	v_mbcnt_hi_u32_b32 v5, -1, v5                              // 0000000016CC: D7660005 00020AC1
+	s_setreg_imm32_b32 hwreg(HW_REG_MODE, 9, 1), 1             // 0000000016D8: BA800241 00000001
+	s_nop 7                                                    // 0000000016E0: BF800007
+	v_med3_f32 v0, v3, v4, v8                                  // 0000000016E4: D5570000 04220903
+	s_getreg_b32 s0, hwreg(HW_REG_MODE)                        // 0000000016F4: B900F801
