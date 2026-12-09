@@ -1,0 +1,22 @@
+revision	shader	radv_shader_name	workgroup_size	api_subgroup_size	min_subgroup_size	max_subgroup_size	native_mbcnt_lo_hi
+original	lane-control	69605529e5831049.dxil	64, 1, 1	64	64	64	both
+original	v_fma_f16-rne	bfe6e1f973049a94.dxil	64, 1, 1	64	64	64	both
+original	v_fmac_f16-rne	bfe6e1f973049a94.dxil	64, 1, 1	64	64	64	both
+original	v_pk_fma_f16-rne	529e819014e25fad.dxil	64, 1, 1	64	64	64	both
+original	v_fma_f16-rtz	c467b0dde9ae7e39.dxil	64, 1, 1	64	64	64	both
+original	v_fmac_f16-rtz	c467b0dde9ae7e39.dxil	64, 1, 1	64	64	64	both
+original	v_pk_fma_f16-rtz	e1285d7f2d82d5a4.dxil	64, 1, 1	64	64	64	both
+replay	lane-control	69605529e5831049.dxil	64, 1, 1	64	64	64	both
+replay	v_fma_f16-rne	bfe6e1f973049a94.dxil	64, 1, 1	64	64	64	both
+replay	v_fmac_f16-rne	bfe6e1f973049a94.dxil	64, 1, 1	64	64	64	both
+replay	v_pk_fma_f16-rne	529e819014e25fad.dxil	64, 1, 1	64	64	64	both
+replay	v_fma_f16-rtz	c467b0dde9ae7e39.dxil	64, 1, 1	64	64	64	both
+replay	v_fmac_f16-rtz	c467b0dde9ae7e39.dxil	64, 1, 1	64	64	64	both
+replay	v_pk_fma_f16-rtz	e1285d7f2d82d5a4.dxil	64, 1, 1	64	64	64	both
+current-replay	lane-control	69605529e5831049.dxil	64, 1, 1	64	64	64	both
+current-replay	v_fma_f16-rne	bfe6e1f973049a94.dxil	64, 1, 1	64	64	64	both
+current-replay	v_fmac_f16-rne	bfe6e1f973049a94.dxil	64, 1, 1	64	64	64	both
+current-replay	v_pk_fma_f16-rne	529e819014e25fad.dxil	64, 1, 1	64	64	64	both
+current-replay	v_fma_f16-rtz	c467b0dde9ae7e39.dxil	64, 1, 1	64	64	64	both
+current-replay	v_fmac_f16-rtz	c467b0dde9ae7e39.dxil	64, 1, 1	64	64	64	both
+current-replay	v_pk_fma_f16-rtz	e1285d7f2d82d5a4.dxil	64, 1, 1	64	64	64	both

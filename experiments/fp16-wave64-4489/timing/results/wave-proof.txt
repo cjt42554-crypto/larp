@@ -1,0 +1,37 @@
+AMD D3D12 device identity
+
+1002:13c0, DXGI software flags 0x0, D3D12 reported WaveLaneCountMin 32 / WaveLaneCountMax 64
+AMD Ryzen 9 9955HX 16-Core Processor (RADV RAPHAEL_MENDOCINO)
+Mesa RADV 26.2.4, GE-Proton 11-16, VKD3D-Proton 020fc9441762f67+
+
+Guest wave lane computation, LLVM 21.1.8 gfx1036 assembler
+
+v_mbcnt_lo_u32_b32 v0, -1, 0   00 00 65 d7 c1 00 01 00
+v_mbcnt_hi_u32_b32 v0, -1, v0  00 00 66 d7 c1 00 02 00
+
+Microsoft DXC 1.10.2611.19 disassembly for all four timed kernels
+
+WaveSize=64
+%7 = call i32 @dx.op.waveGetLaneIndex(i32 111)
+
+RADV NIR for the four matched shader blobs in the diagnostic dispatch
+
+api_subgroup_size: 64
+max_subgroup_size: 64
+min_subgroup_size: 64
+
+Shape         Revision   VKD3D shader ID    SPIR-V Fma  FAdd  FSub  FMul
+dependent     baseline   a06bf66c6e7c827e            64     0     0     0
+dependent     candidate  924601945905491c            64    64   256     2
+independent   baseline   9193fe39a3025206            64     0     0     0
+independent   candidate  083c3402e8e0b401            64    64   256     2
+
+These SPIR-V counts cover the indicated floating-point instructions. The
+patch's round-to-odd bit manipulation and the shared narrowing and output
+work are outside these counts. Microsoft DXIL validation passed for every
+timed and later re-emitted container.
+
+The timing run's four reset-then-dispatch readbacks each matched the exact
+reference at 32,768 distinct addresses, with four dwords per address. The
+diagnostic run used the same four DXIL shaders and eight groups; the timed
+run used 512 groups and did not enable a shader dump.

@@ -1,0 +1,9 @@
+half_probe	1abc	014800b9	s_getreg_b32 s0, hwreg(HW_REG_MODE, 0, 10)
+half_probe	1aec	00004bd702072204	v_fma_f16 v0, v2, v3, v8
+half_probe	1af4	0207106c	v_fmac_f16_e32 v8, v2, v3
+half_probe	1b0c	02400ecc090d1e1c	v_pk_fma_f16 v2, v9, v6, v7
+half_controls	1de0	014800b9	s_getreg_b32 s0, hwreg(HW_REG_MODE, 0, 10)
+half_controls	1e0c	021b1e64	v_add_f16_e32 v15, v2, v13
+half_controls	1e10	021b046a	v_mul_f16_e32 v2, v2, v13
+half_controls	1e24	0d400fcc03090218	v_pk_add_f16 v13, v3, v4
+half_controls	1e2c	034010cc03090218	v_pk_mul_f16 v3, v3, v4

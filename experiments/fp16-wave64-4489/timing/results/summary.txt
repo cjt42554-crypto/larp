@@ -1,0 +1,10 @@
+dependent  n=48
+  baseline: median 279.56 us, min 279.44 us, max 279.72 us
+  candidate: median 367.62 us, min 367.44 us, max 367.76 us
+  paired: +31.51%, p10 +31.45%, p90 +31.55%
+  by order: AB +31.52%, BA +31.48%
+independent  n=48
+  baseline: median 280.20 us, min 280.12 us, max 280.36 us
+  candidate: median 366.64 us, min 366.48 us, max 366.72 us
+  paired: +30.84%, p10 +30.80%, p90 +30.87%
+  by order: AB +30.85%, BA +30.82%

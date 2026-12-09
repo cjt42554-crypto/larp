@@ -1,0 +1,4 @@
+case	mode_b10	scalar	packed_low	packed_high
+normal-half-tie	2f0	3c02	3c02	bc02
+source-keep	2f0	0400	0400	8400
+result-keep	2f0	0001	0001	8001

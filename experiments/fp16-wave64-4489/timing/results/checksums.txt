@@ -1,0 +1,24 @@
+GPU-timed revisions: 1243a7b09f00129114726d15fea8db49b944b666 and e250b7da131b9e05656eef812ea573b579d859ef
+Independently re-emitted revisions: c63f5980c2b0a03781ec5b8a0fb6079ca1138ec4 and a557e21a4f34e14f40a1d75dbaa6e3c96ad8c4b9
+Author head: 11f4b76bfd87e1c6b56855521bc1007c8aa5037b
+Stable patch ID of author head and both replays: 735e0b2426e238af4bd60bf5a8e22ee6ca38b8a7
+
+SHA-256 of files generated from both revision pairs
+
+60b02f2aed65290a16762c4a68eb04db83ae71cc7f54e7ef1690467861e8d4cf  baseline dependent DXIL
+c7ea38a52746f8c9238a9b71eb71ef3454467be617db655e7cbf8c092f6a4e4f  candidate dependent DXIL
+65d950e2d46b30b77a1fc3895130c85204159302911e16fb67e9b6cde264839d  baseline independent DXIL
+8158fcb4b0c4aa710547def77c6de063c2e0dfea7334b206b3729db948fd62b9  candidate independent DXIL
+608ef020641468145d600de42ddba2588066a215595ca9338348d6eb69b1f6ad  dependent guest words, all revisions
+42a8b47d9cfbda006e8af5392b3e363f06119305e73eb2e85504610657f37e97  independent guest words, all revisions
+6022750c43346df8a6ad85872ad8054191eaee7a44cbcdb996fd7725f54b7511  binding metadata, both workloads and all revisions
+
+SHA-256 of the little-endian dword readbacks from the timed test
+
+8610b85449013dd1d13ada9e50a303a9bcd1df68b082ef17a00ab29a2ca746e4  dependent readback, baseline and candidate
+7edb98b679288d1839e84fbbe6f70a18a3d168c1667402e2c61ec12ddcba77b4  independent readback, baseline and candidate
+
+SHA-256 of this package's raw paired timestamps
+
+f00b2156d3b05397bb62be4f69423393ae458d4b1697548839fcfc1906011009  dependent.tsv
+ff61e39a5fb8dc805c94ff78a25987690f875c59527774460ddd45b5a65e2699  independent.tsv
