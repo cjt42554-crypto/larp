@@ -1,0 +1,38 @@
+name: MED3 classes at fixed FP32 denormal mode on native Microsoft WARP
+on:
+  push:
+    branches: [verification/windows-med3-classes-4612]
+permissions:
+  contents: read
+jobs:
+  warp:
+    if: github.repository == 'cjt42554-crypto/larp'
+    name: Native WARP ${{ matrix.role }}
+    runs-on: windows-latest
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - role: baseline
+            sha: 9e67deae61b30935407fdf248085f8a98af71c78
+          - role: candidate
+            sha: b3540d2c6ca47d0ff9a4553552cfd0b2defaff64
+    env:
+      CARGO_TERM_COLOR: never
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          path: harness
+          persist-credentials: false
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          ref: ${{ matrix.sha }}
+          path: source
+          persist-credentials: false
+      - name: Verify MED3 result classes and readback on WARP
+        shell: pwsh
+        env:
+          MED3_CLASSES_ROLE: ${{ matrix.role }}
+          MED3_CLASSES_SHA: ${{ matrix.sha }}
+        run: ./harness/.github/verification/native-med3-classes/run.ps1 source
