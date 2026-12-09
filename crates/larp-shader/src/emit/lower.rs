@@ -16544,6 +16544,54 @@ mod int_image_load_tests {
     }
 
     #[test]
+    fn half_add_bytecode_reaches_final_dxil() {
+        // Decode and lower GFX10 bytecode through the compute path, then inspect its final DXIL.
+        let dxil = emit_image_load_cs(&[vop2(0x32, 0, 1, 256 + 2)]);
+        let names = dxil_names(&dxil);
+        assert!(names.iter().any(|n| n == "dx.op.legacyF16ToF32"), "{names:?}");
+        assert!(dxil.windows(4).any(|bytes| bytes == b"DXIL"), "missing DXIL part");
+    }
+
+    #[test]
+    fn partial_wave_sum_uses_first_active_lane_of_each_partner_run() {
+        // A sparse wave exercises empty runs and the ballot-word boundary at lanes 31/32.
+        // Integer inputs keep every intermediate exactly representable while exposing wrong reads.
+        let values = std::array::from_fn::<_, 64, _>(|lane| (lane + 1) as f32);
+        for active in [
+            0x0000_0000_0000_0005u64,
+            0x0000_0000_0000_000Bu64,
+            0x0000_0001_8000_0005u64,
+            0x8000_0001_8000_0005u64,
+            0xF000_0000_0000_0000u64,
+        ] {
+            let mut sum = values;
+            for step in 0..6 {
+                let width = 1 << step;
+                let mut next = sum;
+                for lane in 0..64 {
+                    if active & (1 << lane) == 0 {
+                        continue;
+                    }
+                    let partner = lane ^ width;
+                    let base = partner & !(width - 1);
+                    let other = (base..base + width).find(|&i| active & (1 << i) != 0);
+                    next[lane] = sum[lane] + other.map_or(0.0, |i| sum[i]);
+                }
+                sum = next;
+            }
+            let expected = (0..64)
+                .filter(|&lane| active & (1 << lane) != 0)
+                .map(|lane| values[lane])
+                .sum::<f32>();
+            for lane in 0..64 {
+                if active & (1 << lane) != 0 {
+                    assert_eq!(sum[lane], expected, "mask {active:#018x}, lane {lane}");
+                }
+            }
+        }
+    }
+
+    #[test]
     fn int_image_load_signed_cvt_emits_texture_load_i32() {
         // v_cvt_f32_i32 v0, v5
         let names = dxil_names(&emit_image_load_cs(&[vop1(0x005, 0, 256 + 5)]));
