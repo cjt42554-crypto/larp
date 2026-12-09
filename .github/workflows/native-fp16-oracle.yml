@@ -1,0 +1,39 @@
+name: FP16 integer oracle on native Windows WARP
+on:
+  push:
+    branches: [verification/windows-fp16-oracle-4184]
+permissions:
+  contents: read
+jobs:
+  warp:
+    if: github.repository == 'cjt42554-crypto/larp'
+    name: Native WARP ${{ matrix.role }}
+    runs-on: windows-latest
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        role: [baseline, candidate]
+    env:
+      CARGO_TERM_COLOR: never
+      CARGO_BUILD_JOBS: "2"
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          fetch-depth: 4
+          persist-credentials: false
+      - name: Run the pinned numerical regression through WARP
+        shell: pwsh
+        env:
+          FP16_ROLE: ${{ matrix.role }}
+        run: ./.github/verification/native-fp16-oracle/run.ps1 -Role $env:FP16_ROLE
+      - name: Preserve numerical transcripts
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: fp16-oracle-warp-${{ matrix.role }}
+          path: |
+            ${{ runner.temp }}/fp16-warp-${{ matrix.role }}/*.log
+            ${{ runner.temp }}/fp16-warp-${{ matrix.role }}/*.tsv
+          if-no-files-found: warn
+          retention-days: 7
