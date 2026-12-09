@@ -14,7 +14,8 @@ jobs:
     runs-on: windows-latest
     timeout-minutes: 25
     env:
-      EVIDENCE_SHA: 'aa6e127788581a2aef1e29de65a71971b23828e7'
+      EVIDENCE_SHA: '01ec56a39e70f1568ec3a61307ee162be6026cde'
+      EVIDENCE_MANIFEST_SHA256: '098684397e47cbe7ee61190a1b5ac9696386d8f5650432aacde65c111c30113a'
       LARP_SOURCE_SHA: '26f9a8e2b399cefb8937544d9692dfecd45c3feb'
       RUSTUP_TOOLCHAIN: '1.98.1-x86_64-pc-windows-msvc'
       CARGO_TERM_COLOR: never
@@ -59,11 +60,28 @@ jobs:
         run: |
           $unpack = (New-Item -ItemType Directory (Join-Path $env:RUNNER_TEMP 'xapu-pitch-source')).FullName
           $archive = Join-Path $unpack 'evidence.tar'
-          git -C evidence archive --format=tar --output=$archive $env:EVIDENCE_SHA experiments/xapu-pitch-3794
+          git -C evidence -c core.autocrlf=false archive --format=tar --output=$archive $env:EVIDENCE_SHA experiments/xapu-pitch-3794
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           tar.exe -xf $archive -C $unpack
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-          $runner = Join-Path $unpack 'experiments/xapu-pitch-3794/run-native.ps1'
+          $package = Join-Path $unpack 'experiments/xapu-pitch-3794'
+          $manifest = Join-Path $package 'SHA256SUMS'
+          $manifestHash = (Get-FileHash -LiteralPath $manifest -Algorithm SHA256).Hash.ToLowerInvariant()
+          if ($manifestHash -cne $env:EVIDENCE_MANIFEST_SHA256) { throw 'Unexpected evidence manifest' }
+          $entries = @(Get-Content -LiteralPath $manifest)
+          foreach ($line in $entries) {
+            $expectedHash, $relative = $line -split '  ', 2
+            if ($expectedHash -cnotmatch '^[a-f0-9]{64}$' -or $relative -cnotmatch '^[A-Za-z0-9_-][A-Za-z0-9._/-]*$' -or $relative.Split('/') -contains '..') {
+              throw 'Invalid evidence manifest entry'
+            }
+            $file = Join-Path $package $relative
+            $actualHash = (Get-FileHash -LiteralPath $file -Algorithm SHA256).Hash.ToLowerInvariant()
+            if ($actualHash -cne $expectedHash) { throw "Evidence SHA-256 mismatch for $relative" }
+          }
+          $files = @(Get-ChildItem -LiteralPath $package -File -Recurse)
+          if ($files.Count -ne ($entries.Count + 1)) { throw 'Unexpected archived evidence file count' }
+          Write-Host "XAPU_EVIDENCE_MANIFEST SHA256 $manifestHash files=$($files.Count)"
+          $runner = Join-Path $package 'run-native.ps1'
           $out = Join-Path $env:RUNNER_TEMP 'xapu-pitch-results'
           $sourcePath = (Resolve-Path upstream).Path
           & $runner -Checkout $sourcePath -Results $out
