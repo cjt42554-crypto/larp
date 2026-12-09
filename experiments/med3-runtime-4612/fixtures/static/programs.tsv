@@ -1,0 +1,14 @@
+shape	words	assembly
+dynamic	d5570000 040e0501	v_med3_f32 v0, v1, v2, v3
+clamp-first	d5570000 03c9e701	v_med3_f32 v0, v1, -1.0, 1.0
+clamp-middle	d5570000 03ca02f3	v_med3_f32 v0, -1.0, v1, 1.0
+clamp-last	d5570000 0405e4f3	v_med3_f32 v0, -1.0, 1.0, v1
+clamp-reversed	d5570000 03cde501	v_med3_f32 v0, v1, 1.0, -1.0
+zero-first	7e0802ff 80000000 d5570000 02020901	v_mov_b32 v4, 0x80000000 | v_med3_f32 v0, v1, v4, 0
+zero-last	7e0802ff 80000000 d5570000 04050104	v_mov_b32 v4, 0x80000000 | v_med3_f32 v0, v4, 0, v1
+unit-first	d5570000 03c90101	v_med3_f32 v0, v1, 0, 1.0
+abs-first	d5570100 040e0501	v_med3_f32 v0, |v1|, v2, v3
+neg-third	d5570000 840e0501	v_med3_f32 v0, v1, v2, -v3
+scale-only	d5570000 0c0e0501	v_med3_f32 v0, v1, v2, v3 mul:2
+abs-neg-scale	d5570500 cc0e0501	v_med3_f32 v0, |v1|, -v2, -|v3| mul:2
+abs-neg-omod-clamp	d5578500 cc0e0501	v_med3_f32 v0, |v1|, -v2, -|v3| clamp mul:2

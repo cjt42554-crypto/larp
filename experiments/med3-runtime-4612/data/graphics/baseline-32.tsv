@@ -1,0 +1,56 @@
+dead-mode-in-exec-region-cs	ok	2664 bytes
+dead-mode-in-exec-region-ps	ok	2226 bytes
+defined-merge-after-exec-region-cs	ok	2704 bytes
+defined-merge-after-exec-region-ps	ok	2222 bytes
+defined-merge-dead-med3-cs	ok	2532 bytes
+defined-merge-dead-med3-ps	ok	2058 bytes
+defined-merge-dead-readback-cs	ok	2496 bytes
+defined-merge-dead-readback-ps	ok	2022 bytes
+defined-merge-finite-constant-med3-cs	ok	2644 bytes
+defined-merge-finite-constant-med3-ps	ok	1962 bytes
+dominating-runtime-med3-and-readback-cs	err	emission: GFX10 code at 0x40: s_getreg_b32 is not supported
+dominating-runtime-med3-and-readback-ps	err	emission: GFX10 code at 0x30: s_getreg_b32 is not supported
+exec-predicated-mode-readback-cs	err	emission: GFX10 code at 0x50: s_getreg_b32 is not supported
+exec-predicated-mode-readback-ps	err	emission: GFX10 code at 0x40: s_getreg_b32 is not supported
+exec-predicated-mode-source-cs	err	emission: GFX10 code at 0x50: s_getreg_b32 is not supported
+exec-predicated-mode-source-ps	err	emission: GFX10 code at 0x40: s_getreg_b32 is not supported
+exec-predicated-mode-through-scalar-condition-cs	err	emission: GFX10 code at 0x68: s_getreg_b32 is not supported
+exec-predicated-mode-through-scalar-condition-ps	err	emission: GFX10 code at 0x58: s_getreg_b32 is not supported
+exec-predicated-mode-through-vector-condition-cs	err	emission: GFX10 code at 0x70: s_getreg_b32 is not supported
+exec-predicated-mode-through-vector-condition-ps	err	emission: GFX10 code at 0x60: s_getreg_b32 is not supported
+exec-predicated-mode-through-vgpr-cs	err	emission: GFX10 code at 0x58: s_getreg_b32 is not supported
+exec-predicated-mode-through-vgpr-ps	err	emission: GFX10 code at 0x48: s_getreg_b32 is not supported
+half-round-join-cs	ok	3184 bytes
+half-round-join-ps	ok	2718 bytes
+missing-sgpr-mode-exact-readback-cs	err	emission: GFX10 code at 0x40: s_getreg_b32 is not supported
+missing-sgpr-mode-exact-readback-ps	err	emission: GFX10 code at 0x30: s_getreg_b32 is not supported
+partial-half-write-ieee-readback-cs	err	emission: GFX10 code at 0x50: s_getreg_b32 is not supported
+partial-half-write-ieee-readback-ps	err	emission: GFX10 code at 0x40: s_getreg_b32 is not supported
+static-off-in-exec-region-cs	ok	2876 bytes
+static-off-in-exec-region-ps	ok	2430 bytes
+static-on-in-exec-region-cs	ok	3000 bytes
+static-on-in-exec-region-ps	ok	2558 bytes
+uniform-loop-med3-and-readback-cs	err	emission: GFX10 code at 0x68: s_getreg_b32 is not supported
+uniform-loop-med3-and-readback-ps	err	emission: GFX10 code at 0x58: s_getreg_b32 is not supported
+uniform-merge-med3-and-readback-cs	err	emission: GFX10 code at 0x5c: s_getreg_b32 is not supported
+uniform-merge-med3-and-readback-ps	err	emission: GFX10 code at 0x4c: s_getreg_b32 is not supported
+uniform-merge-med3-cs	ok	2696 bytes
+uniform-merge-med3-ps	ok	2222 bytes
+unknown-loop-exact-readback-cs	err	emission: GFX10 code at 0x5c: s_getreg_b32 is not supported
+unknown-loop-exact-readback-ps	err	emission: GFX10 code at 0x4c: s_getreg_b32 is not supported
+unknown-merge-after-exec-region-cs	ok	2704 bytes
+unknown-merge-after-exec-region-ps	ok	2222 bytes
+unknown-merge-exact-readback-cs	err	emission: GFX10 code at 0x54: s_getreg_b32 is not supported
+unknown-merge-exact-readback-ps	err	emission: GFX10 code at 0x44: s_getreg_b32 is not supported
+unrelated-mode-exact-readback-cs	err	emission: GFX10 code at 0x44: s_getreg_b32 is not supported
+unrelated-mode-exact-readback-ps	err	emission: GFX10 code at 0x34: s_getreg_b32 is not supported
+unrelated-mode-in-exec-region-cs	ok	2876 bytes
+unrelated-mode-in-exec-region-ps	ok	2430 bytes
+vector-phi-mode-source-control-cs	err	emission: GFX10 code at 0x54: s_getreg_b32 is not supported
+vector-phi-mode-source-control-ps	err	emission: GFX10 code at 0x44: s_getreg_b32 is not supported
+whole-wave-control-cs	ok	2716 bytes
+whole-wave-control-ps	ok	2062 bytes
+whole-wave-dead-mode-cs	ok	2716 bytes
+whole-wave-dead-mode-ps	ok	2062 bytes
+whole-wave-finite-constant-med3-cs	ok	2880 bytes
+whole-wave-finite-constant-med3-ps	ok	2234 bytes

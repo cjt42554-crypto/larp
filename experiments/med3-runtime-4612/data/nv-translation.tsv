@@ -1,0 +1,51 @@
+guest_wave	shape	translation	details
+32	root-echo	ok	2676 bytes
+32	untouched	ok	2876 bytes
+32	literal-off	ok	2876 bytes
+32	literal-on	ok	3004 bytes
+32	sgpr-write	ok	3148 bytes
+32	sgpr-read	ok	2676 bytes
+32	sgpr-both	ok	3156 bytes
+32	initial-read	failed	Unsupported { offset: 48, what: "initial HW_REG_MODE.IEEE" }
+32	merged	ok	3168 bytes
+32	merged-both	ok	3176 bytes
+32	per-branch	ok	3160 bytes
+32	loop	ok	3196 bytes
+32	loop-both	ok	3204 bytes
+32	range-both	ok	3160 bytes
+32	omod-both	ok	3172 bytes
+32	exec-partial-both	ok	3252 bytes
+32	exec-empty-both	ok	3252 bytes
+32	exec-empty-unconditional-both	ok	3160 bytes
+32	exec-source-both	ok	3264 bytes
+32	exec-readback-both	ok	3112 bytes
+32	exec-scc-both	ok	3288 bytes
+32	exec-bridge-both	ok	3332 bytes
+32	exec-vector-control-both	ok	3336 bytes
+32	unknown-merge-both	failed	Unsupported { offset: 80, what: "initial HW_REG_MODE.IEEE" }
+32	unrelated-read	failed	Unsupported { offset: 56, what: "s_getreg_b32" }
+64	root-echo	ok	2952 bytes
+64	untouched	ok	3144 bytes
+64	literal-off	ok	3144 bytes
+64	literal-on	ok	3272 bytes
+64	sgpr-write	ok	3420 bytes
+64	sgpr-read	ok	2952 bytes
+64	sgpr-both	ok	3432 bytes
+64	initial-read	failed	Unsupported { offset: 56, what: "initial HW_REG_MODE.IEEE" }
+64	merged	ok	3440 bytes
+64	merged-both	ok	3452 bytes
+64	per-branch	ok	3432 bytes
+64	loop	ok	3472 bytes
+64	loop-both	ok	3480 bytes
+64	range-both	ok	3436 bytes
+64	omod-both	ok	3448 bytes
+64	exec-partial-both	ok	3628 bytes
+64	exec-empty-both	ok	3628 bytes
+64	exec-empty-unconditional-both	ok	3432 bytes
+64	exec-source-both	ok	3636 bytes
+64	exec-readback-both	ok	3484 bytes
+64	exec-scc-both	ok	3660 bytes
+64	exec-bridge-both	ok	3648 bytes
+64	exec-vector-control-both	ok	3720 bytes
+64	unknown-merge-both	failed	Unsupported { offset: 88, what: "initial HW_REG_MODE.IEEE" }
+64	unrelated-read	failed	Unsupported { offset: 64, what: "s_getreg_b32" }

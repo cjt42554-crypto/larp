@@ -1,0 +1,3 @@
+adapter	pci	flags	wave_min	wave_max	software	readback_sha256
+amd	1002:13c0	0x0	32	64	radv 26.2.4, VKD3D-Proton 020fc9441762f67+, GE-Proton11-16	5fd57abd7e00f0c3b292947e338d3c215320161e74e36448ff52745f8e86b488
+nv	10de:2d59	0x0	32	32	NVIDIA 580.178.4, VKD3D-Proton 020fc9441762f67+, GE-Proton11-16	5fd57abd7e00f0c3b292947e338d3c215320161e74e36448ff52745f8e86b488

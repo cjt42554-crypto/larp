@@ -1,0 +1,8 @@
+wineserver: using server-side synchronization.
+
+running 3 tests
+test emit::lower::int_image_load_tests::explicit_ieee_med3_keeps_operand_order_with_constant_bounds ... ok
+test emit::lower::int_image_load_tests::ieee_mode_and_half_rounding_follow_explicit_cfg_writes_independently ... ok
+test emit::lower::int_image_load_tests::ieee_mode_survives_a_live_exec_skip ... ok
+
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 134 filtered out; finished in 0.02s

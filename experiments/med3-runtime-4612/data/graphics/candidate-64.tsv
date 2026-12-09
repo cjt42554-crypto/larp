@@ -1,0 +1,56 @@
+dead-mode-in-exec-region-cs	ok	2664 bytes
+dead-mode-in-exec-region-ps	ok	2218 bytes
+defined-merge-after-exec-region-cs	ok	3208 bytes
+defined-merge-after-exec-region-ps	ok	2214 bytes
+defined-merge-dead-med3-cs	ok	2532 bytes
+defined-merge-dead-med3-ps	ok	2054 bytes
+defined-merge-dead-readback-cs	ok	2496 bytes
+defined-merge-dead-readback-ps	ok	2022 bytes
+defined-merge-finite-constant-med3-cs	ok	2992 bytes
+defined-merge-finite-constant-med3-ps	ok	1966 bytes
+dominating-runtime-med3-and-readback-cs	ok	3000 bytes
+dominating-runtime-med3-and-readback-ps	ok	2522 bytes
+exec-predicated-mode-readback-cs	ok	2728 bytes
+exec-predicated-mode-readback-ps	err	emission: GFX10 code at 0x0: MODE.IEEE without full guest-wave control flow is not supported
+exec-predicated-mode-source-cs	ok	2732 bytes
+exec-predicated-mode-source-ps	err	emission: GFX10 code at 0x0: MODE.IEEE without full guest-wave control flow is not supported
+exec-predicated-mode-through-scalar-condition-cs	ok	2748 bytes
+exec-predicated-mode-through-scalar-condition-ps	err	emission: GFX10 code at 0x0: MODE.IEEE without full guest-wave control flow is not supported
+exec-predicated-mode-through-vector-condition-cs	ok	2764 bytes
+exec-predicated-mode-through-vector-condition-ps	err	emission: GFX10 code at 0x0: MODE.IEEE without full guest-wave control flow is not supported
+exec-predicated-mode-through-vgpr-cs	ok	2808 bytes
+exec-predicated-mode-through-vgpr-ps	err	emission: GFX10 code at 0x0: MODE.IEEE without full guest-wave control flow is not supported
+half-round-join-cs	ok	3184 bytes
+half-round-join-ps	ok	2702 bytes
+missing-sgpr-mode-exact-readback-cs	ok	2732 bytes
+missing-sgpr-mode-exact-readback-ps	err	emission: GFX10 code at 0x30: a hardware SGPR input is not supported
+partial-half-write-ieee-readback-cs	ok	2840 bytes
+partial-half-write-ieee-readback-ps	ok	2358 bytes
+static-off-in-exec-region-cs	ok	2876 bytes
+static-off-in-exec-region-ps	ok	2422 bytes
+static-on-in-exec-region-cs	ok	3000 bytes
+static-on-in-exec-region-ps	ok	2554 bytes
+uniform-loop-med3-and-readback-cs	ok	3032 bytes
+uniform-loop-med3-and-readback-ps	ok	2614 bytes
+uniform-merge-med3-and-readback-cs	ok	3000 bytes
+uniform-merge-med3-and-readback-ps	ok	2518 bytes
+uniform-merge-med3-cs	ok	2992 bytes
+uniform-merge-med3-ps	ok	2510 bytes
+unknown-loop-exact-readback-cs	err	emission: GFX10 code at 0x5c: initial HW_REG_MODE.IEEE is not supported
+unknown-loop-exact-readback-ps	err	emission: GFX10 code at 0x4c: initial HW_REG_MODE.IEEE is not supported
+unknown-merge-after-exec-region-cs	ok	2704 bytes
+unknown-merge-after-exec-region-ps	ok	2214 bytes
+unknown-merge-exact-readback-cs	err	emission: GFX10 code at 0x54: initial HW_REG_MODE.IEEE is not supported
+unknown-merge-exact-readback-ps	err	emission: GFX10 code at 0x44: initial HW_REG_MODE.IEEE is not supported
+unrelated-mode-exact-readback-cs	err	emission: GFX10 code at 0x44: initial HW_REG_MODE.IEEE is not supported
+unrelated-mode-exact-readback-ps	err	emission: GFX10 code at 0x34: initial HW_REG_MODE.IEEE is not supported
+unrelated-mode-in-exec-region-cs	ok	2876 bytes
+unrelated-mode-in-exec-region-ps	ok	2422 bytes
+vector-phi-mode-source-control-cs	ok	2812 bytes
+vector-phi-mode-source-control-ps	err	emission: GFX10 code at 0x0: MODE.IEEE without full guest-wave control flow is not supported
+whole-wave-control-cs	ok	2716 bytes
+whole-wave-control-ps	ok	2070 bytes
+whole-wave-dead-mode-cs	ok	2716 bytes
+whole-wave-dead-mode-ps	ok	2070 bytes
+whole-wave-finite-constant-med3-cs	ok	3208 bytes
+whole-wave-finite-constant-med3-ps	ok	2242 bytes
