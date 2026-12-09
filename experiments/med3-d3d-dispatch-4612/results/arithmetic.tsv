@@ -1,0 +1,8 @@
+shape	dispatches_per_run	lane_words_per_run	changed_dispatches	changed_lane_words	base_words_disagreeing_with_spec	d2_words_disagreeing_with_spec
+untouched	84	4032	0	0	n/a	n/a
+literal-off	84	4032	0	0	0	0
+literal-on	84	4032	72	3456	3456	0
+sgpr-write	84	4032	0	0	1728	1728
+merged	84	4032	0	0	1728	1728
+per-branch	84	4032	36	1728	1728	0
+loop	84	4032	0	0	1728	1728

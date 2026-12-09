@@ -1,0 +1,27 @@
+guest_wave	shape	translation	details
+32	root-echo	ok	2676 bytes
+32	untouched	ok	2876 bytes
+32	literal-off	ok	2876 bytes
+32	literal-on	ok	2876 bytes
+32	sgpr-write	ok	2876 bytes
+32	sgpr-read	failed	Unsupported { offset: 56, what: "s_getreg_b32" }
+32	sgpr-both	failed	Unsupported { offset: 64, what: "s_getreg_b32" }
+32	initial-read	failed	Unsupported { offset: 48, what: "s_getreg_b32" }
+32	merged	ok	2876 bytes
+32	merged-both	failed	Unsupported { offset: 92, what: "s_getreg_b32" }
+32	per-branch	ok	3032 bytes
+32	loop	ok	2932 bytes
+32	loop-both	failed	Unsupported { offset: 104, what: "s_getreg_b32" }
+64	root-echo	ok	2952 bytes
+64	untouched	ok	3144 bytes
+64	literal-off	ok	3144 bytes
+64	literal-on	ok	3144 bytes
+64	sgpr-write	ok	3144 bytes
+64	sgpr-read	failed	Unsupported { offset: 64, what: "s_getreg_b32" }
+64	sgpr-both	failed	Unsupported { offset: 72, what: "s_getreg_b32" }
+64	initial-read	failed	Unsupported { offset: 56, what: "s_getreg_b32" }
+64	merged	ok	3148 bytes
+64	merged-both	failed	Unsupported { offset: 100, what: "s_getreg_b32" }
+64	per-branch	ok	3304 bytes
+64	loop	ok	3204 bytes
+64	loop-both	failed	Unsupported { offset: 112, what: "s_getreg_b32" }
