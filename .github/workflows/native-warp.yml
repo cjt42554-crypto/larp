@@ -1,0 +1,47 @@
+name: Native Windows WARP verification
+on:
+  push:
+    branches: [verification/windows-warp-20261209]
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: windows-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - name: Print the adapter returned for WARP and check the real device
+        env:
+          LARP_WARP: '1'
+          CARGO_TERM_COLOR: never
+        shell: pwsh
+        run: |
+          @'
+
+          #[cfg(test)]
+          #[test]
+          fn native_windows_positive_warp_control() {
+              let _guard = GPU_TEST_LOCK.lock().unwrap_or_else(|e| e.into_inner());
+              unsafe {
+                  let factory: IDXGIFactory4 = CreateDXGIFactory2(DXGI_CREATE_FACTORY_FLAGS(0)).unwrap();
+                  let adapter = Host::warp_adapter(&factory).expect("native WARP enumeration");
+                  let desc = adapter.GetDesc1().unwrap();
+                  let end = desc.Description.iter().position(|&x| x == 0).unwrap_or(desc.Description.len());
+                  println!("native WARP adapter={} PCI={:04x}:{:04x} flags={:#x} LUID={:08x}:{:08x}",
+                      String::from_utf16_lossy(&desc.Description[..end]), desc.VendorId, desc.DeviceId,
+                      desc.Flags, desc.AdapterLuid.HighPart as u32, desc.AdapterLuid.LowPart);
+                  assert_ne!(desc.Flags & DXGI_ADAPTER_FLAG_SOFTWARE.0 as u32, 0);
+                  let mut device: Option<ID3D12Device> = None;
+                  D3D12CreateDevice(&adapter, D3D_FEATURE_LEVEL_12_0, &mut device).unwrap();
+                  assert_eq!(device.unwrap().GetAdapterLuid(), desc.AdapterLuid);
+                  let host = Host::new().expect("native SM 6.6 WARP");
+                  assert_eq!(host.device.GetAdapterLuid(), desc.AdapterLuid);
+              }
+          }
+          '@ | Add-Content -Encoding utf8 crates/larp-shader/src/emit/host.rs
+          cargo test --locked -p larp-shader --lib explicit_warp_selection_requires_a_software_adapter -- --nocapture
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          cargo test --locked -p larp-shader --lib native_windows_positive_warp_control -- --nocapture
+          exit $LASTEXITCODE
