@@ -1376,6 +1376,19 @@ pub(crate) fn format_binding(control_key: &str) -> String {
     let Some(meta) = CONTROLS.iter().find(|m| m.key == control_key) else {
         return "(unknown)".to_owned();
     };
+    // Movement accepts the legacy spelling first and filters its key list.
+    // Show and export the keys used by the active input mapping.
+    let bindings = &guard.bindings;
+    let movement: Option<&[u8]> = match meta.key {
+        "move_up" => Some(&bindings.move_up),
+        "move_down" => Some(&bindings.move_down),
+        "move_left" => Some(&bindings.move_left),
+        "move_right" => Some(&bindings.move_right),
+        _ => None,
+    };
+    if let Some(keys) = movement {
+        return format_key_list(keys);
+    }
     let lookup = std::iter::once(meta.key)
         .chain(meta.aliases.iter().copied())
         .find_map(|k| guard.entries.get(k));
@@ -1396,12 +1409,17 @@ pub(crate) fn format_binding(control_key: &str) -> String {
                 }
             }
         }
-        None if meta.key == "walk" => {
-            let names: Vec<String> = guard.bindings.walk_vks.iter().map(|&vk| vk_name(vk)).collect();
-            if names.is_empty() { "(unbound)".to_owned() } else { names.join(", ") }
-        }
+        None if meta.key == "walk" => format_key_list(&bindings.walk_vks),
         None if meta.default_text == "none" => "(unbound)".to_owned(),
         None => meta.default_text.to_owned(),
+    }
+}
+
+fn format_key_list(keys: &[u8]) -> String {
+    if keys.is_empty() {
+        "(unbound)".to_owned()
+    } else {
+        keys.iter().map(|&vk| vk_name(vk)).collect::<Vec<_>>().join(", ")
     }
 }
 
