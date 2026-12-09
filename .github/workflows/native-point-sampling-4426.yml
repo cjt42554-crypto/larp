@@ -1,0 +1,44 @@
+name: 'Larp #4426 point sampling on Microsoft WARP'
+on:
+  push:
+    branches: [verification/windows-point-sampling-4426]
+permissions:
+  contents: read
+jobs:
+  warp:
+    name: Native WARP - ${{ matrix.variant }}
+    runs-on: windows-latest
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        variant: [base, head, step, review]
+    env:
+      CARGO_TERM_COLOR: never
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          path: harness
+          persist-credentials: false
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          repository: larpcity/larp
+          ref: fa29b64edab86746ee7b1dbbb99984b42e517077
+          path: source
+          persist-credentials: false
+      - name: Fetch exact PR tip and its original parent
+        shell: pwsh
+        run: |
+          git -C source fetch --no-tags --depth=1 origin 332aebddf4f6d227c8d7b4ec5cf0192dbba592ac 9135afc812c1e42a41f1f9ef49b0fd6ad336aa4a
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - name: Translate and read back generated textures
+        shell: pwsh
+        env:
+          MIP_VARIANT: ${{ matrix.variant }}
+        run: ./harness/.github/verification/point-sampling-4426/run-warp.ps1 source
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: warp-4426-${{ matrix.variant }}
+          path: ${{ runner.temp }}/warp-point-sampling/output/*.tsv
+          if-no-files-found: error
+          retention-days: 7

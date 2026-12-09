@@ -1,0 +1,51 @@
+            // A point sampler of the console with its truncation bit clear (word 0, bit 27)
+            // rounds the scaled coordinate to nearest-even on a 1/64 grid of a texel, then drops
+            // the fraction; the host's truncates. So a coordinate up to 1/128 of a texel below
+            // an edge reads the texel after the edge there and the one before it here, and on
+            // NVIDIA so does u = n * (1 / w), a few ULPs above it. The title's shadow min/max
+            // mips read their 2x2 blocks at such corners. So the coordinates move up by half
+            // that grid step, 1/128 of a texel of the level the host reads: rounding, then
+            // truncating. A coordinate further than that below an edge reads what it read before.
+            if op == 62
+                && !*unorm
+                && kind != 5
+                && shs.len() == 1
+                && let Source::Constant(w) = ss
+                && point_rounds(w)
+            {
+                let (i32t, f32t) = (self.s.t.i32, self.s.t.f32);
+                let dims = self.s.m.named_struct("dx.types.Dimensions", vec![i32t; 4]);
+                let z = self.s.m.i32(0);
+                let s = super::StaticSampler::from_words([w[0], w[1], w[2], w[3]]);
+                // The level the host's sampler reads: the named one (0 for `_lz`) plus the
+                // sampler's bias, within the sampler's levels, rounded half up (D3D's point mip
+                // filter), within the view's. A sampler without a mip filter has levels 0 to 0.
+                let mip = if name == "image_sample_l" || s.mip_lod_bias != 0.0 || s.min_lod != 0.0 {
+                    let named = if name == "image_sample_l" {
+                        let lod = addr_packed(self, coord_base, coords)?;
+                        to_float(self, lod)
+                    } else {
+                        self.s.m.f32(0)
+                    };
+                    let f = |l: &mut Self, x: f32| l.s.m.f32(x.to_bits());
+                    let bias = f(self, s.mip_lod_bias);
+                    let (lo, hi) = (f(self, s.min_lod), f(self, s.max_lod));
+                    let (half, zero) = (f(self, 0.5), f(self, 0.0));
+                    let lod = self.s.m.bin(c, Bin::Add, named, bias);
+                    let lod = self.binary(36, lod, hi); // minimum
+                    let lod = self.binary(35, lod, lo); // maximum
+                    let lod = self.s.m.bin(c, Bin::Add, lod, half);
+                    let lod = self.unary(27, lod); // round down
+                    let d0 = self.s.op(c, "getDimensions", Attr::ReadOnly, dims, 72, &[h, z]);
+                    let levels = self.s.m.extract(c, d0, 3);
+                    let levels = self.s.m.cast(c, Cast::UiToFp, levels, f32t);
+                    let one = f(self, 1.0);
+                    let last = self.s.m.bin(c, Bin::Sub, levels, one);
+                    let lod = self.binary(36, lod, last); // minimum
+                    let lod = self.binary(35, lod, zero); // maximum
+                    self.s.m.cast(c, Cast::FpToUi, lod, i32t)
+                } else {
+                    z
+                };
+                let d = self.s.op(c, "getDimensions", Attr::ReadOnly, dims, 72, &[h, mip]);
+                let step = self.s.m.f32((1.0f32 / 128.0).to_bits());
