@@ -1,0 +1,9 @@
+D3D12 runtime	GE-Proton11-16, VKD3D-Proton 020fc9441762f67+
+Shaders	cs_6_6, -O3 -Gis, forced wave32 and wave64
+DXC	libdxcompiler.so: 1.10(5607-b6a4228f)(1.10.2611.19)
+Cross compiler	x86_64-w64-mingw32-g++-posix (GCC) 13-posix
+probe-32.dxil SHA-256	f533f4846016ef5a4f4a7ec7c033e71bc263db8445f563480354024a8d06b734
+probe-64.dxil SHA-256	2227a818d3b7c18ed67b0bd2c60fd78e83841cce959fc1028947531d3b6b5665
+wave-readback.exe SHA-256	7f97d80721f3be988a6ae2d34dc15b4b7315f1ce327cf3eb96861f015338d727
+dxc SHA-256	32d5dd277688863a94bbf36664505dbb84cffc8b744886e15cd3d0b36ba892e6
+dxv SHA-256	c127329a6762502410997afb4002c19aee74b095f5dac17bd102355ae90cb73e
