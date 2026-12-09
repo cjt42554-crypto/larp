@@ -650,8 +650,9 @@ mod tests {
                 let v = s.m.extract(b, row1, c);
                 f.push(s.m.cast(b, Cast::Bitcast, v, f32t));
             }
+            let tmin = if clamp_tmin { f[0] } else { s.m.f32(0) };
             let (valid, clamped_tmin) =
-                emit_ray_valid(&mut s, b, f[0], clamp_tmin, f[1], [f[2], f[3], f[4]], [f[5], f[6], f[7]]);
+                emit_ray_valid(&mut s, b, tmin, clamp_tmin, f[1], [f[2], f[3], f[4]], [f[5], f[6], f[7]]);
             let valid_i32 = s.m.select(b, valid, one, zero);
             let clamped_i32 = s.m.cast(b, Cast::Bitcast, clamped_tmin, i32t);
             let (undef, four, mask) = (s.m.undef(i32t), s.m.i32(4), s.m.i8(0xF));
@@ -784,6 +785,17 @@ mod tests {
     #[cfg(windows)]
     #[test]
     fn ray_valid_clamps_negative_tmin_and_rejects_nan_or_negative_tmax_on_gpu() {
+        check_ray_valid_on_gpu(true);
+    }
+
+    #[cfg(windows)]
+    #[test]
+    fn ray_valid_with_constant_zero_tmin_on_gpu() {
+        check_ray_valid_on_gpu(false);
+    }
+
+    #[cfg(windows)]
+    fn check_ray_valid_on_gpu(clamp_tmin: bool) {
         use windows::Win32::Graphics::Direct3D::D3D_FEATURE_LEVEL_12_0;
         use windows::Win32::Graphics::Direct3D12::*;
         use windows::Win32::Graphics::Dxgi::Common::*;
@@ -889,7 +901,7 @@ mod tests {
             }
         }
 
-        let (shader, _) = build_ray_valid_shader(true);
+        let (shader, _) = build_ray_valid_shader(clamp_tmin);
         let ray_case = |tmin: f32, tmax: f32, origin: [f32; 3], dir: [f32; 3]| -> [u32; 8] {
             [
                 tmin.to_bits(),
@@ -1149,7 +1161,13 @@ mod tests {
                 back.Unmap(0, None);
                 slice
             };
-            for ((name, _, want_valid, want_tmin), [got_valid, got_tmin]) in cases.iter().zip(got) {
+            for ((name, input, want_valid, want_tmin), [got_valid, got_tmin]) in cases.iter().zip(got) {
+                if !clamp_tmin {
+                    let tmax = f64::from(f32::from_bits(input[1]));
+                    let ordered = input[2..].iter().all(|&bits| !f32::from_bits(bits).is_nan());
+                    assert_eq!([got_valid, got_tmin], [u32::from(ordered && tmax >= 0.0), 0], "{label}/{name}");
+                    continue;
+                }
                 if let Some(want_valid) = want_valid {
                     assert_eq!(got_valid, *want_valid, "{label}/{name}: valid mismatch");
                 }
