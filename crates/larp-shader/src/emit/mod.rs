@@ -124,8 +124,8 @@ use crate::{ShaderError, io, ir, resource, structure};
 
 pub use sampler::StaticSampler;
 pub use lower::{
-    host_float_bits, host_nvidia, host_point_loads, host_uses_wave32, set_host_max_wave, set_host_nvidia,
-    set_host_point_loads,
+    POINT_LOADS_SWITCH, POINT_LOADS_WORDS, host_float_bits, host_nvidia, host_point_loads,
+    host_uses_wave32, point_loads_from, set_host_max_wave, set_host_nvidia, set_host_point_loads,
 };
 pub use rect::rect_list_gs;
 pub use shader::{

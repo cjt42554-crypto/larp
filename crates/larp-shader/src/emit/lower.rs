@@ -2375,6 +2375,24 @@ pub fn set_host_max_wave(lanes: u32) {
     HOST_MAX_WAVE.store(lanes, std::sync::atomic::Ordering::Relaxed);
 }
 
+/// The switch that says whether point samples are read as texel loads whatever the host
+/// (`0` or `1`; see [`set_host_point_loads`]), read where the host is made and by `larp
+/// translate`.
+pub const POINT_LOADS_SWITCH: &str = "LARP_SHADER_POINT_LOADS";
+
+/// The words [`POINT_LOADS_SWITCH`] takes (`larp_core::switch::word`): `0` and `1`.
+pub const POINT_LOADS_WORDS: &[&str] = &["0", "1"];
+
+/// Whether point samples are read as texel loads, from what [`POINT_LOADS_SWITCH`] `said`
+/// (one of [`POINT_LOADS_WORDS`], or none) and the reader's `default` when it said nothing.
+pub fn point_loads_from(said: Option<&str>, default: bool) -> bool {
+    match said {
+        Some("1") => true,
+        Some("0") => false,
+        _ => default,
+    }
+}
+
 /// Whether level-0 samples through a point, clamp immediate sampler are read as texel loads
 /// (see [`set_host_point_loads`]).
 static HOST_POINT_LOADS: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
@@ -2393,7 +2411,8 @@ thread_local! {
 /// and lit wet surfaces red; the same texel loaded did not (`OpImageFetch` in place of the
 /// sample in that shader's SPIR-V). Whether vkd3d-proton or the driver is at fault is not
 /// known; this is a workaround, to be removed once that sample reads right with it off on the
-/// heap path. Known once the host is made.
+/// heap path. Known once the host is made. [`POINT_LOADS_SWITCH`] `=0` turns the loads off,
+/// `=1` on for any host.
 pub fn set_host_point_loads(on: bool) {
     HOST_POINT_LOADS.store(on, std::sync::atomic::Ordering::Relaxed);
 }
@@ -16778,6 +16797,15 @@ mod int_image_load_tests {
         let names = sample_lz_names(LINEAR_CLAMP, true);
         assert!(names.iter().any(|n| n == "dx.op.sampleLevel.f32"), "{names:?}");
         assert!(!names.iter().any(|n| n == "dx.op.textureLoad.f32"), "{names:?}");
+    }
+
+    #[test]
+    fn point_loads_follow_the_switch_both_ways() {
+        for default in [false, true] {
+            assert!(!super::point_loads_from(Some("0"), default));
+            assert!(super::point_loads_from(Some("1"), default));
+            assert_eq!(super::point_loads_from(None, default), default);
+        }
     }
 
     #[test]
