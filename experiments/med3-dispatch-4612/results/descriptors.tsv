@@ -1,0 +1,5 @@
+kernel	wave	initial_ieee	compute_pgm_rsrc1	kernel_code_properties
+med3_w32_i0	32	0	e00c0001	0408
+med3_w32_i1	32	1	e08c0001	0408
+med3_w64_i0	64	0	e00c0003	0008
+med3_w64_i1	64	1	e08c0003	0008

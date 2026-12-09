@@ -1,0 +1,14 @@
+HIP 70152801 PCI 1002:13c0 rev d8 GC 10.3.6
+loaded once: SHA-256 11d10f05eddc7a3368f47b55632aabb2e7e811c994a04a024bca3e6950409d94
+med3_w32_i0 dispatch=0 requested=0: entry=['000000c0'] before_med3=['000000c0'] rows=128
+med3_w32_i0 dispatch=1 requested=1: entry=['000000c0'] before_med3=['000002c0'] rows=128
+med3_w32_i0 dispatch=2 requested=0: entry=['000000c0'] before_med3=['000000c0'] rows=128
+med3_w32_i1 dispatch=0 requested=0: entry=['000002c0'] before_med3=['000000c0'] rows=128
+med3_w32_i1 dispatch=1 requested=1: entry=['000002c0'] before_med3=['000002c0'] rows=128
+med3_w32_i1 dispatch=2 requested=0: entry=['000002c0'] before_med3=['000000c0'] rows=128
+med3_w64_i0 dispatch=0 requested=0: entry=['000000c0'] before_med3=['000000c0'] rows=128
+med3_w64_i0 dispatch=1 requested=1: entry=['000000c0'] before_med3=['000002c0'] rows=128
+med3_w64_i0 dispatch=2 requested=0: entry=['000000c0'] before_med3=['000000c0'] rows=128
+med3_w64_i1 dispatch=0 requested=0: entry=['000002c0'] before_med3=['000000c0'] rows=128
+med3_w64_i1 dispatch=1 requested=1: entry=['000002c0'] before_med3=['000002c0'] rows=128
+med3_w64_i1 dispatch=2 requested=0: entry=['000002c0'] before_med3=['000000c0'] rows=128
