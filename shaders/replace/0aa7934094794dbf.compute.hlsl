@@ -39,6 +39,7 @@ static const uint GroupSize = 1024;
 static const uint SharedWords = 4 * GroupSize;
 static const uint ValidWord = 1u << 16;
 groupshared uint sharedWork[SharedWords];
+groupshared uint sharedMaxOperations;
 
 uint readWork(globallycoherent RWBuffer<uint> workspace, uint base, uint index) {
     if (index < SharedWords) {
@@ -115,40 +116,48 @@ void main(uint3 group : SV_GroupID, uint thread : SV_GroupIndex) {
     uint workBase = entry.y * 8;
     for (uint round = 0; round < header.w; ++round) {
         AllMemoryBarrierWithGroupSync();
-        if (round >= streamRounds) continue;
-        uint operations = program[table + pc++];
-        for (uint i = 0; i < operations; ++i) {
-            pc = (pc + 7) & ~7u;
-            // Each expression begins with an 8-bit opcode, a 16-bit
-            // destination and a 16-bit length, followed by operand indices.
-            uint a = program[table + pc];
-            uint b = program[table + pc + 1];
-            uint c = program[table + pc + 2];
-            uint opcode = a & 255;
-            uint dest = (a >> 8) | ((b & 255) << 8);
-            uint count = (b >> 8) | ((c & 255) << 8);
-            uint arity = (opcode >= 2 && opcode <= 6) || opcode == 9 || opcode == 10 ? 2 :
-                         opcode >= 7 && opcode <= 14 ? 1 : 0;
-            if (lane < count && arity != 0) {
-                uint cursor = table + pc + 2 + arity * lane;
-                uint low = program[cursor];
-                uint high = program[cursor + 1];
-                uint first = (low >> 8) | ((high & 255) << 8);
-                uint second = 0;
-                if (arity == 2) second = (high >> 8) | ((program[cursor + 2] & 255) << 8);
-                if (opcode == 2) {
-                    output[offsets.x * 8 + first] = readWork(workspace, workBase, second);
-                } else {
-                    float x = f16tof32(readWork(workspace, workBase, first));
-                    float y = 0;
-                    if (arity == 2) y = f16tof32(readWork(workspace, workBase, second));
-                    uint index = dest + 4 * lane;
-                    uint value = f32tof16(evaluate(opcode, x, y));
-                    workspace[workBase + index] = value;
-                    if (index < SharedWords) sharedWork[index] = value | ValidWord;
+        uint operations = round < streamRounds ? program[table + pc++] : 0;
+        if (thread == 0) sharedMaxOperations = 0;
+        AllMemoryBarrierWithGroupSync();
+        InterlockedMax(sharedMaxOperations, operations);
+        AllMemoryBarrierWithGroupSync();
+        for (uint i = 0; i < sharedMaxOperations; ++i) {
+            if (i < operations) {
+                pc = (pc + 7) & ~7u;
+                // Each expression begins with an 8-bit opcode, a 16-bit
+                // destination and a 16-bit length, followed by operand indices.
+                uint a = program[table + pc];
+                uint b = program[table + pc + 1];
+                uint c = program[table + pc + 2];
+                uint opcode = a & 255;
+                uint dest = (a >> 8) | ((b & 255) << 8);
+                uint count = (b >> 8) | ((c & 255) << 8);
+                uint arity = (opcode >= 2 && opcode <= 6) || opcode == 9 || opcode == 10 ? 2 :
+                             opcode >= 7 && opcode <= 14 ? 1 : 0;
+                if (lane < count && arity != 0) {
+                    uint cursor = table + pc + 2 + arity * lane;
+                    uint low = program[cursor];
+                    uint high = program[cursor + 1];
+                    uint first = (low >> 8) | ((high & 255) << 8);
+                    uint second = 0;
+                    if (arity == 2) second = (high >> 8) | ((program[cursor + 2] & 255) << 8);
+                    if (opcode == 2) {
+                        output[offsets.x * 8 + first] = readWork(workspace, workBase, second);
+                    } else {
+                        float x = f16tof32(readWork(workspace, workBase, first));
+                        float y = 0;
+                        if (arity == 2) y = f16tof32(readWork(workspace, workBase, second));
+                        uint index = dest + 4 * lane;
+                        uint value = f32tof16(evaluate(opcode, x, y));
+                        workspace[workBase + index] = value;
+                        if (index < SharedWords) sharedWork[index] = value | ValidWord;
+                    }
                 }
+                pc = (pc | 3u) + arity * count;
             }
-            pc = (pc | 3u) + arity * count;
+            // Every lane reaches each operation slot, even after its stream ends.
+            // Later operations may read values written by another lane here.
+            AllMemoryBarrierWithGroupSync();
         }
     }
 }

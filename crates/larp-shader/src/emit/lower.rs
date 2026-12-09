@@ -16553,42 +16553,24 @@ mod int_image_load_tests {
     }
 
     #[test]
-    fn partial_wave_sum_uses_first_active_lane_of_each_partner_run() {
-        // A sparse wave exercises empty runs and the ballot-word boundary at lanes 31/32.
-        // Integer inputs keep every intermediate exactly representable while exposing wrong reads.
-        let values = std::array::from_fn::<_, 64, _>(|lane| (lane + 1) as f32);
-        for active in [
-            0x0000_0000_0000_0005u64,
-            0x0000_0000_0000_000Bu64,
-            0x0000_0001_8000_0005u64,
-            0x8000_0001_8000_0005u64,
-            0xF000_0000_0000_0000u64,
-        ] {
-            let mut sum = values;
-            for step in 0..6 {
-                let width = 1 << step;
-                let mut next = sum;
-                for lane in 0..64 {
-                    if active & (1 << lane) == 0 {
-                        continue;
-                    }
-                    let partner = lane ^ width;
-                    let base = partner & !(width - 1);
-                    let other = (base..base + width).find(|&i| active & (1 << i) != 0);
-                    next[lane] = sum[lane] + other.map_or(0.0, |i| sum[i]);
-                }
-                sum = next;
-            }
-            let expected = (0..64)
-                .filter(|&lane| active & (1 << lane) != 0)
-                .map(|lane| values[lane])
-                .sum::<f32>();
-            for lane in 0..64 {
-                if active & (1 << lane) != 0 {
-                    assert_eq!(sum[lane], expected, "mask {active:#018x}, lane {lane}");
-                }
-            }
-        }
+    fn same_round_cross_lane_dependency_reaches_final_dxil() {
+        // Decode and lower a real GFX10 instruction sequence: lanes produce a value, lane 0
+        // reads it across the wave, then every lane consumes that cross-lane value.
+        let mut body = vec![vop2(0x03, 6, 3, 256 + 5)]; // v_add_f32 v6, v5, v3
+        body.extend_from_slice(&vop3(0x360, 2, 256 + 6, 128, 0)); // v_readlane_b32 s2, v6, 0
+        body.push(vop2(0x03, 0, 6, 2)); // v_add_f32 v0, v6, s2
+
+        let dxil = emit_image_load_cs(&body);
+        let names = dxil_names(&dxil);
+        assert!(
+            names.iter().any(|name| name == "dx.op.waveReadLaneAt.i32"),
+            "{names:?}"
+        );
+        assert!(
+            names.iter().any(|name| name == "dx.op.rawBufferStore.i32"),
+            "{names:?}"
+        );
+        assert!(dxil.windows(4).any(|bytes| bytes == b"DXIL"), "missing DXIL part");
     }
 
     #[test]
