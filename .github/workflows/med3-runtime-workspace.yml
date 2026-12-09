@@ -11,8 +11,8 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - name: "4612 explicit and dispatch-controlled IEEE"
-            sha: 7eeb875d98486c0b72f6d4e9672e6ebfa3fcf280
+          - name: "4612 dispatch mode and signed result classes"
+            sha: b3540d2c6ca47d0ff9a4553552cfd0b2defaff64
     runs-on: windows-latest
     timeout-minutes: 40
     env:
