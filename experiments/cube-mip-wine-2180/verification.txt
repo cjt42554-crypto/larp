@@ -1,0 +1,36 @@
+Series parent 0a1635a746cadb8a1ea15ed93be82703ea229801
+PR head 203963dfa70f12c572f8b3c379b07d60209b25fb
+DXC version
+libdxcompiler.so: 1.10(5607-b6a4228f)(1.10.2611.19)
+
+Guest instruction bytes independently checked by Clang 21
+	.amdgcn_target "amdgcn-amd-amdhsa--gfx1036"
+	image_sample_l v0, v[1:4], s[12:19], s[20:23] dmask:0x1 dim:SQ_RSRC_IMG_CUBE ; encoding: [0x18,0x01,0x90,0xf0,0x01,0x00,0xa3,0x00]
+	s_load_dwordx8 s[12:19], s[6:7], s28    ; encoding: [0x03,0x03,0x0c,0xf4,0x00,0x00,0x00,0x38]
+	s_mov_b32 s28, 32                       ; encoding: [0xa0,0x03,0x9c,0xbe]
+
+base shader validation
+Validation succeeded.
+a974fb5fe82ecac4663a79ff2d542215fa0efcf5319b2be2d900d39b1584663c base/guest.dxil
+radeon submitted exactly the offline container
+nvidia submitted exactly the offline container
+
+pr shader validation
+Validation succeeded.
+47b65c18595bc7fdb45acf05374222bcfd575b94c0a23bc334fd993a0ff4222c pr/guest.dxil
+radeon submitted exactly the offline container
+nvidia submitted exactly the offline container
+
+DXC control validation
+Validation succeeded.
+4b206d198ae533b676bb0550ae737ed54f3f6f82d39b424374cff3274498644a control.dxil
+
+radeon backend
+info:  Found device: AMD Ryzen 9 9955HX 16-Core Processor (RADV RAPHAEL_MENDOCINO) (radv 26.2.4)
+vkd3d-proton - build: 020fc9441762f67+ (v3.1-102-g020fc9441-GE-Proton(dirty)+).
+1002:13c0 controls 20/20, parent 10/10, head 10/10 at view-relative LOD 0 (6 nonzero requests changed)
+
+nvidia backend
+info:  Found device: NVIDIA GeForce RTX 5060 Laptop GPU (NVIDIA 580.178.4)
+vkd3d-proton - build: 020fc9441762f67+ (v3.1-102-g020fc9441-GE-Proton(dirty)+).
+10de:2d59 controls 20/20, parent 10/10, head 10/10 at view-relative LOD 0 (6 nonzero requests changed)
