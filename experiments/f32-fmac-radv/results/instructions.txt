@@ -1,0 +1,40 @@
+Input opcode assembled with LLVM 21.1.8 (canonical 32-bit encoding)
+
+gfx1010  v_fmac_f32_e32         v0, v1, v2    01 05 00 56
+gfx1036  v_fmac_f32_e32         v0, v1, v2    01 05 00 56
+gfx1010  v_mac_legacy_f32_e32   v0, v1, v2    01 05 00 0c
+gfx1036  v_fmac_legacy_f32_e32  v0, v1, v2    01 05 00 0c
+
+Production ordinary FMAC container, Microsoft DXC 1.10.2611.19 excerpt
+
+%10 = call float @dx.op.tertiary.f32(i32 46, float %7, float %8, float %9)  ; FMad(a,b,c)
+
+VKD3D-Proton SPIR-V for ordinary FMAC
+
+AMD       %50 = OpExtInst %float %49 Fma %46 %47 %48
+NVIDIA    %39 = OpExtInst %float %38 Fma %35 %36 %37
+
+Both import GLSL.std.450 and leave the Fma result without a NoContraction decoration.
+VKD3D-Proton shader identifier e76bf31e17062386 in both logs.
+
+VKD3D-Proton SPIR-V for legacy FMAC, AMD excerpt
+
+OpDecorate %49 NoContraction
+OpDecorate %56 NoContraction
+%49 = OpFMul %float %46 %47
+%51 = OpFOrdEqual %bool %46 %float_0
+%53 = OpFOrdEqual %bool %47 %float_0
+%54 = OpLogicalOr %bool %51 %53
+%55 = OpSelect %float %54 %float_0 %49
+%56 = OpFAdd %float %55 %48
+
+NVIDIA and the explicit separate legacy control have the same arithmetic shape.
+
+Standalone Vulkan control, disassembly excerpt
+
+OpCapability FMAKHR
+%45 = OpExtInst %float %1 Fma %42 %43 %44
+%46 = OpFmaKHR %float %42 %43 %44
+
+The same shader also computes the separate multiply and add with NoContraction.
+AMD device offered VK_KHR_shader_fma revision 1 and shaderFmaFloat32=true.

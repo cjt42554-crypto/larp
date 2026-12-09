@@ -1,0 +1,23 @@
+Larp commit 1243a7b09f00129114726d15fea8db49b944b666
+Larp shader tree 3cad7ff9399da90bce8f930bb61dcc0583a64bc5
+Larp emit/lower.rs blob e42621b6bd73a210c4855aedc979c9a581163f13
+
+SHA-256 for source-generated binaries used during measurement
+
+2112cb2fb631c5f2141b6960e93461bf55a8981380a5070dcf515dc498db3337  HIP code object wave32
+fe9be2b897248fc1b622638d9b151a4ea8c7dbfd21b532d34832ffef575f86af  HIP code object wave64
+b792529ceaa43a971ff8d9553fac791f71d1de4db4a49afdb12a28010ccc0753  LLVM-assembled Larp guest instruction words
+6f50f7994244192a59db01ef80253bf22436cc8804220706b13ec4560fe92692  Larp Windows GNU test executable
+7f372248ebac6afecb86cdbecc1bc4fd9702e5cc82cddfc23dce344a8a3fd7bb  legacy DXIL, both guest modes and hosts
+bc3627372d00ccd57b1d036c4d2eeeaaa1306473d76dc68de2437ddd91966b32  ordinary FMAC DXIL, both guest modes and hosts
+ddff7a1d1f683472254e6a4c1de010e0b3f18687d2c1eb126fef4a9eaddd6816  separate legacy control DXIL, both guest modes and hosts
+63a9ee225cdb84be95c9e9897e6d1db435bf35bfb98811aceae04e4526832ebb  VKD3D-Proton ordinary FMAC SPIR-V AMD
+e37140160fa644617037685a323a22ae06c5a2ff940d0815057160157d2a2d54  VKD3D-Proton ordinary FMAC SPIR-V NVIDIA
+40abd2a6ab003e1242e8f7ab76a2750727bbcb4b743580f2902022c571fad5ac  standalone Vulkan control SPIR-V
+
+SHA-256 for the supplied text readbacks
+
+512c21efb7f784f444f978fb66773867cda3b747d9271fb58d2c4cc13fbeb130  hip-gfx1036.tsv (same for wave32 and wave64)
+9765719de5431c767cbfa0d49820cbf90a31c7e645d40b6d8b3a81928906dc15  larp-nvidia.tsv
+5d9da186850e9476a3f65f17d06a1062888811bea1b839c90753abfa953b7b7f  larp-radv.tsv
+07da2e31680e385154f87a2eafd363116b8ba2d3c5bc447f73d1cfe1f7e3db91  vulkan-radv.tsv

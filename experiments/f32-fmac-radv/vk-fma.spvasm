@@ -1,0 +1,68 @@
+               OpCapability Shader
+               OpCapability FMAKHR
+               OpExtension "SPV_KHR_fma"
+          %std = OpExtInstImport "GLSL.std.450"
+               OpMemoryModel Logical GLSL450
+               OpEntryPoint GLCompute %main "main" %gid %input_output
+               OpExecutionMode %main LocalSize 1 1 1
+               OpDecorate %gid BuiltIn GlobalInvocationId
+               OpDecorate %words ArrayStride 4
+               OpMemberDecorate %block 0 Offset 0
+               OpDecorate %block Block
+               OpDecorate %input_output DescriptorSet 0
+               OpDecorate %input_output Binding 0
+               OpDecorate %product NoContraction
+               OpDecorate %separate NoContraction
+         %void = OpTypeVoid
+         %func = OpTypeFunction %void
+         %uint = OpTypeInt 32 0
+        %float = OpTypeFloat 32
+        %v3u32 = OpTypeVector %uint 3
+        %words = OpTypeRuntimeArray %uint
+        %block = OpTypeStruct %words
+   %ptr_buffer = OpTypePointer StorageBuffer %block
+     %ptr_word = OpTypePointer StorageBuffer %uint
+      %ptr_gid = OpTypePointer Input %v3u32
+          %gid = OpVariable %ptr_gid Input
+ %input_output = OpVariable %ptr_buffer StorageBuffer
+           %u0 = OpConstant %uint 0
+           %u1 = OpConstant %uint 1
+           %u2 = OpConstant %uint 2
+           %u3 = OpConstant %uint 3
+           %u4 = OpConstant %uint 4
+           %u5 = OpConstant %uint 5
+           %u6 = OpConstant %uint 6
+         %main = OpFunction %void None %func
+        %entry = OpLabel
+         %ids = OpLoad %v3u32 %gid
+           %i = OpCompositeExtract %uint %ids 0
+        %base = OpIMul %uint %i %u6
+          %ib = OpIAdd %uint %base %u1
+          %ic = OpIAdd %uint %base %u2
+          %ig = OpIAdd %uint %base %u3
+          %ik = OpIAdd %uint %base %u4
+          %is = OpIAdd %uint %base %u5
+          %pa = OpAccessChain %ptr_word %input_output %u0 %base
+          %pb = OpAccessChain %ptr_word %input_output %u0 %ib
+          %pc = OpAccessChain %ptr_word %input_output %u0 %ic
+          %pg = OpAccessChain %ptr_word %input_output %u0 %ig
+          %pk = OpAccessChain %ptr_word %input_output %u0 %ik
+          %ps = OpAccessChain %ptr_word %input_output %u0 %is
+          %ia = OpLoad %uint %pa
+          %jb = OpLoad %uint %pb
+          %jc = OpLoad %uint %pc
+           %a = OpBitcast %float %ia
+           %b = OpBitcast %float %jb
+           %c = OpBitcast %float %jc
+   %candidate = OpExtInst %float %std Fma %a %b %c
+        %hard = OpFmaKHR %float %a %b %c
+     %product = OpFMul %float %a %b
+    %separate = OpFAdd %float %product %c
+        %gout = OpBitcast %uint %candidate
+        %kout = OpBitcast %uint %hard
+        %sout = OpBitcast %uint %separate
+               OpStore %pg %gout
+               OpStore %pk %kout
+               OpStore %ps %sout
+               OpReturn
+               OpFunctionEnd
