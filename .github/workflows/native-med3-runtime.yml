@@ -1,0 +1,38 @@
+name: Dispatch-controlled MED3 on native Microsoft WARP
+on:
+  push:
+    branches: [verification/windows-med3-runtime-final]
+permissions:
+  contents: read
+jobs:
+  warp:
+    if: github.repository == 'cjt42554-crypto/larp'
+    name: Native WARP ${{ matrix.role }}
+    runs-on: windows-latest
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - role: baseline
+            sha: 772bd7acceac6df02cd0927355284f8d3522e6d3
+          - role: candidate
+            sha: 7eeb875d98486c0b72f6d4e9672e6ebfa3fcf280
+    env:
+      CARGO_TERM_COLOR: never
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          path: harness
+          persist-credentials: false
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          ref: ${{ matrix.sha }}
+          path: source
+          persist-credentials: false
+      - name: Verify MODE.IEEE dispatch writes and MED3 raw arithmetic on WARP
+        shell: pwsh
+        env:
+          MED3_RUNTIME_ROLE: ${{ matrix.role }}
+          MED3_RUNTIME_SHA: ${{ matrix.sha }}
+        run: ./harness/.github/verification/native-med3-runtime/run.ps1 source
