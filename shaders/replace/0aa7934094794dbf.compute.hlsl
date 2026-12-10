@@ -123,6 +123,16 @@ void main(uint3 group : SV_GroupID, uint thread : SV_GroupIndex) {
         InterlockedMax(sharedMaxOperations, operations);
         AllMemoryBarrierWithGroupSync();
         for (uint i = 0; i < sharedMaxOperations; ++i) {
+            uint opcode = 0;
+            uint first = 0;
+            uint second = 0;
+            uint xWord = 0;
+            uint yWord = 0;
+            uint dest = 0;
+            uint count = 0;
+            uint arity = 0;
+            bool active = i < operations;
+            bool laneActive = false;
             if (i < operations) {
                 pc = (pc + 7) & ~7u;
                 // Each expression begins with an 8-bit opcode, a 16-bit
@@ -130,34 +140,44 @@ void main(uint3 group : SV_GroupID, uint thread : SV_GroupIndex) {
                 uint a = program[table + pc];
                 uint b = program[table + pc + 1];
                 uint c = program[table + pc + 2];
-                uint opcode = a & 255;
-                uint dest = (a >> 8) | ((b & 255) << 8);
-                uint count = (b >> 8) | ((c & 255) << 8);
-                uint arity = (opcode >= 2 && opcode <= 6) || opcode == 9 || opcode == 10 ? 2 :
-                             opcode >= 7 && opcode <= 14 ? 1 : 0;
-                if (lane < count && arity != 0) {
+                opcode = a & 255;
+                dest = (a >> 8) | ((b & 255) << 8);
+                count = (b >> 8) | ((c & 255) << 8);
+                arity = (opcode >= 2 && opcode <= 6) || opcode == 9 || opcode == 10 ? 2 :
+                        opcode >= 7 && opcode <= 14 ? 1 : 0;
+                laneActive = lane < count && arity != 0;
+                if (laneActive) {
                     uint cursor = table + pc + 2 + arity * lane;
                     uint low = program[cursor];
                     uint high = program[cursor + 1];
-                    uint first = (low >> 8) | ((high & 255) << 8);
-                    uint second = 0;
+                    first = (low >> 8) | ((high & 255) << 8);
                     if (arity == 2) second = (high >> 8) | ((program[cursor + 2] & 255) << 8);
                     if (opcode == 2) {
-                        output[offsets.x * 8 + first] = readWork(workspace, workBase, second);
+                        yWord = readWork(workspace, workBase, second);
                     } else {
-                        float x = f16tof32(readWork(workspace, workBase, first));
-                        float y = 0;
-                        if (arity == 2) y = f16tof32(readWork(workspace, workBase, second));
-                        uint index = dest + 4 * lane;
-                        uint value = f32tof16(evaluate(opcode, x, y));
-                        workspace[workBase + index] = value;
-                        if (index < SharedWords) sharedWork[index] = value | ValidWord;
+                        xWord = readWork(workspace, workBase, first);
+                        if (arity == 2) yWord = readWork(workspace, workBase, second);
                     }
                 }
-                pc = (pc | 3u) + arity * count;
             }
-            // Every lane reaches each operation slot, even after its stream ends.
-            // Later operations may read values written by another lane here.
+            // Complete every lane's reads before any lane publishes this slot's writes.
+            // A lane's stream can name another lane's destination in the same round.
+            AllMemoryBarrierWithGroupSync();
+            if (laneActive) {
+                if (opcode == 2) {
+                    output[offsets.x * 8 + first] = yWord;
+                } else {
+                    float x = f16tof32(xWord);
+                    float y = arity == 2 ? f16tof32(yWord) : 0;
+                    uint index = dest + 4 * lane;
+                    uint value = f32tof16(evaluate(opcode, x, y));
+                    workspace[workBase + index] = value;
+                    if (index < SharedWords) sharedWork[index] = value | ValidWord;
+                }
+            }
+            if (active) pc = (pc | 3u) + arity * count;
+            // Every lane reaches this barrier, including lanes past the end of their stream.
+            // The next operation slot may read values written by another lane here.
             AllMemoryBarrierWithGroupSync();
         }
     }

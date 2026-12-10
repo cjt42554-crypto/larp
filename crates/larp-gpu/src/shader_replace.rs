@@ -612,15 +612,18 @@ fn formula_operation_synchronizes_each_same_round_operation() {
         .split_once("for (uint i = 0; i < sharedMaxOperations; ++i)")
         .expect("uniform operation loop")
         .1;
-    let lane_guard_end = loop_body
-        .find("\n            }\n            // Every lane reaches each operation slot")
-        .expect("lane guard closes before barrier");
+    let operand_read = loop_body
+        .find("xWord = readWork(workspace, workBase, first);")
+        .expect("operand read is staged");
     let barrier = loop_body
         .find("AllMemoryBarrierWithGroupSync();")
-        .expect("operation barrier");
+        .expect("read-before-write barrier");
+    let shared_write = loop_body
+        .find("workspace[workBase + index] = value;")
+        .expect("shared write is staged after the read barrier");
     assert!(
-        barrier > lane_guard_end,
-        "barrier must be outside the per-stream guard"
+        operand_read < barrier && barrier < shared_write,
+        "every lane must finish same-slot operand reads before any lane writes"
     );
 }
 
