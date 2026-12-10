@@ -5524,8 +5524,28 @@ impl<'a> Lower<'a> {
         if self.same_fsrc(inst, 0, 1) {
             return self.s.m.bin(c, Bin::Mul, a, a);
         }
-        let m = self.s.m.bin(c, Bin::Mul, a, b);
         let zero = self.s.m.f32(0);
+        // Waves of 64 (AMD): `(b == 0 ? 0 : a) × (a == 0 ? 0 : b)`, the form
+        // Mesa's `nir_opt_algebraic` folds into one `fmulz`
+        // (`v_mul_dx9_zero_f32`), and with a constant factor `a × (a == 0 ?
+        // 0 : k)`; it folds only part of the select of the product. RADV,
+        // 765 pixel programs: -5.9% code, -16% SGPR spills; 50 compute
+        // programs -4.6%. A -0 factor times a non-zero one may give -0
+        // where the console gives +0: Mesa itself makes `fmulz` by a finite
+        // non-zero constant a plain product, and a driver that does not fold
+        // the form multiplies the zero as it is.
+        if host_waves_of_64() {
+            let az = self.s.m.cmp(c, pred::OEQ, a, zero);
+            let a2 = if self.s.m.float_k(b).is_some() {
+                a
+            } else {
+                let bz = self.s.m.cmp(c, pred::OEQ, b, zero);
+                self.s.m.select(c, bz, zero, a)
+            };
+            let b2 = self.s.m.select(c, az, zero, b);
+            return self.s.m.bin(c, Bin::Mul, a2, b2);
+        }
+        let m = self.s.m.bin(c, Bin::Mul, a, b);
         // NVIDIA host float fast-path (ported from longroad 630bdb4 / VIctory-RTX 7ef45ba4):
         // check only the non-constant factor when one factor is a finite non-zero constant;
         // for two dynamic operands fall through to the 2-compare baseline instead of emitting

@@ -1118,6 +1118,46 @@ mod gpu {
             }
         }
 
+        /// `lower.rs` `legacy_mul` on waves of 64 (the form Mesa folds into
+        /// `fmulz`) gives what the select of the product gives on waves of
+        /// 32, but for the sign of a zero, for every pair of edge values and
+        /// for constant factors. (A -0 factor gives -0 where the console
+        /// gives +0: on RADV times a finite non-zero constant, which Mesa
+        /// makes a plain product; on a driver that does not fold the form,
+        /// always.)
+        #[test]
+        fn legacy_mul_on_waves_of_64_matches_the_select_form() {
+            let eval = |wave32: bool, body: &[u32], cases: &[[u32; 4]]| {
+                let was = crate::emit::lower::TEST_HOST_WAVE32.replace(Some(wave32));
+                let r = eval_shader(0, body, cases);
+                crate::emit::lower::TEST_HOST_WAVE32.set(was);
+                r
+            };
+            let same = |new: u32, old: u32| {
+                bits_match_nan_aware(new, old) || (new & 0x7FFF_FFFF == 0 && old & 0x7FFF_FFFF == 0)
+            };
+            let mut pairs = Vec::new();
+            for &a in &EDGE_F32 {
+                for &b in &EDGE_F32 {
+                    pairs.push([a, b, 0, 0]);
+                }
+            }
+            let singles: Vec<[u32; 4]> = EDGE_F32.iter().map(|&a| [a, 0, 0, 0]).collect();
+            let mut bodies = vec![("dynamic", vec![vop2(0x07, 0, 2, vgpr(1))], &pairs)];
+            for (cname, k) in [("2.0", 2.0f32.to_bits()), ("-0.5", (-0.5f32).to_bits()), ("0", 0), ("inf", f32::INFINITY.to_bits())] {
+                bodies.push((cname, vec![vop2(0x07, 0, 1, 0xFF), k], &singles));
+            }
+            for (name, body, cases) in bodies {
+                let old = eval(true, &body, cases);
+                let new = eval(false, &body, cases);
+                for ((label, o), (_, n)) in old.iter().zip(new.iter()) {
+                    for (&[a, b, ..], (&g0, &g1)) in cases.iter().zip(o.iter().zip(n.iter())) {
+                        assert!(same(g1, g0), "{label} {name} legacy_mul ({a:#010x}, {b:#010x}): new={g1:#010x}, old={g0:#010x}");
+                    }
+                }
+            }
+        }
+
         #[test]
         fn legacy_mul_bit1_matches_baseline_across_edge_cases_and_constants() {
             let mut pair_cases = Vec::new();
