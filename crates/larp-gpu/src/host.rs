@@ -3213,11 +3213,11 @@ fn create() -> windows::core::Result<Host> {
         // NVIDIA's graphics stages read user data at rows the driver cannot know
         // (`larp_shader::emit::USER_ZERO`), whichever way the device was chosen;
         // `LARP_HOST_FLOAT` only acts there too.
-        let nvidia = adapter
-            .as_ref()
-            .and_then(|a| a.GetDesc1().ok())
-            .is_some_and(|d| d.VendorId == 0x10de);
+        let vendor = adapter.as_ref().and_then(|a| a.GetDesc1().ok()).map(|d| d.VendorId);
+        let nvidia = vendor == Some(0x10de);
         larp_shader::emit::set_host_nvidia(nvidia);
+        // AMD under Wine (Mesa): the legacy-product form its compiler folds.
+        larp_shader::emit::set_host_amd_on_wine(vendor == Some(0x1002) && on_wine());
         if nvidia && larp_shader::emit::host_float_bits() != 0 {
             tracing::info!(
                 bits = larp_shader::emit::host_float_bits(),
@@ -14272,7 +14272,7 @@ unsafe extern "system" {
 }
 
 /// Whether we run under Wine (ntdll exports `wine_get_version`).
-pub(crate) fn on_wine() -> bool {
+pub fn on_wine() -> bool {
     static WINE: OnceLock<bool> = OnceLock::new();
     *WINE.get_or_init(|| {
         use windows_sys::Win32::System::LibraryLoader::{GetModuleHandleA, GetProcAddress};

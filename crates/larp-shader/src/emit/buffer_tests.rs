@@ -1129,7 +1129,9 @@ mod gpu {
         fn legacy_mul_on_waves_of_64_matches_the_select_form() {
             let eval = |wave32: bool, body: &[u32], cases: &[[u32; 4]]| {
                 let was = crate::emit::lower::TEST_HOST_WAVE32.replace(Some(wave32));
+                let amd = crate::emit::lower::TEST_HOST_AMD_ON_WINE.replace(Some(true));
                 let r = eval_shader(0, body, cases);
+                crate::emit::lower::TEST_HOST_AMD_ON_WINE.set(amd);
                 crate::emit::lower::TEST_HOST_WAVE32.set(was);
                 r
             };

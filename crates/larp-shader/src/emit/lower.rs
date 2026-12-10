@@ -2352,6 +2352,33 @@ pub fn host_nvidia() -> bool {
     HOST_NVIDIA.load(std::sync::atomic::Ordering::Relaxed)
 }
 
+/// Whether the host GPU is AMD's and runs under Wine; see [`set_host_amd_on_wine`].
+static HOST_AMD_ON_WINE: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+
+#[cfg(test)]
+thread_local! {
+    /// For tests on this thread: [`host_amd_on_wine`] as given, whatever
+    /// [`set_host_amd_on_wine`] said.
+    pub(super) static TEST_HOST_AMD_ON_WINE: std::cell::Cell<Option<bool>> = const { std::cell::Cell::new(None) };
+}
+
+/// Whether the host GPU is AMD's (vendor 0x1002) and the process runs under Wine, where
+/// Mesa's compiler folds the open-coded `fmulz` form of a legacy product
+/// ([`Lower::legacy_mul`]). AMD's Windows compiler does not (#5294). Unknown (no device, as
+/// in `larp translate` without pipelines): false, the form before.
+pub fn set_host_amd_on_wine(amd_on_wine: bool) {
+    HOST_AMD_ON_WINE.store(amd_on_wine, std::sync::atomic::Ordering::Relaxed);
+}
+
+/// Whether the host GPU is AMD's under Wine ([`set_host_amd_on_wine`]).
+pub fn host_amd_on_wine() -> bool {
+    #[cfg(test)]
+    if let Some(on) = TEST_HOST_AMD_ON_WINE.get() {
+        return on;
+    }
+    HOST_AMD_ON_WINE.load(std::sync::atomic::Ordering::Relaxed)
+}
+
 /// Whether a program of `stage` adds the host's zero to its user-data rows: on NVIDIA, in the
 /// stages of a graphics pipeline (`super::shader::USER_ZERO`); compute programs and other
 /// GPUs read their rows as before.
@@ -5525,7 +5552,7 @@ impl<'a> Lower<'a> {
             return self.s.m.bin(c, Bin::Mul, a, a);
         }
         let zero = self.s.m.f32(0);
-        // Waves of 64 (AMD): `(b == 0 ? 0 : a) × (a == 0 ? 0 : b)`, the form
+        // AMD under Wine (Mesa, waves of 64): `(b == 0 ? 0 : a) × (a == 0 ? 0 : b)`, the form
         // Mesa's `nir_opt_algebraic` folds into one `fmulz`
         // (`v_mul_dx9_zero_f32`), and with a constant factor `a × (a == 0 ?
         // 0 : k)`; it folds only part of the select of the product. RADV,
@@ -5533,8 +5560,9 @@ impl<'a> Lower<'a> {
         // programs -4.6%. A -0 factor times a non-zero one may give -0
         // where the console gives +0: Mesa itself makes `fmulz` by a finite
         // non-zero constant a plain product, and a driver that does not fold
-        // the form multiplies the zero as it is.
-        if host_waves_of_64() {
+        // the form multiplies the zero as it is. AMD's Windows compiler does not fold it
+        // and gives more selects than the form below (RGA, gfx1030; #5294).
+        if host_waves_of_64() && host_amd_on_wine() {
             let az = self.s.m.cmp(c, pred::OEQ, a, zero);
             let a2 = if self.s.m.float_k(b).is_some() {
                 a
