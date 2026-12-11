@@ -109,6 +109,10 @@ use windows::Win32::Graphics::Direct3D12::{
 use windows::Win32::Graphics::Dxgi::Common::DXGI_SAMPLE_DESC;
 use windows::core::Interface;
 
+mod selected;
+#[cfg(test)]
+mod report_smoke;
+
 /// The mark at the start of a list ([`own`]): what the title records before
 /// its first draw or dispatch there (clears, copies, barriers).
 pub(crate) const START: &str = "list start, before a draw or dispatch";
@@ -953,9 +957,11 @@ pub(crate) fn report() {
     if !times() {
         return;
     }
-    let frames = FRAMES.swap(0, Ordering::Relaxed).max(1) as f64;
+    let reported_frames = FRAMES.swap(0, Ordering::Relaxed);
+    let frames = reported_frames.max(1) as f64;
     let mut all: Vec<(f64, f64, f64, String)> = Vec::new();
     let mut queues = [(0.0, 0); 2];
+    let mut selected_queues = [selected::Queue::default(); 2];
     // The draws again by the program of their last stage: one pixel
     // program is in many pipelines, each too light for the forty.
     let mut last_stage: std::collections::HashMap<String, f64> = Default::default();
@@ -967,7 +973,9 @@ pub(crate) fn report() {
             .map(|(_, hz)| hz)
             .filter(|&hz| hz != 0);
         let gaps = between(queue, hz.map_or(0, |hz| hz * SENT_LATE_MS / 1000));
-        let Some(sums) = SUMS[queue].lock().unwrap_or_else(|e| e.into_inner()).take() else {
+        let sums = SUMS[queue].lock().unwrap_or_else(|e| e.into_inner()).take();
+        selected_queues[queue] = selected::Queue::from_sums(hz, sums.as_ref());
+        let Some(sums) = sums else {
             continue;
         };
         let Some(hz) = hz else {
@@ -1033,6 +1041,8 @@ pub(crate) fn report() {
     let mut last_stage: Vec<(String, f64)> = last_stage.into_iter().collect();
     last_stage.sort_by(|a, b| b.1.total_cmp(&a.1));
     let draws: Vec<String> = last_stage.iter().take(30).map(|(name, ms)| format!("{name} {ms:.3}")).collect();
+    // Reuse the original report's counter reset and its logging condition.
+    let mut marks_not_taken = None;
     tracing::info!(
         "the card's time by what ran (LARP_CARD_TIMES), per frame over {frames:.0} frames: graphics queue {:.2} ms in {} kinds, compute \
          queue {:.2} ms in {} kinds, {:.1} marks not taken (list full); the heaviest as ms a frame (stretches a \
@@ -1042,11 +1052,18 @@ pub(crate) fn report() {
         queues[0].1,
         queues[1].0,
         queues[1].1,
-        FULL.swap(0, Ordering::Relaxed) as f64 / frames,
+        {
+            let full = FULL.swap(0, Ordering::Relaxed);
+            marks_not_taken = Some(full);
+            full as f64 / frames
+        },
         heaviest.join("; "),
         last_stage.len(),
         draws.join("; ")
     );
+    if let Some(full) = marks_not_taken {
+        tracing::info!("selected compute zones (LARP_CARD_TIMES) {}", selected::report(reported_frames, full, &selected_queues));
+    }
     crate::framewaits::report(frames);
     crate::tablefill::report(frames);
     crate::descriptor::stage::ways::report(frames);
