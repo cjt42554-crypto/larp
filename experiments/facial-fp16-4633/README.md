@@ -1,0 +1,16 @@
+# Physical GPU checks for the facial compute changes in #4633
+
+Two changes in `ddf82b36` address different stages of the facial animation calculation. The guest translator reduces partial waves with binary16 rounding at each addition. The formula replacement takes a workgroup-wide snapshot of operands before publishing each operation slot's writes. The fixtures use authored guest instructions, buffers and operation streams. The measurements below come from a Radeon `1002:13c0` with RADV 26.2.4 and an RTX 5060 Laptop `10de:2d59` with NVIDIA 620.73.04, both through GE-Proton11-16 and vkd3d-proton `020fc9441762f67`. [Reviewed PR head](https://github.com/larpcity/larp/pull/4633#issuecomment-7588055386)
+
+| Measurement | Result |
+| --- | --- |
+| Partial-wave guest sum on Radeon wave64 | 288 dispatches, 5,820 active results all bit-exact and 12,612 inactive words preserved. Includes signed normal halves, exact cancellation and inactive first lanes. |
+| Same vectors on the adjacent #4743 implementation | 62/288 vectors differed from the guest tree across 1,778 active output words. All 5,820 matched a wide sum with one final rounding. |
+| Same-slot read/write ordering in the formula shader | On `ddf82b36`, the complete workspace and output matched on every one- and four-group run on both adapters. In the previous revision `5903fdbb`, the Radeon disagreed in 7/12 one-group runs and 12/12 four-group runs. NVIDIA disagreed in 2/12 of each. |
+| Runtime replacement selection | In 16 fresh processes and 48 loader outcomes, the facial replacement selected the same DXIL for either NVIDIA-flag setting at a given heap size. The two new `.interface` files independently enabled fallback loading for water volumetrics. |
+
+For a three-term witness, enable lanes 0, 31 and 48 with half words `200b`, `2486` and `26fb`. Rounding the first pair to binary16 gives `268c`. Adding the third term and rounding gives `2ac4`, returned by #4633 on physical wave64. The #4743 wide-sum candidate returns `2ac3`. NVIDIA physical wave32 also returned the guest result for the supported test shape on both the base and #4633. This simple mask can succeed through an existing translation retry. A second mask whose scalar result escapes the branch separates that case from true partial-wave64 support. [Guest code, subgroup identities and raw lane outputs](reduction/README.md)
+
+The formula throughput runs use graphs on which both revisions produced identical data. On Radeon the primary paired median overhead of the updated shader was 4.6–12.1% across the four loads. The reversed-order capture also showed a positive overhead. NVIDIA's median change stayed around zero, and its p95 varied between runs. Both builds used the public formula replacement shader. A replacement-on/off A/B in the title itself remains open. [Formula readbacks, clock ticks and invalid-sample accounting](formula/README.md)
+
+The loading probe exercises `shader_replace::open`, `without_translation` and `apply` with a synthetic compatible layout. It builds the same two heap variants that the normal build produces. The six static-sampler declarations of the submerged sidecar also appear in #349. [Loading fixture and matrix](loader/README.md)

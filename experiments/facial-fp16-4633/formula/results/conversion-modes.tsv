@@ -1,0 +1,3 @@
+adapter	measured_rounding
+radeon	toward-zero
+nvidia	nearest

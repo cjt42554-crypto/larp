@@ -1,0 +1,88 @@
+[amd-64-base-full]
+Found device: AMD Ryzen 9 9955HX 16-Core Processor (RADV RAPHAEL_MENDOCINO) (radv 26.2.4)
+vkd3d-proton - build: 020fc9441762f67+ (v3.1-102-g020fc9441-GE-Proton(dirty)+).
+REDUCE_DEVICE	1002:13c0	flags=0	min=32	max=64
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 134 filtered out
+name: 74136f7e951513ab.dxil
+workgroup_size: 64, 1, 1
+api_subgroup_size: 64
+max_subgroup_size: 64
+min_subgroup_size: 64
+name: f0b0c2611f9904cc.dxil
+workgroup_size: 64, 1, 1
+api_subgroup_size: 64
+max_subgroup_size: 64
+min_subgroup_size: 64
+
+[amd-64-head-full]
+Found device: AMD Ryzen 9 9955HX 16-Core Processor (RADV RAPHAEL_MENDOCINO) (radv 26.2.4)
+vkd3d-proton - build: 020fc9441762f67+ (v3.1-102-g020fc9441-GE-Proton(dirty)+).
+REDUCE_DEVICE	1002:13c0	flags=0	min=32	max=64
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 136 filtered out
+name: b80de3387da19457.dxil
+workgroup_size: 64, 1, 1
+api_subgroup_size: 64
+max_subgroup_size: 64
+min_subgroup_size: 64
+name: d9c2663e1a7a538c.dxil
+workgroup_size: 64, 1, 1
+api_subgroup_size: 64
+max_subgroup_size: 64
+min_subgroup_size: 64
+
+[amd-64-head-masked]
+Found device: AMD Ryzen 9 9955HX 16-Core Processor (RADV RAPHAEL_MENDOCINO) (radv 26.2.4)
+vkd3d-proton - build: 020fc9441762f67+ (v3.1-102-g020fc9441-GE-Proton(dirty)+).
+REDUCE_DEVICE	1002:13c0	flags=0	min=32	max=64
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 136 filtered out
+name: 363a406986ade259.dxil
+workgroup_size: 64, 1, 1
+api_subgroup_size: 64
+max_subgroup_size: 64
+min_subgroup_size: 64
+name: baa21948633e8328.dxil
+workgroup_size: 64, 1, 1
+api_subgroup_size: 64
+max_subgroup_size: 64
+min_subgroup_size: 64
+
+[nvidia-32-base-full]
+Found device: NVIDIA GeForce RTX 5060 Laptop GPU (NVIDIA 620.73.4)
+vkd3d-proton - build: 020fc9441762f67+ (v3.1-102-g020fc9441-GE-Proton(dirty)+).
+REDUCE_DEVICE	10de:2d59	flags=0	min=32	max=32
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 134 filtered out
+
+[nvidia-32-base-masked]
+Found device: NVIDIA GeForce RTX 5060 Laptop GPU (NVIDIA 620.73.4)
+vkd3d-proton - build: 020fc9441762f67+ (v3.1-102-g020fc9441-GE-Proton(dirty)+).
+REDUCE_DEVICE	10de:2d59	flags=0	min=32	max=32
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 134 filtered out
+
+[nvidia-32-head-full]
+Found device: NVIDIA GeForce RTX 5060 Laptop GPU (NVIDIA 620.73.4)
+vkd3d-proton - build: 020fc9441762f67+ (v3.1-102-g020fc9441-GE-Proton(dirty)+).
+REDUCE_DEVICE	10de:2d59	flags=0	min=32	max=32
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 136 filtered out
+
+[nvidia-32-head-masked]
+Found device: NVIDIA GeForce RTX 5060 Laptop GPU (NVIDIA 620.73.4)
+vkd3d-proton - build: 020fc9441762f67+ (v3.1-102-g020fc9441-GE-Proton(dirty)+).
+REDUCE_DEVICE	10de:2d59	flags=0	min=32	max=32
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 136 filtered out
+
+[4743-amd-64-masked]
+Found device: AMD Ryzen 9 9955HX 16-Core Processor (RADV RAPHAEL_MENDOCINO) (radv 26.2.4)
+vkd3d-proton - build: 020fc9441762f67+ (v3.1-102-g020fc9441-GE-Proton(dirty)+).
+REDUCE_DEVICE	1002:13c0	flags=0	min=32	max=64
+1778 failures against the guest tree
+test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 135 filtered out
+name: 7f14a61d4cbc2758.dxil
+workgroup_size: 64, 1, 1
+api_subgroup_size: 64
+max_subgroup_size: 64
+min_subgroup_size: 64
+name: ffe0ede652e446dc.dxil
+workgroup_size: 64, 1, 1
+api_subgroup_size: 64
+max_subgroup_size: 64
+min_subgroup_size: 64

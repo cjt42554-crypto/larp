@@ -1,0 +1,3 @@
+variant	pattern	dxc_wave	D3D12_min	D3D12_max	driver_api	driver_min	driver_max	vkd3d_dump	dxil_sha256	spirv_sha256	DXIL_validator	spirv_vulkan_1_3
+4743-amd-64-masked	mixed	64	32	64	64	64	64	7f14a61d4cbc2758	f8f1411a36c0a79a46af000921fe045c9444c7e5d6874effad8bcaa0d9650c10	275e05dba11efa4348eaf13b838e9d12af48510b52c5652b23e5e9624f85a4b3	pass	pass
+4743-amd-64-masked	pairs	64	32	64	64	64	64	ffe0ede652e446dc	cbd344fed5e512a67de9b86af5f8ceab446308e3d44777c078d04ea7018840d8	2d3f5e74a9bce9e2d75266e899fd7ae686fa48d0d59da01a0d8386af4440a5e4	pass	pass

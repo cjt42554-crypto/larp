@@ -1,0 +1,9 @@
+metric	value
+vectors	288
+nonempty_vectors	276
+active_words	5820
+inactive_words	12612
+differing_vectors	62
+differing_active_words	1778
+wide_oracle_word_errors	0
+inactive_write_errors	0

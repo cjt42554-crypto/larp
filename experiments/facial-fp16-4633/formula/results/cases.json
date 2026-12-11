@@ -1,0 +1,65 @@
+{
+  "long-g1": {
+    "groups": 1,
+    "output_words": 1040,
+    "program_words": 26555,
+    "rounds": 3,
+    "serialized_slots": 26,
+    "simultaneous_read_write": 0,
+    "work_words": 4128
+  },
+  "long-g8": {
+    "groups": 8,
+    "output_words": 8208,
+    "program_words": 212307,
+    "rounds": 3,
+    "serialized_slots": 208,
+    "simultaneous_read_write": 0,
+    "work_words": 32800
+  },
+  "rounding-g1": {
+    "groups": 1,
+    "output_words": 1040,
+    "program_words": 4387,
+    "rounds": 1,
+    "serialized_slots": 2,
+    "simultaneous_read_write": 0,
+    "work_words": 4128
+  },
+  "short-g1": {
+    "groups": 1,
+    "output_words": 1040,
+    "program_words": 10779,
+    "rounds": 1,
+    "serialized_slots": 6,
+    "simultaneous_read_write": 0,
+    "work_words": 4128
+  },
+  "short-g8": {
+    "groups": 8,
+    "output_words": 8208,
+    "program_words": 86099,
+    "rounds": 1,
+    "serialized_slots": 48,
+    "simultaneous_read_write": 0,
+    "work_words": 32800
+  },
+  "snapshot-g1": {
+    "groups": 1,
+    "output_words": 1040,
+    "program_words": 26555,
+    "rounds": 3,
+    "serialized_slots": 26,
+    "simultaneous_read_write": 5396,
+    "work_words": 4128
+  },
+  "snapshot-g4": {
+    "groups": 4,
+    "output_words": 4112,
+    "program_words": 106163,
+    "rounds": 3,
+    "serialized_slots": 104,
+    "simultaneous_read_write": 21584,
+    "work_words": 16416
+  }
+}

@@ -1,0 +1,3 @@
+file	dispatches	active	inactive	positive	negative	cancelled	empty	one_round_diff
+physical-full-readback.tsv	12	768	0	5	1	6	0	3
+physical-masked-readback.tsv	288	5820	12612	144	92	40	12	62

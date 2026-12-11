@@ -1,0 +1,17 @@
+fixture	role	iteration	buffer	words	mismatches	first_index	expected	actual
+short-g1	prior	0	workspace	4128	0	-	-	-
+short-g1	prior	0	output	1040	0	-	-	-
+short-g1	head	0	workspace	4128	0	-	-	-
+short-g1	head	0	output	1040	0	-	-	-
+long-g8	prior	0	workspace	32800	0	-	-	-
+long-g8	prior	0	output	8208	0	-	-	-
+long-g8	head	0	workspace	32800	0	-	-	-
+long-g8	head	0	output	8208	0	-	-	-
+short-g8	prior	0	workspace	32800	0	-	-	-
+short-g8	prior	0	output	8208	0	-	-	-
+short-g8	head	0	workspace	32800	0	-	-	-
+short-g8	head	0	output	8208	0	-	-	-
+long-g1	prior	0	workspace	4128	0	-	-	-
+long-g1	prior	0	output	1040	0	-	-	-
+long-g1	head	0	workspace	4128	0	-	-	-
+long-g1	head	0	output	1040	0	-	-	-
