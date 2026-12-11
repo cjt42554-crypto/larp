@@ -20,7 +20,7 @@ bash /path/to/kit/prepare-arm.sh /path/to/larp full /path/to/ab/full
 bash /path/to/kit/prepare-arm.sh /path/to/larp boundary /path/to/ab/boundary
 ```
 
-Run `cargo build --locked --release -p larp` in each directory with the same Windows build environment and the pinned Rust toolchain. Each arm can use its default local `target` directory. Follow the pinned project instructions for runtime files. Use identical SDK, upscaler, replacement shader configuration, and launch arguments in both arms. Check the startup logs for the active runtime and GPU. [Building and running from source](https://github.com/larpcity/larp/tree/d5d83e63a85c62970a0ddea78c22e15b499e9d16#building-from-source)
+Build each release in a separate Cargo target directory on the same toolchain. For example, in each source checkout set `$env:CARGO_TARGET_DIR = "D:\larp-ab\build\full"` or `"D:\larp-ab\build\boundary"`, then run `cargo build --locked --release -p larp`. Give each executable its own output folder. Both source trees were checked as release applications under Windows GNU/Wine. In a negative control with one shared Cargo target, Cargo reused the previous shader library. The PE files had different SHA-256 digests but the emitted FMA shader was identical. Separate targets produced two distinct FMA shaders. [Release builds and shader fingerprints](../results/release-applications/README.md)
 
 ## Measure frame time
 

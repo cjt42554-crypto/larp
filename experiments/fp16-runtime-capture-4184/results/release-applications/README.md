@@ -1,0 +1,9 @@
+# Matched release applications
+
+Both pinned sources were built as Windows GNU x64 release applications with Rust 1.99.1, each in its own Cargo target directory. Each executable started with its normal `--help` entry point. Under GE-Proton11-16, each translated all four authored fixture containers, passed the Windows DXIL validator for all four, and created all four compute pipeline states on both RTX 5060 Laptop (620.73.4) and Radeon (RADV 26.2.4). Microsoft DXV also validated the sixteen shader dumps. Replacement shaders, wave capture and GPU zone timing were disabled for these checks.
+
+The three authored FMA containers differ in the guest instruction offset. Their instructions optimize to the same DXIL within a timing arm. All three change between Full and Boundary-only. The plain container produces identical DXIL in both arms, on both devices. [Normal CLI emissions](cli-shaders.tsv)
+
+In a build control, the Boundary-only checkout inherited the Full checkout's shared Cargo target. Cargo rebuilt the application but reused the shader dependency. The two executable hashes differed although the FMA DXIL matched the Full arm. Using a dedicated Cargo target rebuilt the shader library and produced the expected alternative DXIL. [Executable hashes and FMA control](builds.tsv)
+
+To check a local build, generate the authored containers using the package's locked fixture-generator manifest. Set `LARP_SHADER_REPLACE=0`, `LARP_CARD_TIMES=0`, and `LARP_FP16_WAVE_CAPTURE=0` and point `LARP_EMIT_DUMP` at an existing fresh folder per arm. Run `larp.exe translate --list --jobs 1 --validate --pipelines authored-fixtures` with the Windows DXIL validator available. The D3D12 runtime must support the selected device. Compare each arm's emitted FMA container and its plain control before collecting timings.

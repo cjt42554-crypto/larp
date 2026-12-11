@@ -6,7 +6,7 @@ scratch="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
 scratch="$(realpath -e -- "${FP16_ARM_WORK:-$scratch}")"
 role="${1:?set full or boundary}"
 case "$role" in full|boundary) ;; *) exit 2 ;; esac
-export CARGO_TARGET_DIR="${FP16_ARM_TARGET_DIR:-$scratch/target}"
+export CARGO_TARGET_DIR="${FP16_ARM_TARGET_DIR:-$scratch/target-$role}"
 export CARGO_PROFILE_TEST_DEBUG=0 CARGO_INCREMENTAL=0
 cargo_command=(cargo)
 if [[ -n "${FP16_ARM_RUST_TOOLCHAIN:-}" ]]; then cargo_command+=("+$FP16_ARM_RUST_TOOLCHAIN"); fi
