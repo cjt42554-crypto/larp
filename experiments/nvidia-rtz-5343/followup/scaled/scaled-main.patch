@@ -1,0 +1,60 @@
+diff --git a/crates/larp-shader/src/emit/buffer_tests.rs b/crates/larp-shader/src/emit/buffer_tests.rs
+index e4a4b3e9..a51e90b0 100644
+--- a/crates/larp-shader/src/emit/buffer_tests.rs
++++ b/crates/larp-shader/src/emit/buffer_tests.rs
+@@ -2157,0 +2158,2 @@ mod gpu {
++            0x337F_FFFF, // just below 2^-24 -> 1 RTNE, 0 RTZ
++            0xB37F_FFFF, // negative counterpart -> 0x8001 RTNE, 0x8000 RTZ
+@@ -2161 +2163,4 @@ mod gpu {
+-            0x387F_E000, // largest f16 subnormal (0x03FF)
++            0x387F_C000, // largest f16 subnormal (0x03FF)
++            0x387F_E000, // halfway to the smallest f16 normal -> 0x0400 RTNE, 0x03FF RTZ
++            0x387F_FFFF, // immediately below the positive normal threshold
++            0xB87F_FFFF, // immediately below the same magnitude threshold with negative sign
+@@ -2165,2 +2170,2 @@ mod gpu {
+-            0x3F80_1000, // 1.0 + 2^-12 (tie to even -> 0x3C00 RTNE, 0x3C00 RTZ)
+-            0x3F80_3000, // 1.0 + 3*2^-12 (tie to odd -> 0x3C02 RTNE, 0x3C01 RTZ)
++            0x3F80_1000, // 1.0 + 2^-11 (tie -> 0x3C00 RTNE, 0x3C00 RTZ)
++            0x3F80_3000, // 1.0 + 3*2^-11 (tie -> 0x3C02 RTNE, 0x3C01 RTZ)
+diff --git a/crates/larp-shader/src/emit/lower.rs b/crates/larp-shader/src/emit/lower.rs
+index 57bfaa88..ea5ebe5d 100644
+--- a/crates/larp-shader/src/emit/lower.rs
++++ b/crates/larp-shader/src/emit/lower.rs
+@@ -7599,13 +7598,0 @@ impl<'a> Lower<'a> {
+-        // Denormal halves: the mantissa shifted into units of 2^-24.
+-        let k23 = k(self, 23);
+-        let e = self.s.m.bin(c, Bin::LShr, a, k23);
+-        let k126 = k(self, 126);
+-        let s = self.s.m.bin(c, Bin::Sub, k126, e);
+-        let far = self.s.m.cmp(c, pred::IUGT, s, k31);
+-        let s = self.s.m.select(c, far, k31, s);
+-        let (frac, hidden, zero) = (k(self, 0x7F_FFFF), k(self, 0x80_0000), k(self, 0));
+-        let mant = self.s.m.bin(c, Bin::And, a, frac);
+-        let mant = self.s.m.bin(c, Bin::Or, mant, hidden);
+-        let f32_denormal = self.s.m.cmp(c, pred::EQ, e, zero);
+-        let mant = self.s.m.select(c, f32_denormal, zero, mant);
+-        let q = self.s.m.bin(c, Bin::LShr, mant, s);
+@@ -7613 +7600,9 @@ impl<'a> Lower<'a> {
+-            q
++            // Each subnormal half mantissa counts units of 2^-24. Scale by an
++            // exact power of two, then truncate. Bound the input first: even
++            // lanes handled by the normal/NaN select get a valid fptoui.
++            let min_normal = k(self, 0x3880_0000);
++            let capped = self.s.op(c, "binary.i32", Attr::ReadNone, self.s.t.i32, 40, &[a, min_normal]);
++            let magnitude = self.as_float(capped);
++            let scale = self.s.m.f32(0x4B80_0000); // 2^24
++            let units = self.s.m.bin(c, Bin::Mul, magnitude, scale);
++            self.s.m.cast(c, Cast::FpToUi, units, self.s.t.i32)
+@@ -7614,0 +7610,12 @@ impl<'a> Lower<'a> {
++            let k23 = k(self, 23);
++            let e = self.s.m.bin(c, Bin::LShr, a, k23);
++            let k126 = k(self, 126);
++            let s = self.s.m.bin(c, Bin::Sub, k126, e);
++            let far = self.s.m.cmp(c, pred::IUGT, s, k31);
++            let s = self.s.m.select(c, far, k31, s);
++            let (frac, hidden, zero) = (k(self, 0x7F_FFFF), k(self, 0x80_0000), k(self, 0));
++            let mant = self.s.m.bin(c, Bin::And, a, frac);
++            let mant = self.s.m.bin(c, Bin::Or, mant, hidden);
++            let f32_denormal = self.s.m.cmp(c, pred::EQ, e, zero);
++            let mant = self.s.m.select(c, f32_denormal, zero, mant);
++            let q = self.s.m.bin(c, Bin::LShr, mant, s);

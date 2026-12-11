@@ -1,0 +1,9 @@
+gpu	role	suite	passed	failed	ignored	failing_tests
+radeon	live-base	focused	1	0	0	-
+radeon	live-base	full	160	5	4	emit::buffer_tests::gpu::a6_norm_quotient_nvidia_fma_and_w10_shift_exact,emit::buffer_tests::gpu::a7_mbcnt_all_ones_fast_path_eliminates_countbits,emit::buffer_tests::gpu::host_float_tests::med3_bit2_matches_baseline_for_all_permutations_and_edge_cases,emit::buffer_tests::gpu::legacy_mul_of_zero_is_plus_zero_whatever_the_signs,emit::buffer_tests::gpu::point_samples_on_a_texel_edge_read_the_texel_after_it
+radeon	live-scaled	focused	1	0	0	-
+radeon	live-scaled	full	160	5	4	emit::buffer_tests::gpu::a6_norm_quotient_nvidia_fma_and_w10_shift_exact,emit::buffer_tests::gpu::a7_mbcnt_all_ones_fast_path_eliminates_countbits,emit::buffer_tests::gpu::host_float_tests::med3_bit2_matches_baseline_for_all_permutations_and_edge_cases,emit::buffer_tests::gpu::legacy_mul_of_zero_is_plus_zero_whatever_the_signs,emit::buffer_tests::gpu::point_samples_on_a_texel_edge_read_the_texel_after_it
+nvidia	live-base	focused	1	0	0	-
+nvidia	live-base	full	164	1	4	emit::buffer_tests::gpu::a6_norm_quotient_nvidia_fma_and_w10_shift_exact
+nvidia	live-scaled	focused	1	0	0	-
+nvidia	live-scaled	full	164	1	4	emit::buffer_tests::gpu::a6_norm_quotient_nvidia_fma_and_w10_shift_exact

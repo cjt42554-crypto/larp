@@ -1,0 +1,6 @@
+gpu	role	dxil_instructions	dxil_narrow	dxil_widen	dxil_fptoui	dxil_raw_store	dxv	sha256
+nvidia	corrected	1049	32	32	0	1	PASS	7c7164f16b7efa29743966a9a9220eeae67ea84742e60c87669270d97c128e5d
+nvidia	integer	953	0	0	0	1	PASS	2252d5f3c8f9d7a361adb5d6a0e034daa9987ed878ffe2b6d887e59db3b0a267
+nvidia	scaled	793	0	0	32	1	PASS	a832d705b24258dce2af1a17114b804dd29a6ffa61f7ad05d6a828a28a6a35f6
+radeon	integer	953	0	0	0	1	PASS	2252d5f3c8f9d7a361adb5d6a0e034daa9987ed878ffe2b6d887e59db3b0a267
+radeon	scaled	793	0	0	32	1	PASS	a832d705b24258dce2af1a17114b804dd29a6ffa61f7ad05d6a828a28a6a35f6

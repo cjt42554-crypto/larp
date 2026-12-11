@@ -1,0 +1,2 @@
+389715 distinct absolute input rows before adding sign and policy variants
+18705888 numeric rounding/flush checks; 16777214 signed NaN payload checks

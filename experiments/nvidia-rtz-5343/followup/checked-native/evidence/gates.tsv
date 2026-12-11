@@ -1,0 +1,9 @@
+role	driver	mode	pci	flags	host_nvidia	env	active
+head	radeon	unset	1002:13c0	0x0	false	unset	false
+head	radeon	on	1002:13c0	0x0	false	1	false
+head	nvidia	unset	10de:2d59	0x0	true	unset	false
+head	nvidia	on	10de:2d59	0x0	true	1	true
+corrected	radeon	unset	1002:13c0	0x0	false	unset	false
+corrected	radeon	on	1002:13c0	0x0	false	1	false
+corrected	nvidia	unset	10de:2d59	0x0	true	unset	false
+corrected	nvidia	on	10de:2d59	0x0	true	1	true

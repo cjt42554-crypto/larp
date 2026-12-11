@@ -1,0 +1,7 @@
+gpu	pair	role	spirv_pack_half	spirv_unpack_half	spirv_to_u32	sha256
+nvidia	corrected	integer	0	0	0	788621c0c54f353a3491b4805a3b72f8fd16c8e8209ec48ce3caa9d528958f49
+nvidia	corrected	corrected	32	32	0	97b84bb5f660fe698d908a1c25f235c29b100761da932392850fe7f9f485e943
+nvidia	scaled	integer	0	0	0	788621c0c54f353a3491b4805a3b72f8fd16c8e8209ec48ce3caa9d528958f49
+nvidia	scaled	scaled	0	0	32	f2070b4e8f79878531a1439e440467b7910158f1d45564cfb9c402f904c9f8f7
+radeon	scaled	integer	0	0	0	6ae93d702f6b17b3660db0cc88b4befffd1a988920ebe6e155e3c1bfb47d8806
+radeon	scaled	scaled	0	0	32	05374b7ab9451e1f1603a0d5ecc8d0fe62569261d043b8f1f447563e2969255f
