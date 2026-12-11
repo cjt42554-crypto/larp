@@ -1670,6 +1670,44 @@ impl Module {
         };
         self.push(block, ret, Op::Call(i, args))
     }
+    /// The calls that remain in reachable blocks after module optimization.
+    #[cfg(feature = "diagnostics")]
+    pub(super) fn fp16_live_calls(&self) -> std::collections::HashSet<V> {
+        self.blocks.iter().zip(self.reached())
+            .filter(|(_, reached)| *reached)
+            .flat_map(|(block, _)| block.body.iter().copied())
+            .filter(|&id| matches!(self.insts[id as usize].op, Op::Call(..)))
+            .map(V::Inst)
+            .collect()
+    }
+
+    /// Give each surviving wave counter its dense site base. Its byte offset
+    /// before this pass is relative to that site's histogram.
+    #[cfg(feature = "diagnostics")]
+    pub(super) fn fp16_offset_calls(&mut self, bases: &HashMap<V, u32>) {
+        for block in 0..self.blocks.len() {
+            if !self.blocks[block].body.iter().any(|&id| bases.contains_key(&V::Inst(id))) {
+                continue;
+            }
+            for id in std::mem::take(&mut self.blocks[block].body) {
+                if let Some(&base) = bases.get(&V::Inst(id)) {
+                    let Op::Call(function, args) = &self.insts[id as usize].op else {
+                        unreachable!("an FP16 wave counter is a call");
+                    };
+                    assert_eq!(self.funcs[*function as usize].name, "dx.op.atomicBinOp.i32");
+                    let byte = args[3];
+                    let base = self.i32(base);
+                    let at = self.bin(block, Bin::Add, byte, base);
+                    let Op::Call(_, args) = &mut self.insts[id as usize].op else {
+                        unreachable!();
+                    };
+                    args[3] = at;
+                }
+                self.blocks[block].body.push(id);
+            }
+        }
+    }
+
     /// A phi at the top of `block`; incoming values come with [`Module::set_phi`].
     pub fn phi(&mut self, block: usize, ty: Ty) -> V {
         let i = self.insts.len() as u32;

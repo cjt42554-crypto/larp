@@ -522,7 +522,7 @@ pub fn emit(
     res: &resource::Resources,
 ) -> Result<HostShader, ShaderError> {
     let _zone = larp_tracy::zone!("shader: emit");
-    ir::with_gone(by_hash::stripped_gone(c), || {
+    let emitted = ir::with_gone(by_hash::stripped_gone(c), || {
         match emit_forms(c, native, p, st, io, res) {
             // A descriptor only measured: once more with eight-dword loads taken for 2D
             // images ([`lower::with_measured_descriptors`]).
@@ -531,7 +531,18 @@ pub fn emit(
             }
             r => r,
         }
-    })
+    })?;
+    #[cfg(feature = "diagnostics")]
+    fp16_wave_probe::selected(emitted.fp16_capture);
+    Ok(emitted.shader)
+}
+
+/// The shader form and the host wave width that form requires.
+struct Emitted {
+    shader: HostShader,
+    wave_size: Option<u32>,
+    #[cfg(feature = "diagnostics")]
+    fp16_capture: Option<Result<fp16_wave_probe::Layout, &'static str>>,
 }
 
 /// [`emit`]: the forms tried.
@@ -542,7 +553,7 @@ fn emit_forms(
     st: &structure::Structured,
     io: &io::Io,
     res: &resource::Resources,
-) -> Result<HostShader, ShaderError> {
+) -> Result<Emitted, ShaderError> {
     // (what an earlier program's lowering on this thread left behind)
     lower::take_needs();
     lower::take_live_quads();
@@ -561,8 +572,8 @@ fn emit_forms(
         && lower::wave_local(p, st).is_ok()
     {
         let local = lower::with_local_waves(|| emit_program(c, native, p, st, io, res));
-        if matches!(&local, Ok((_, wave)) if *wave != Some(64)) {
-            return local.map(|(shader, _)| shader);
+        if matches!(&local, Ok(emitted) if emitted.wave_size != Some(64)) {
+            return local;
         }
     }
     let original = emit_program(c, native, p, st, io, res);
@@ -572,7 +583,7 @@ fn emit_forms(
     // ([`ir::without_early_outs`]), which is what usually keeps the whole
     // body from being a block every lane runs.
     let stuck = match &original {
-        Ok((_, wave)) => *wave == Some(64),
+        Ok(emitted) => emitted.wave_size == Some(64),
         Err(ShaderError::Unsupported { what, .. }) => lower::needs_every_lane(what),
         Err(_) => false,
     };
@@ -580,13 +591,13 @@ fn emit_forms(
     // on its own)
     let exact_only = matches!(&original, Err(ShaderError::Unsupported { what, .. }) if *what == lower::MASK_ELSEWHERE);
     if stuck && native.stage == HwStage::Cs && native.wave64 && host_uses_wave32() {
-        let done = |r: &Result<(HostShader, Option<u32>), ShaderError>| matches!(r, Ok((_, wave)) if *wave != Some(64));
+        let done = |r: &Result<Emitted, ShaderError>| matches!(r, Ok(emitted) if emitted.wave_size != Some(64));
         // A program named in [`by_hash`]: as the console runs it, two console lanes to a
         // host thread ([`lane_pairs`]).
         if by_hash::rule(c) == Some(by_hash::Rule::LanePairs) {
             let paired = lane_pairs(c, native, p);
             if done(&paired) {
-                return paired.map(|(shader, _)| shader);
+                return paired;
             }
         }
         // Each host wave as a wave of its own (`lower::with_local_waves`),
@@ -616,7 +627,7 @@ fn emit_forms(
         if by_hash::rule(c) == Some(by_hash::Rule::WaveWide) {
             let again = widen(c, native, p, false, Some((st, io, res)));
             if done(&again) {
-                return again.map(|(shader, _)| shader);
+                return again;
             }
         }
         // A program named in [`by_hash`]: as the console runs it. No skip is left out (a
@@ -627,7 +638,7 @@ fn emit_forms(
         if by_hash::rule(c) == Some(by_hash::Rule::WaveWideMade) {
             let again = lower::with_made(|| widen(c, native, p, false, Some((st, io, res))));
             if done(&again) {
-                return again.map(|(shader, _)| shader);
+                return again;
             }
         }
         let forms = [form(ir::without_early_outs(p)), form(ir::without_skips(p, false))];
@@ -635,7 +646,7 @@ fn emit_forms(
             if let Some((p, st, io, res)) = f {
                 let again = emit_program(c, native, p, st, io, res);
                 if done(&again) {
-                    return again.map(|(shader, _)| shader);
+                    return again;
                 }
             }
         }
@@ -654,7 +665,7 @@ fn emit_forms(
                 if let Some((p, st, io, res)) = &*deep {
                     let again = emit_program(c, native, p, st, io, res);
                     if done(&again) {
-                        return again.map(|(shader, _)| shader);
+                        return again;
                     }
                 }
                 // A program named in [`by_hash`]: as the console runs it. The branches around
@@ -665,7 +676,7 @@ fn emit_forms(
                 if by_hash::rule(c) == Some(by_hash::Rule::ConsoleBranches) {
                     let again = lower::with_console_branches(|| widen(c, native, p, true, None));
                     if done(&again) {
-                        return again.map(|(shader, _)| shader);
+                        return again;
                     }
                 }
             }
@@ -682,7 +693,7 @@ fn emit_forms(
             if idiom(p, st) == exact {
                 let local = lower::with_local_waves(|| emit_program(c, native, p, st, io, res));
                 if done(&local) {
-                    return local.map(|(shader, _)| shader);
+                    return local;
                 }
             }
             for f in &forms {
@@ -691,7 +702,7 @@ fn emit_forms(
                 {
                     let local = lower::with_local_waves(|| emit_program(c, native, p, st, io, res));
                     if done(&local) {
-                        return local.map(|(shader, _)| shader);
+                        return local;
                     }
                 }
             }
@@ -702,13 +713,13 @@ fn emit_forms(
                 if let Some((p, st, io, res)) = f {
                     let local = lower::with_local_waves_any(|| emit_program(c, native, p, st, io, res));
                     if done(&local) {
-                        return local.map(|(shader, _)| shader);
+                        return local;
                     }
                 }
             }
             let local = lower::with_local_waves_any(|| emit_program(c, native, p, st, io, res));
             if done(&local) {
-                return local.map(|(shader, _)| shader);
+                return local;
             }
         }
         // Last of all: the per-lane branches around the places still stopped taken as the
@@ -732,7 +743,7 @@ fn emit_forms(
             let first = std::ptr::eq(base, p).then_some((st, io, res));
             let again = widen(c, native, base, false, first);
             if done(&again) {
-                return again.map(|(shader, _)| shader);
+                return again;
             }
         }
         // Still at 64 lanes: the host refuses the pipeline (E_INVALIDARG) and the program
@@ -743,7 +754,7 @@ fn emit_forms(
         // (67353810417f6c19, 4e9b58cc637d9272) keep the skip in front of the thread-0 prefix sum
         // over the group's waves (0xfb8 in eae3...), whose two loops are bounded by scalar
         // counters and end on any wave, and an RTX 4070 refused all three.
-        if matches!(&original, Ok((_, Some(64)))) {
+        if matches!(&original, Ok(Emitted { wave_size: Some(64), .. })) {
             if ir::stall_guard_off() {
                 ir::note_still_wide();
             } else {
@@ -779,7 +790,6 @@ fn emit_forms(
         }
         other => other,
     };
-    let original = original.map(|(shader, _)| shader);
     // Retry unsupported programs only. Threading can separate an unknown
     // register value from its apparent use on a mutually exclusive path.
     if !matches!(original, Err(ShaderError::Unsupported { .. })) {
@@ -801,7 +811,6 @@ fn emit_forms(
         }
         r => r,
     }
-    .map(|(shader, _)| shader)
 }
 
 #[cfg(test)]
@@ -832,7 +841,7 @@ fn widen(
     p: &ir::Program,
     per_lane_resources: bool,
     first: Option<(&structure::Structured, &io::Io, &resource::Resources)>,
-) -> Result<(HostShader, Option<u32>), ShaderError> {
+) -> Result<Emitted, ShaderError> {
     widen_with(c, native, p, per_lane_resources, Vec::new(), first)
 }
 
@@ -846,7 +855,7 @@ fn widen_with(
     per_lane_resources: bool,
     initial_wide: Vec<usize>,
     first: Option<(&structure::Structured, &io::Io, &resource::Resources)>,
-) -> Result<(HostShader, Option<u32>), ShaderError> {
+) -> Result<Emitted, ShaderError> {
     const NOT: ShaderError = ShaderError::Unsupported {
         offset: 0,
         what: "wave-wide branches in a thread group of several console waves",
@@ -890,7 +899,7 @@ fn widen_with(
         // every lane runs, whose blocks the lowering names too)
         let stuck = matches!(&r, Err(ShaderError::Unsupported { what, .. })
                 if lower::needs_every_lane(what) || *what == lower::LANE_MASK && !needs.is_empty())
-            || matches!(&r, Ok((_, Some(64)))) && !needs.is_empty();
+            || matches!(&r, Ok(Emitted { wave_size: Some(64), .. })) && !needs.is_empty();
         if !stuck {
             // The console-wave form ([`lower::with_made`]) gives every thread the console
             // wave's scalars only if none written where some lanes run is read where the
@@ -952,7 +961,7 @@ fn corner_index_mask() -> u32 {
 /// For a thread group of whole console waves that uses no group memory (the console waves of
 /// a group then share nothing; each is a host wave of the group's `threads / 2` host
 /// threads).
-fn lane_pairs(c: &Container, native: &NativeProgram, p: &ir::Program) -> Result<(HostShader, Option<u32>), ShaderError> {
+fn lane_pairs(c: &Container, native: &NativeProgram, p: &ir::Program) -> Result<Emitted, ShaderError> {
     let per_lane = structure::structure(p)?;
     let wide: std::collections::HashSet<usize> =
         (0..p.blocks.len()).filter(|&b| per_lane.wave_any.get(b).copied().flatten().is_some()).collect();
@@ -973,7 +982,7 @@ fn emit_program(
     st: &structure::Structured,
     io: &io::Io,
     res: &resource::Resources,
-) -> Result<(HostShader, Option<u32>), ShaderError> {
+) -> Result<Emitted, ShaderError> {
     let sig = |fourcc| -> Result<Vec<container::SigElement>, ShaderError> {
         match c.part(fourcc) {
             Some(part) => signature(part.data),
@@ -1084,7 +1093,12 @@ fn emit_program(
         constant_reads: l.constant_reads,
         slot_views: l.slot_views,
     };
-    Ok((shader, wave_size))
+    Ok(Emitted {
+        shader,
+        wave_size,
+        #[cfg(feature = "diagnostics")]
+        fp16_capture: l.fp16_capture,
+    })
 }
 
 /// Per-element interpolation modes from a console container's `PSV0` part,

@@ -850,7 +850,11 @@ impl Shader {
     }
 
     /// The finished container.
-    pub fn finish(mut self) -> Vec<u8> {
+    pub fn finish(self) -> Vec<u8> {
+        self.finish_with(|_| {})
+    }
+
+    pub(super) fn finish_with(mut self, after_optimise: impl FnOnce(&mut Module)) -> Vec<u8> {
         let ud_size = (self.user_data * 4).next_multiple_of(16);
         self.fix_user_data_size(ud_size);
         // The clean-up, before anything is declared about the code: a
@@ -873,6 +877,7 @@ impl Shader {
                 }
             }
         }
+        after_optimise(&mut self.m);
         let mut resources = None;
         let mut bindings = Vec::new();
         let i32c = |s: &mut Self, v: u32| {

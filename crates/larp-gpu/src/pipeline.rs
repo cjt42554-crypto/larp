@@ -268,14 +268,16 @@ impl Shader {
     /// A separate translation for the one-shot FP16 diagnostic. It bypasses
     /// normal shader caches and cannot substitute for a replacement shader.
     #[cfg(feature = "diagnostics")]
-    fn fp16_capture_variant(&self) -> Result<Arc<Shader>, &'static str> {
+    fn fp16_capture_variant(
+        &self,
+        widths: larp_shader::emit::fp16_wave_probe::Widths,
+    ) -> Result<(Arc<Shader>, larp_shader::emit::fp16_wave_probe::Layout), &'static str> {
         use larp_shader::emit::{fp16_wave_probe as probe, translate};
         let baseline = self.translated().ok_or("no ordinary translation")?;
         if baseline.replaced || baseline.host.root_uavs.contains(&probe::SLOT) {
             return Err("ordinary translation replaced or uses diagnostic slot");
         }
-        let host = probe::with_capture(|| translate(&self.container))
-            .map_err(|_| "diagnostic translation failed")?;
+        let (host, layout) = probe::with_capture(widths, || translate(&self.container))?;
         if !host.root_uavs.contains(&probe::SLOT) {
             return Err("no eligible FP16 site in this shader form");
         }
@@ -288,7 +290,7 @@ impl Shader {
             return Err("diagnostic shader changed ordinary bindings");
         }
 
-        Ok(Arc::new(Shader {
+        let shader = Arc::new(Shader {
             stage: self.stage,
             hash: self.hash.clone(),
             container: Vec::new(),
@@ -302,7 +304,8 @@ impl Shader {
                 replaced: false,
             })),
             quad: OnceLock::new(),
-        }))
+        });
+        Ok((shader, layout))
     }
 
     /// A pixel program's quad mask variant, made on first use: its translation

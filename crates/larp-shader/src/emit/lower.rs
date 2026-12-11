@@ -61,6 +61,8 @@ enum Val {
 }
 
 pub(crate) struct Lowered {
+    #[cfg(feature = "diagnostics")]
+    pub(super) fp16_capture: Option<Result<fp16_wave_probe::Layout, &'static str>>,
     pub dxil: Vec<u8>,
     #[cfg(all(test, windows))]
     pub(super) typed_buffer_accesses: Vec<(String, [i64; 2], Option<i64>)>,
@@ -884,7 +886,7 @@ struct Lower<'a> {
     round16: &'a [Option<u8>],
     mode16: Option<u8>,
     #[cfg(feature = "diagnostics")]
-    fp16_probe_program: Option<u32>,
+    fp16_probe: Option<fp16_wave_probe::Probe>,
     /// The queries of the sites with a candidate body, by site ordinal
     /// ([`rayquery::OpenQuery`]).
     ray_queries: HashMap<u32, rayquery::OpenQuery>,
@@ -5428,7 +5430,7 @@ impl<'a> Lower<'a> {
             round16: &fixed.round16,
             mode16: Some(0),
             #[cfg(feature = "diagnostics")]
-            fp16_probe_program: fp16_wave_probe::program_for(
+            fp16_probe: fp16_wave_probe::Probe::new(
                 x.native,
                 super::by_hash::current_hash(),
                 LANE_PAIRS.get(),
@@ -6219,11 +6221,22 @@ impl<'a> Lower<'a> {
             .collect();
         #[cfg(test)]
         let user_rows = self.user_data.map_or_else(Vec::new, |h| self.s.m.cbuffer_rows(h));
+        #[cfg(feature = "diagnostics")]
+        let mut fp16_capture = None;
         let dxil = {
             let _zone = larp_tracy::zone!("shader: write DXIL");
-            self.s.finish()
+            #[cfg(feature = "diagnostics")]
+            let dxil = {
+                let probe = self.fp16_probe.take();
+                self.s.finish_with(|module| fp16_capture = probe.map(|probe| probe.finish(module)))
+            };
+            #[cfg(not(feature = "diagnostics"))]
+            let dxil = self.s.finish();
+            dxil
         };
         Ok(Lowered {
+            #[cfg(feature = "diagnostics")]
+            fp16_capture,
             #[cfg(all(test, windows))]
             typed_buffer_accesses,
             #[cfg(test)]
@@ -7437,14 +7450,14 @@ impl<'a> Lower<'a> {
     /// Counts the lanes on which the conditional TwoSum path would run.
     #[cfg(feature = "diagnostics")]
     fn probe_half_sum(&mut self, offset: usize, operation: u32, omod: u8, sum: V) {
-        let Some(program) = self.fp16_probe_program else {
+        if self.fp16_probe.is_none() {
             return;
-        };
-        let site = fp16_wave_probe::site(program, operation, offset);
+        }
         let block = self.cur;
         let bits = self.as_int(sum);
         let hit = fp16_wave_probe::needs_residual(&mut self.s, block, self.mode16 == Some(3), omod, bits);
-        self.cur = fp16_wave_probe::record_wave(&mut self.s, block, site, hit);
+        let probe = self.fp16_probe.as_mut().expect("selected FP16 probe");
+        self.cur = probe.record(&mut self.s, block, offset, operation, hit);
     }
 
     fn fmad(&mut self, a: V, b: V, c: V) -> V {

@@ -651,9 +651,15 @@ impl HostPipeline {
     }
 
     #[cfg(feature = "diagnostics")]
-    pub(crate) fn fp16_capture(&self) -> Result<HostPipeline, &'static str> {
-        let shader = self.stages.first().ok_or("missing compute stage")?.shader.fp16_capture_variant()?;
-        Self::build(&[shader], None, false, true).ok_or("diagnostic root signature or PSO refused")
+    pub(crate) fn fp16_capture(
+        &self,
+        widths: larp_shader::emit::fp16_wave_probe::Widths,
+    ) -> Result<(HostPipeline, larp_shader::emit::fp16_wave_probe::Layout), &'static str> {
+        let stage = self.stages.first().ok_or("missing compute stage")?;
+        let (shader, layout) = stage.shader.fp16_capture_variant(widths)?;
+        let pipeline = Self::build(&[shader], None, false, true)
+            .ok_or("diagnostic root signature or PSO refused")?;
+        Ok((pipeline, layout))
     }
 
     fn build(

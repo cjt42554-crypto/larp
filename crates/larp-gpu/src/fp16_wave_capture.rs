@@ -4,11 +4,10 @@
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Mutex, OnceLock};
 
-use larp_shader::emit::fp16_wave_probe::{
-    BUFFER_BYTES, CAPACITY, HEADER_BYTES, PROGRAMS, histogram,
-};
+use larp_shader::emit::fp16_wave_probe::{Layout, PROGRAMS, Widths};
 use windows::Win32::Graphics::Direct3D12::{
-    D3D12_RANGE, D3D12_RESOURCE_STATE_COMMON, D3D12_RESOURCE_STATE_COPY_DEST,
+    D3D12_FEATURE_D3D12_OPTIONS1, D3D12_FEATURE_DATA_D3D12_OPTIONS1, D3D12_RANGE,
+    D3D12_RESOURCE_STATE_COMMON, D3D12_RESOURCE_STATE_COPY_DEST,
     D3D12_RESOURCE_STATE_COPY_SOURCE, D3D12_RESOURCE_STATE_UNORDERED_ACCESS, ID3D12Resource,
 };
 
@@ -16,8 +15,6 @@ use crate::host::{HostList, host, transition};
 use crate::hostmem::Pool;
 use crate::pipeline::host::HostPipeline;
 
-const BYTES: u64 = BUFFER_BYTES as u64;
-const HEADER: u64 = HEADER_BYTES as u64;
 static ATTEMPTED: [AtomicBool; PROGRAMS.len()] = [const { AtomicBool::new(false) }; PROGRAMS.len()];
 static SKIPPED_SHAPE: [AtomicBool; PROGRAMS.len()] =
     [const { AtomicBool::new(false) }; PROGRAMS.len()];
@@ -33,6 +30,20 @@ fn on() -> bool {
         }
         enabled
     })
+}
+
+fn widths() -> Option<Widths> {
+    let host = host()?;
+    let mut options = D3D12_FEATURE_DATA_D3D12_OPTIONS1::default();
+    // SAFETY: the feature structure is writable and passed with its size.
+    unsafe {
+        host.device.CheckFeatureSupport(
+            D3D12_FEATURE_D3D12_OPTIONS1, (&raw mut options).cast(), size_of_val(&options) as u32,
+        )
+    }.ok()?;
+    options.WaveOps.as_bool()
+        .then(|| Widths::new(options.WaveLaneCountMin, options.WaveLaneCountMax))
+        .flatten()
 }
 
 /// Route one eligible dispatch through the probe's own PSO. When anything
@@ -77,8 +88,12 @@ pub(crate) fn try_dispatch(
     if ATTEMPTED[index].swap(true, Ordering::Relaxed) {
         return false;
     }
-    let pipeline = match ordinary.fp16_capture() {
-        Ok(pipeline) => pipeline,
+    let Some(widths) = widths() else {
+        miss("device wave width range unavailable or unsupported");
+        return false;
+    };
+    let (pipeline, layout) = match ordinary.fp16_capture(widths) {
+        Ok(result) => result,
         Err(reason) => {
             miss(reason);
             return false;
@@ -88,7 +103,11 @@ pub(crate) fn try_dispatch(
         miss("diagnostic root parameter missing");
         return false;
     };
-    let Some(window) = Window::new(index, list.id(), groups) else {
+    if layout.program() != index as u32 {
+        miss("diagnostic layout program mismatch");
+        return false;
+    }
+    let Some(window) = Window::new(index, list.id(), groups, layout) else {
         miss("diagnostic buffers unavailable");
         return false;
     };
@@ -154,48 +173,36 @@ impl Phase {
     }
 }
 
-fn check_snapshot_program(
-    index: usize,
-    sites: impl Iterator<Item = u32>,
-) -> Result<(), &'static str> {
-    let mut sites = sites.peekable();
-    if sites.peek().is_none() {
-        return Err("empty snapshot");
-    }
-    if sites.any(|site| site >> 28 != index as u32) {
-        return Err("snapshot program mismatch");
-    }
-    Ok(())
-}
-
 struct Window {
     index: usize,
     list: u64,
     groups: [u32; 3],
     phase: Phase,
+    layout: Layout,
     gpu: ID3D12Resource,
     back: ID3D12Resource,
     zeros: ID3D12Resource,
 }
 
 impl Window {
-    fn new(index: usize, list: u64, groups: [u32; 3]) -> Option<Self> {
+    fn new(index: usize, list: u64, groups: [u32; 3], layout: Layout) -> Option<Self> {
         let host = host()?;
-        let gpu = host.uav_buffer(Pool::Diagnostics, BYTES)?;
-        let back = host.read_back_buffer(Pool::Diagnostics, BYTES)?;
-        let (zeros, mapped) = host.upload_buffer(Pool::Diagnostics, HEADER)?;
+        let bytes = layout.bytes() as u64;
+        let gpu = host.uav_buffer(Pool::Diagnostics, bytes)?;
+        let back = host.read_back_buffer(Pool::Diagnostics, bytes)?;
+        let (zeros, mapped) = host.upload_buffer(Pool::Diagnostics, bytes)?;
         if mapped.is_null() {
             return None;
         }
-        // SAFETY: the private upload is mapped for HEADER bytes, and no
+        // SAFETY: the private upload is mapped for bytes bytes, and no
         // recorded command references it until after it is unmapped.
         unsafe {
-            mapped.write_bytes(0, HEADER as usize);
+            mapped.write_bytes(0, bytes as usize);
             zeros.Unmap(
                 0,
                 Some(&D3D12_RANGE {
                     Begin: 0,
-                    End: HEADER as usize,
+                    End: bytes as usize,
                 }),
             );
         }
@@ -204,6 +211,7 @@ impl Window {
             list,
             groups,
             phase: Phase::Recording,
+            layout,
             gpu,
             back,
             zeros,
@@ -235,7 +243,7 @@ impl Window {
         let mut mapped = std::ptr::null_mut();
         let range = D3D12_RANGE {
             Begin: 0,
-            End: BYTES as usize,
+            End: self.layout.bytes(),
         };
         // SAFETY: called by the retirement path after the owning queue's
         // fence. The list holds the full copy until the read has finished.
@@ -244,10 +252,8 @@ impl Window {
                 missing("readback map failed");
                 return;
             }
-            let ptr = mapped.cast::<u32>();
-            let count = ptr.read();
-            let words = HEADER as usize / 4 + count.min(CAPACITY) as usize * 4;
-            let data = histogram(std::slice::from_raw_parts(ptr, words));
+            let words = std::slice::from_raw_parts(mapped.cast::<u32>(), self.layout.bytes() / 4);
+            let data = self.layout.histogram(words);
             self.back.Unmap(0, Some(&D3D12_RANGE { Begin: 0, End: 0 }));
             data
         };
@@ -258,18 +264,16 @@ impl Window {
                 return;
             }
         };
-        if let Err(reason) =
-            check_snapshot_program(self.index, counts.keys().map(|record| record[0]))
-        {
-            missing(reason);
-            return;
-        }
-
         use std::fmt::Write;
         let hash = PROGRAMS[self.index];
         let mut rows = String::from("byte_offset,op,wave_width,active_lanes,predicate_hits,waves");
-        let visits: u32 = counts.values().copied().sum();
+        let (mut visits, mut hit_waves, mut active_lanes, mut hit_lanes) = (0u64, 0u64, 0u64, 0u64);
         for ([site, width, active, hits], waves) in counts {
+            let waves = u64::from(waves);
+            visits += waves;
+            hit_waves += u64::from(hits != 0) * waves;
+            active_lanes += u64::from(active) * waves;
+            hit_lanes += u64::from(hits) * waves;
             let op = ["fma", "fmac", "packed-low", "packed-high"][((site >> 26) & 3) as usize];
             let offset = site & 0x03ff_ffff;
             let _ = write!(rows, "\n{offset:#x},{op},{width},{active},{hits},{waves}");
@@ -281,6 +285,11 @@ impl Window {
             queue = submitted.queue,
             submission = submitted.number,
             visits,
+            storage = "histogram",
+            sites = self.layout.site_count(),
+            hit_waves,
+            active_lanes,
+            hit_lanes,
             wave_histogram = %rows,
             "FP16 wave capture complete"
         );
@@ -315,7 +324,7 @@ impl OnList {
                 D3D12_RESOURCE_STATE_COPY_DEST,
             )]);
             list.list
-                .CopyBufferRegion(&window.gpu, 0, &window.zeros, 0, HEADER);
+                .CopyBufferRegion(&window.gpu, 0, &window.zeros, 0, window.layout.bytes() as u64);
             list.list.ResourceBarrier(&[transition(
                 &window.gpu,
                 D3D12_RESOURCE_STATE_COPY_DEST,
@@ -345,7 +354,7 @@ impl OnList {
                 D3D12_RESOURCE_STATE_COPY_SOURCE,
             )]);
             list.list
-                .CopyBufferRegion(&window.back, 0, &window.gpu, 0, BYTES);
+                .CopyBufferRegion(&window.back, 0, &window.gpu, 0, window.layout.bytes() as u64);
             list.list.ResourceBarrier(&[transition(
                 &window.gpu,
                 D3D12_RESOURCE_STATE_COPY_SOURCE,
@@ -407,7 +416,7 @@ impl Drop for OnList {
 
 #[cfg(test)]
 mod tests {
-    use super::{Phase, Retirement, Submission, check_snapshot_program};
+    use super::{Phase, Retirement, Submission};
 
     #[test]
     fn independent_windows_retire_once_and_in_either_order() {
@@ -482,16 +491,5 @@ mod tests {
         assert_eq!(window.abandonment(), None);
     }
 
-    #[test]
-    fn empty_snapshot_differs_from_a_program_mismatch() {
-        assert_eq!(
-            check_snapshot_program(1, std::iter::empty()),
-            Err("empty snapshot")
-        );
-        assert_eq!(
-            check_snapshot_program(1, [0x1000_0020, 0x2000_0020].into_iter()),
-            Err("snapshot program mismatch")
-        );
-        assert_eq!(check_snapshot_program(1, [0x1000_0020].into_iter()), Ok(()));
-    }
+
 }
