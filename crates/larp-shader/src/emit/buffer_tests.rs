@@ -2606,7 +2606,13 @@ mod gpu {
             .unwrap_or_else(|e| e.into_inner());
         if let Ok(host) = device(false) {
             let lo_body = [0xD765_0000u32, 193 | ((128 + 5) << 9)];
-            let lo_shader = build_cs_with(&lo_body, false, [1, 1, 1], false, false);
+            let (lo_shader, lo_ops) = super::super::shader::recording(|| {
+                build_cs_with(&lo_body, false, [1, 1, 1], false, false)
+            });
+            assert!(
+                lo_ops.iter().any(|op| op == "waveGetLaneIndex"),
+                "single-thread v_mbcnt_lo must retain the lane-index operation: {lo_ops:?}"
+            );
             let got = run(&host, &lo_shader, &[[0, 0, 0, 0]], None).expect("hardware mbcnt_lo");
             assert_eq!(got[0], 5, "hardware v_mbcnt_lo(-1, 5) on lane 0 must be 5");
 
