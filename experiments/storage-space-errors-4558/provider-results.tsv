@@ -1,0 +1,21 @@
+revision	call	case	observed
+main	QUERY	quota-limited	status=00000000 SpaceInfo { available_free: 1048476, total_free: 1048476, used: 100, total: 1048576 }
+main	PROMPT	quota-boundary	bytes=1048476 start=00000000 completion=00000000 result=00000000
+main	PROMPT	over-quota	bytes=1048477 start=00000000 completion=80004004 result=80004004
+main	QUERY	unreadable-directory	status=80004005 unchanged=true
+main	PROMPT	unreadable-usage-even-for-zero	bytes=0 start=00000000 completion=80004005 result=80004005
+main	QUERY	missing-root	status=80004005 unchanged=true
+main	PROMPT	missing-root	bytes=1 start=00000000 completion=80004005 result=80004005
+main	QUERY	host-limited	status=00000000 SpaceInfo { available_free: 13953937408, total_free: 765463535517, used: 100, total: 765463535617 } os_available=13953937408 os_capacity=765462487040
+main	PROMPT	host-has-small-request	bytes=1048576 start=00000000 completion=00000000 result=00000000
+main	PROMPT	host-cannot-fit-despite-quota	bytes=765462487041 start=00000000 completion=00000000 result=00000000
+candidate	QUERY	quota-limited	status=00000000 SpaceInfo { available_free: 1048476, total_free: 1048476, used: 100, total: 1048576 }
+candidate	PROMPT	quota-boundary	bytes=1048476 start=00000000 completion=00000000 result=00000000
+candidate	PROMPT	over-quota	bytes=1048477 start=00000000 completion=80004004 result=80004004
+candidate	QUERY	unreadable-directory	status=80004005 unchanged=true
+candidate	PROMPT	unreadable-usage-even-for-zero	bytes=0 start=00000000 completion=80004005 result=80004005
+candidate	QUERY	missing-root	status=80004005 unchanged=true
+candidate	PROMPT	missing-root	bytes=1 start=00000000 completion=80004005 result=80004005
+candidate	QUERY	host-limited	status=00000000 SpaceInfo { available_free: 13908254720, total_free: 765463535517, used: 100, total: 765463535617 } os_available=13908254720 os_capacity=765462487040
+candidate	PROMPT	host-has-small-request	bytes=1048576 start=00000000 completion=00000000 result=00000000
+candidate	PROMPT	host-cannot-fit-despite-quota	bytes=765462487041 start=00000000 completion=80004004 result=80004004
