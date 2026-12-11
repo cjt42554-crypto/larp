@@ -1,0 +1,17 @@
+adapter	layout	pairs	iterations	base_median_ns	candidate_median_ns	paired_median_pct	p10_pct	p90_pct	AB_median_pct	BA_median_pct	base_creations	candidate_creations
+nvidia-aa-reverse	empty-fit	32	100000	73.793	73.542	-0.105	-1.037	1.124	0.055	-0.105	0	0
+nvidia-aa-reverse	fragmented	32	100000	75.518	75.576	-0.122	-1.845	1.038	-0.486	0.207	0	0
+nvidia-aa	empty-fit	32	100000	73.501	73.485	0.128	-1.248	1.513	0.505	0.053	0	0
+nvidia-aa	fragmented	32	100000	75.812	75.613	-0.107	-1.436	1.382	0.013	-0.149	0	0
+nvidia-ab	empty-fit	32	100000	72.621	67.448	-7.322	-8.473	-5.863	-7.378	-7.302	0	0
+nvidia-ab	fragmented	32	100000	75.112	74.099	-1.038	-2.498	-0.003	-1.038	-1.178	0	0
+nvidia-ba	empty-fit	32	100000	73.285	68.138	-7.248	-8.186	-5.990	-6.826	-7.583	0	0
+nvidia-ba	fragmented	32	100000	75.694	74.453	-1.542	-3.804	-0.165	-1.542	-1.543	0	0
+radeon-aa-reverse	empty-fit	32	100000	73.613	74.151	0.384	-1.337	1.664	0.677	0.157	0	0
+radeon-aa-reverse	fragmented	32	100000	76.133	76.324	0.468	-1.260	1.759	0.169	0.589	0	0
+radeon-aa	empty-fit	32	100000	73.309	73.166	-0.136	-1.289	1.420	-0.089	-0.306	0	0
+radeon-aa	fragmented	32	100000	75.080	75.125	-0.095	-1.955	1.284	-0.049	-0.213	0	0
+radeon-ab	empty-fit	32	100000	72.658	67.500	-7.266	-8.647	-6.157	-7.045	-7.517	0	0
+radeon-ab	fragmented	32	100000	75.069	73.756	-1.481	-3.465	0.104	-1.196	-1.927	0	0
+radeon-ba	empty-fit	32	100000	74.490	68.492	-7.993	-8.996	-6.148	-8.248	-7.408	0	0
+radeon-ba	fragmented	32	100000	76.374	75.691	-1.492	-2.782	0.637	-1.492	-1.725	0	0

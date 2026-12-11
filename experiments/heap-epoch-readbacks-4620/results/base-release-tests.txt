@@ -1,0 +1,7 @@
+test heaps::tests::a_heap_filled_by_one_piece_is_empty_once_it_is_back ... ok
+test heaps::tests::a_heap_is_empty_only_after_its_last_piece_is_back ... ok
+test heaps::tests::a_permanent_failure_wins_over_an_outstanding_retry_for_its_kind ... ok
+test heaps::tests::a_piece_is_whole_steps_up_to_the_largest ... ok
+test heaps::tests::out_of_memory_allows_one_retry_per_cooldown_until_recovered ... ok
+test heaps::tests::outstanding_creations_cannot_change_a_newer_retry_epoch ... ok
+test result: ok. 6 passed; 0 failed; 0 ignored; 0 measured; 483 filtered out; finished in 0.00s

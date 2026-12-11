@@ -1,0 +1,9 @@
+adapter=10de:2d59
+cpu=31
+pairs=32
+steps=100000
+warmups=4
+max_simultaneous_bytes=268435456
+second_executable=candidate
+first_worker=base
+scenarios=empty-fit,fragmented
