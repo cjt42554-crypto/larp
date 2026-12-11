@@ -54,6 +54,12 @@ try {
     cargo test --locked --target x86_64-pc-windows-msvc -p larp-hle --lib $test -- --exact --nocapture --test-threads=1 2>&1 |
         Tee-Object -FilePath $testLog
     $testStatus = $LASTEXITCODE
+    $testDirectory = Join-Path $env:CARGO_TARGET_DIR 'x86_64-pc-windows-msvc/debug/deps'
+    $testBinaries = @(Get-ChildItem -LiteralPath $testDirectory -Filter 'larp_hle-*.exe' -File)
+    if ($testBinaries.Count -ne 1) { throw 'Expected exactly one isolated HLE test binary' }
+    $testBinary = $testBinaries[0].FullName
+    $testDigest = (Get-FileHash -Algorithm SHA256 $testBinary).Hash.ToLowerInvariant()
+    Write-Host "F10_TEST_EXE_SHA256 $testDigest"
     $caseArguments = @($package, $testLog, $role, $testStatus, $revision, $vkLog)
     if ($role -eq 'candidate') {
         if ($testStatus -ne 0) { exit $testStatus }
@@ -62,6 +68,9 @@ try {
         cargo test --locked --target x86_64-pc-windows-msvc -p larp-hle --lib $test -- --exact --nocapture --test-threads=1 2>&1 |
             Tee-Object -FilePath $reloadLog
         if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+        if ((Get-FileHash -Algorithm SHA256 $testBinary).Hash.ToLowerInvariant() -ne $testDigest) {
+            throw 'The restored-profile check must use the same HLE binary'
+        }
         $caseArguments += @('--reload-log', $reloadLog)
     }
     python $verifier case @caseArguments
