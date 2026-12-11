@@ -1,0 +1,13 @@
+
+running 6 tests
+test sdl::lifecycle::detach_held_pad_and_reconnect_only_reuses_the_vacant_slot ... held unplug removed at 1 ms; replacement first observed at 9 ms
+ok
+test sdl::lifecycle::failed_scan_keeps_sampling_and_limits_retry_for_new_devices ... failed enumeration at 8 ms; new pad first observed at 16 ms
+ok
+test sdl::lifecycle::fifth_controller_gets_the_first_free_slot_without_repacking ... ok
+test sdl::lifecycle::open_pad_hold_axis_and_one_tick_press_are_sampled_between_scans ... ok
+test sdl::lifecycle::pulse_completed_during_discovery_is_observable_only_when_enumeration_opens_the_pad ... first open at 8 ms; 5 ms attach-time pulse observed at []
+ok
+test sdl::lifecycle::rumble_is_delivered_resends_stops_and_does_not_leak_to_the_next_pad ... ok
+
+test result: ok. 6 passed; 0 failed; 0 ignored; 0 measured; 7 filtered out; finished in 0.00s

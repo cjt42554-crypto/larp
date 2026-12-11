@@ -1,0 +1,11 @@
+
+running 2 tests
+test sdl::virtual_sdl::real_virtual_held_release_rumble_and_reconnect ... SDL 3.4.2 (libSDL3.so.0); empty initial gamepad list in isolated device namespace
+one-tick south press and release sampled; virtual rumble callbacks 1234/5678 then 0/0
+held detach cleared slot 0 at 4 ms; replacement filled it at 5 ms; slot 1 stayed held
+ok
+test sdl::virtual_sdl::real_virtual_short_pulse_can_finish_before_initial_discovery ... SDL 3.4.2 (libSDL3.so.0); empty initial gamepad list in isolated device namespace
+new virtual pad first observed at 1 ms; 5 ms pulse seen at [2, 3, 4, 5, 6]
+ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 9 filtered out; finished in 0.00s
