@@ -44,7 +44,7 @@ use super::{
 /// reads it.
 const TICK: Duration = Duration::from_millis(1);
 /// Enumerate SDL devices separately from sampling open pads. A disconnected
-/// open pad or joystick device notification forces a scan immediately;
+/// open pad or joystick/gamepad device notification forces a scan immediately;
 /// periodic enumeration remains a fallback (nominally every 8 ms).
 const PLUG_SCAN: Duration = Duration::from_millis(8);
 
@@ -74,10 +74,31 @@ const SDL_INIT_GAMEPAD: u32 = 0x2000;
 // SDL_events.h: joystick device notifications, not input samples.
 const SDL_EVENT_JOYSTICK_ADDED: u32 = 0x605;
 const SDL_EVENT_JOYSTICK_REMOVED: u32 = 0x606;
-// SDL's gamepad device notifications can be queued even when disabled.
-// They also cover mapping changes for an already-connected joystick.
+// Gamepad device notifications also cover mapping changes for an
+// already-connected joystick.
 const SDL_EVENT_GAMEPAD_ADDED: u32 = 0x653;
+const SDL_EVENT_GAMEPAD_REMOVED: u32 = 0x654;
 const SDL_EVENT_GAMEPAD_REMAPPED: u32 = 0x655;
+
+// Keep the event configuration in sync with the ranges inspected by tick.
+// SDL 3.4's group toggles do not cover every input/update event.
+fn configure_device_events(mut set: impl FnMut(u32, bool)) {
+    for event in 0x600..=0x608 {
+        set(event, false);
+    }
+    for event in 0x650..=0x65b {
+        set(event, false);
+    }
+    for event in [
+        SDL_EVENT_JOYSTICK_ADDED,
+        SDL_EVENT_JOYSTICK_REMOVED,
+        SDL_EVENT_GAMEPAD_ADDED,
+        SDL_EVENT_GAMEPAD_REMOVED,
+        SDL_EVENT_GAMEPAD_REMAPPED,
+    ] {
+        set(event, true);
+    }
+}
 
 /// `SDL_GamepadButton` by position (south: Xbox A, PlayStation cross), and
 /// our bit for it. Touchpad click (20) maps to `VIEW` alongside Back (4),
@@ -325,20 +346,10 @@ fn sdl() -> Result<(Api, String), String> {
             (api.quit)();
             return Err(format!("SDL's gamepads did not start: {why}"));
         }
-        // Sample state directly; only joystick device notifications are needed.
+        // Sample state directly; keep only device notifications enabled.
         (api.set_joystick_events_enabled)(false);
         (api.set_gamepad_events_enabled)(false);
-        // The group toggles do not cover every SDL 3.4 event (notably
-        // JOYSTICK_UPDATE_COMPLETE). Explicitly disable the unused input
-        // events; these queues are not otherwise consumed by the thread.
-        for event in 0x600..=0x608 {
-            (api.set_event_enabled)(event, false);
-        }
-        for event in 0x650..=0x65b {
-            (api.set_event_enabled)(event, false);
-        }
-        (api.set_event_enabled)(SDL_EVENT_JOYSTICK_ADDED, true);
-        (api.set_event_enabled)(SDL_EVENT_JOYSTICK_REMOVED, true);
+        configure_device_events(|event, enabled| (api.set_event_enabled)(event, enabled));
     }
     // SAFETY: as above.
     let version = unsafe { (api.get_version)() };
@@ -486,7 +497,7 @@ impl Thread<'_> {
         }) {
             // Drain before enumeration so notifications during the scan remain queued.
             if hotplug {
-                // SAFETY: only device notifications in this thread's SDL
+                // SAFETY: only device notifications in SDL's event
                 // queue are flushed; sampled button/axis state is unaffected.
                 unsafe {
                     (self.api.flush_events)(SDL_EVENT_JOYSTICK_ADDED, SDL_EVENT_JOYSTICK_REMOVED);
@@ -651,6 +662,23 @@ fn pump() {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn device_event_configuration_matches_sdl_notification_ranges() {
+        let mut enabled = std::collections::BTreeMap::new();
+        configure_device_events(|event, state| {
+            enabled.insert(event, state);
+        });
+        // Independent numeric expectations from SDL 3.4's SDL_events.h.
+        assert_eq!(enabled.len(), 21);
+        for event in (0x600..=0x608).chain(0x650..=0x65b) {
+            assert_eq!(
+                enabled.get(&event),
+                Some(&matches!(event, 0x605 | 0x606 | 0x653..=0x655)),
+                "event {event:#x}"
+            );
+        }
+    }
 
     #[test]
     fn plug_scan_starts_immediately_then_waits_for_interval() {
