@@ -1,0 +1,5 @@
+revision	scenario	vkd3d_dump	sha256	size	workgroup	api_subgroup	min_subgroup	max_subgroup	dxv
+baseline	lane-control	69605529e5831049.dxil	c8cc3834d0d154506b2bc70eb7ea9ccab70414b319ffd933d9747dc8c66a3d8c	2716	64x1x1	64	64	64	pass
+baseline	narrowing	6e759533f9d25042.dxil	613105f33df4d6ca7c4a466b1cdd4a9dd9c1cbdf828a0e8f6552b6eb52e2acd2	2948	64x1x1	64	64	64	pass
+candidate	lane-control	69605529e5831049.dxil	c8cc3834d0d154506b2bc70eb7ea9ccab70414b319ffd933d9747dc8c66a3d8c	2716	64x1x1	64	64	64	pass
+candidate	narrowing	6e759533f9d25042.dxil	613105f33df4d6ca7c4a466b1cdd4a9dd9c1cbdf828a0e8f6552b6eb52e2acd2	2948	64x1x1	64	64	64	pass

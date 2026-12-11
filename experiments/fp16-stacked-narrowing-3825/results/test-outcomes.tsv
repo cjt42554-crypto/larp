@@ -1,0 +1,17 @@
+adapter	variant	fixture	guest_waves	outcome	first_actual	expected
+amd	baseline	f16_narrowing_to_nearest_even_matches_its_model_on_the_gpu	32	pass	-	-
+amd	baseline	fused_half_multiply_add_rounds_once	32 at first failure	expected counterexample	00013e02	00013e01
+amd	candidate	f16_narrowing_to_nearest_even_matches_its_model_on_the_gpu	32	pass	-	-
+amd	candidate	fused_half_multiply_add_rounds_once	32 and 64	pass	-	-
+nvidia	baseline	f16_narrowing_to_nearest_even_matches_its_model_on_the_gpu	32	pass	-	-
+nvidia	baseline	fused_half_multiply_add_rounds_once	32 at first failure	expected counterexample	00013e02	00013e01
+nvidia	candidate	f16_narrowing_to_nearest_even_matches_its_model_on_the_gpu	32	pass	-	-
+nvidia	candidate	fused_half_multiply_add_rounds_once	32 and 64	pass	-	-
+amd	baseline	rne	32 and 64	pass	-	-
+amd	baseline	rtz	32 at first failure	expected counterexample	03ff0002	03ff0001
+amd	candidate	rne	32 and 64	pass	-	-
+amd	candidate	rtz	32 and 64	pass	-	-
+nvidia	baseline	rne	32 and 64	pass	-	-
+nvidia	baseline	rtz	32 at first failure	expected counterexample	03ff0002	03ff0001
+nvidia	candidate	rne	32 and 64	pass	-	-
+nvidia	candidate	rtz	32 and 64	pass	-	-
