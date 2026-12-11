@@ -1,0 +1,82 @@
+name: F10 stick backup on native Windows
+on:
+  push:
+    branches: [verification/windows-f10-stick-roundtrip]
+permissions:
+  contents: read
+jobs:
+  verify:
+    if: github.repository == 'cjt42554-crypto/larp'
+    name: Native Windows ${{ matrix.role }}
+    runs-on: windows-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - role: baseline
+            sha: e04f8f0a108ae3a6e666ea76eb5fa9ef39d7bfad
+          - role: candidate
+            sha: 1dece5d340554317afb374dc431baef8d9f4d796
+    env:
+      CARGO_TERM_COLOR: never
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          path: harness
+          persist-credentials: false
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          ref: ${{ matrix.sha }}
+          path: source
+          persist-credentials: false
+      - name: Verify real F10 settings round trip and create official diagnostic
+        shell: pwsh
+        env:
+          F10_VERIFICATION_ROLE: ${{ matrix.role }}
+          F10_VERIFICATION_SHA: ${{ matrix.sha }}
+        run: ./harness/.github/verification/f10-stick-roundtrip/run.ps1 source
+      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
+        with:
+          name: synthetic-f10-stick-zip-logs-${{ matrix.role }}
+          path: ${{ runner.temp }}/f10-stick-backup-${{ matrix.role }}/package/logs/larp-logs-*.zip
+          if-no-files-found: error
+          retention-days: 10
+  workspace:
+    if: github.repository == 'cjt42554-crypto/larp'
+    name: Candidate clean Windows workspace
+    runs-on: windows-latest
+    timeout-minutes: 40
+    env:
+      CARGO_TERM_COLOR: never
+      CARGO_PROFILE_TEST_DEBUG: '0'
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          ref: 1dece5d340554317afb374dc431baef8d9f4d796
+          persist-credentials: false
+      - name: Confirm clean candidate
+        shell: pwsh
+        run: |
+          if ((git rev-parse HEAD) -ne '1dece5d340554317afb374dc431baef8d9f4d796') {
+            throw 'Unexpected workspace source revision'
+          }
+          if (git status --porcelain) { throw 'Expected a clean candidate checkout' }
+          $compiler = rustc -Vv
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          $compiler | Out-Host
+          if ($compiler -notcontains 'host: x86_64-pc-windows-msvc') { throw 'Expected native Windows MSVC' }
+      - name: Test full workspace
+        run: cargo test --locked --workspace
+      - name: Verify legacy PSO blob adapter scoping
+        if: ${{ !cancelled() }}
+        shell: pwsh
+        run: |
+          $test = 'pipeline::blobs::tests::legacy_windows_blobs_are_ignored_and_incomplete_identity_reuses_only_memory'
+          $output = cargo test --locked -p larp-gpu --lib $test -- --exact 2>&1
+          $status = $LASTEXITCODE
+          $output | Out-Host
+          if ($status -ne 0) { exit $status }
+          if (($output -join "`n") -notmatch 'test result: ok\. 1 passed;') {
+            throw 'Expected exactly one PSO scoping test to pass'
+          }
