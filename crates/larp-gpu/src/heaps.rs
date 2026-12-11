@@ -93,12 +93,12 @@ impl Kind {
     }
 }
 
-struct Heap {
-    heap: ID3D12Heap,
+struct Heap<T = ID3D12Heap> {
+    heap: T,
     free: Free,
 }
 
-impl Heap {
+impl<T> Heap<T> {
     fn empty(&self) -> bool {
         self.free.empty(HEAP)
     }
@@ -228,13 +228,42 @@ impl HeapCreation {
     }
 }
 
-struct Pool {
+struct Pool<T = ID3D12Heap> {
     /// By number; `None`: released, the number free for the next heap made.
-    heaps: Vec<Option<Heap>>,
+    heaps: Vec<Option<Heap<T>>>,
     creation: HeapCreation,
 }
 // SAFETY: D3D12 heaps are free-threaded.
 unsafe impl Send for Pool {}
+
+#[cfg_attr(test, derive(Debug, PartialEq, Eq))]
+enum HeapRequest<T> {
+    Existing(T, usize, u64),
+    Grow(u64),
+}
+
+impl<T: Clone> Pool<T> {
+    /// Take an existing fit before consulting the growth cooldown.
+    fn request(&mut self, len: u64, now: impl FnOnce() -> Instant) -> Option<HeapRequest<T>> {
+        let fullest = self
+            .heaps
+            .iter()
+            .enumerate()
+            .filter_map(|(i, h)| {
+                let h = h.as_ref()?;
+                let (at, n) = h.free.fit(len)?;
+                Some((h.free.bytes, i, at, n))
+            })
+            .min_by_key(|&(free, ..)| free);
+        if let Some((_, i, at, n)) = fullest
+            && let Some(h) = self.heaps[i].as_mut()
+        {
+            h.free.take(at, n, len);
+            return Some(HeapRequest::Existing(h.heap.clone(), i, at));
+        }
+        self.creation.begin(now).map(HeapRequest::Grow)
+    }
+}
 
 static POOLS: Mutex<[Pool; 4]> = Mutex::new(
     [const { Pool { heaps: Vec::new(), creation: HeapCreation::Ready(0) } }; 4],
@@ -263,26 +292,9 @@ fn pools() -> std::sync::MutexGuard<'static, [Pool; 4]> {
 /// Out of memory pauses growth of that kind and admits one retry at a time.
 #[track_caller]
 fn take(device: &ID3D12Device, kind: Kind, len: u64) -> Option<(ID3D12Heap, usize, u64)> {
-    let attempt = {
-        let mut pools = pools();
-        let pool = &mut pools[kind as usize];
-        let fullest = pool
-            .heaps
-            .iter()
-            .enumerate()
-            .filter_map(|(i, h)| {
-                let h = h.as_ref()?;
-                let (at, n) = h.free.fit(len)?;
-                Some((h.free.bytes, i, at, n))
-            })
-            .min_by_key(|&(free, ..)| free);
-        if let Some((_, i, at, n)) = fullest
-            && let Some(h) = pool.heaps[i].as_mut()
-        {
-            h.free.take(at, n, len);
-            return Some((h.heap.clone(), i, at));
-        }
-        pool.creation.begin(Instant::now)?
+    let attempt = match pools()[kind as usize].request(len, Instant::now)? {
+        HeapRequest::Existing(heap, number, at) => return Some((heap, number, at)),
+        HeapRequest::Grow(attempt) => attempt,
     };
     let desc = D3D12_HEAP_DESC {
         SizeInBytes: HEAP,
@@ -649,6 +661,42 @@ mod tests {
         assert!(creation.succeeded(retry));
         assert_eq!(creation.failed(after_recovery_oom, OOM, unexpected_clock), None);
         assert_eq!(creation.begin(unexpected_clock), Some(retry));
+    }
+
+    #[test]
+    fn a_freed_range_bypasses_growth_during_cooldown_and_retry() {
+        let start = Instant::now();
+        let mut pool = Pool {
+            heaps: vec![Some(Heap { heap: 17u8, free: Free::first_taken(HEAP, HEAP) })],
+            creation: HeapCreation::Ready(0),
+        };
+        let growth = |pool: &mut Pool<u8>, now| match pool.request(STEP, || now) {
+            Some(HeapRequest::Grow(epoch)) => epoch,
+            _ => panic!("expected to begin a heap creation"),
+        };
+        let initial_oom = growth(&mut pool, start);
+        let old_oom = growth(&mut pool, start);
+        let old_success = growth(&mut pool, start);
+        assert_eq!(pool.creation.failed(initial_oom, OOM, || start), Some(CreationNotice::OutOfMemory));
+
+        let first_due = start + HEAP_RETRY_DELAY;
+        let failed_retry = growth(&mut pool, first_due);
+        assert_eq!(pool.creation.failed(failed_retry, OOM, || first_due), None);
+        assert_eq!(pool.creation.failed(old_oom, OOM, unexpected_clock), None);
+
+        let reuse = |pool: &mut Pool<u8>| {
+            pool.heaps[0].as_mut().unwrap().free.give_back(STEP, STEP);
+            assert_eq!(pool.request(STEP, unexpected_clock), Some(HeapRequest::Existing(17, 0, STEP)));
+        };
+        reuse(&mut pool);
+        let next_due = first_due + HEAP_RETRY_DELAY;
+        assert_eq!(pool.request(STEP, || next_due - Duration::from_millis(1)), None);
+        let active = growth(&mut pool, next_due);
+        assert!(!pool.creation.succeeded(old_success));
+        reuse(&mut pool);
+        assert_eq!(pool.request(STEP, unexpected_clock), None);
+        assert!(pool.creation.succeeded(active));
+        assert_eq!(pool.request(STEP, unexpected_clock), Some(HeapRequest::Grow(active)));
     }
 
     #[test]
