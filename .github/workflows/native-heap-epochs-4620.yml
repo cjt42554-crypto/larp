@@ -1,0 +1,44 @@
+name: Verify overlapping pooled heap retries on native Windows
+
+on:
+  push:
+    branches: [verification/windows-heap-epochs-4620]
+
+permissions:
+  contents: read
+
+jobs:
+  warp:
+    if: github.repository == 'cjt42554-crypto/larp'
+    name: Native MSVC heap tests and real WARP replay
+    runs-on: windows-2025
+    timeout-minutes: 24
+    env:
+      CARGO_BUILD_JOBS: '2'
+      CARGO_PROFILE_TEST_DEBUG: '0'
+      CARGO_TERM_COLOR: never
+      HEAP_EPOCH_DEVICE: '1414:008c'
+
+    steps:
+      - name: Checkout the verification code
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          path: verification
+          persist-credentials: false
+      - name: Checkout the exact PR source
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          ref: 6e6357b710cc3edd4afe0978d84558ff99fe45e1
+          path: exact-source
+          persist-credentials: false
+      - name: Verify the tests and WARP adapter identity
+        shell: pwsh
+        run: ./verification/.github/verification/heap-epochs/run.ps1
+      - name: Upload checked synthetic logs
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: heap-epochs-4620-windows-logs
+          path: ${{ runner.temp }}/heap-epoch-logs/*.log
+          retention-days: 7
+          if-no-files-found: warn
