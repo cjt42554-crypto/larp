@@ -31,7 +31,7 @@ def rows_by_case(path):
     return counts
 
 
-def audit(old, new, out, dxv):
+def audit(old, new, out, dxv, reference=None):
     report = ["width\tscenario\tvisits\thit-waves\tactive-lanes\thit-lanes\tstock-and-off-dxil-sha256\tstock-and-off-bindings-sha256\thistogram-dxil-sha256"]
     for width in (32, 64):
         original_gpu = old / f"diagnostics-{width}-gpu"
@@ -42,12 +42,13 @@ def audit(old, new, out, dxv):
         assert len(cases) == 9
         for case, histogram in cases.items():
             assert histogram == previous_counts(original_gpu / f"{case}.bin"), (width, case)
-            stock = (original_emit / f"{case}-off.dxil").read_bytes()
             off = measured_emit / f"{case}-off.dxil"
             on = measured_emit / f"{case}-on.dxil"
-            bindings = (original_emit / f"{case}-off.bindings").read_bytes()
-            assert stock == off.read_bytes()
-            assert bindings == off.with_suffix(".bindings").read_bytes()
+            stock = off.read_bytes()
+            bindings = off.with_suffix(".bindings").read_bytes()
+            if reference is None:
+                assert stock == (original_emit / f"{case}-off.dxil").read_bytes()
+                assert bindings == (original_emit / f"{case}-off.bindings").read_bytes()
             assert stock != on.read_bytes()
             if dxv:
                 for path in (off, on):
@@ -62,7 +63,14 @@ def audit(old, new, out, dxv):
                 sha256(bindings).hexdigest(), sha256(on.read_bytes()).hexdigest(),
             ])))
         assert sum(sum(hist.values()) for hist in cases.values()) == 132
-        print(f"wave{width}: 132 visits match earlier raw records; all nine stock/off DXIL and bindings match.")
+        print(f"wave{width}: 132 visits match the original per-wave records.")
+    if reference is not None:
+        expected = reference.read_text(encoding="utf-8").splitlines()
+        if expected[:1] != report[:1] or sorted(expected[1:]) != sorted(report[1:]):
+            raise ValueError("The measured counts or shader fingerprints differ from the reference table.")
+        print("All 18 measurements and their three SHA-256 digests match the published reference.")
+    else:
+        print("All 18 stock and probe-off DXIL files and binding descriptions match byte for byte.")
     if dxv:
         print("Microsoft DXV accepted all 18 stock-equivalent and all 18 instrumented shaders.")
     out.write_text("\n".join(report) + "\n")
@@ -74,5 +82,6 @@ if __name__ == "__main__":
     parser.add_argument("new", type=Path)
     parser.add_argument("out", type=Path)
     parser.add_argument("--dxv", type=Path)
+    parser.add_argument("--reference", type=Path, help="compare to the published results TSV in place of stock DXIL files")
     args = parser.parse_args()
-    audit(args.old, args.new, args.out, args.dxv)
+    audit(args.old, args.new, args.out, args.dxv, args.reference)

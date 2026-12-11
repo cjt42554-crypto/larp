@@ -15,10 +15,10 @@ case "$mode" in
     cpu) label=fp16_wave_capture::tests; ignored=(); binary=diagnostics ;;
     *) exit 2 ;;
 esac
-export FP16_RUNTIME_FIXTURES="$study/authored-fixtures" FP16_RUNTIME_PCI="$pci"
+export FP16_RUNTIME_FIXTURES="$study/authored-fixtures"
 export WINEPREFIX="${FP16_TEST_PREFIX:-$study/../heap/prefix}"
 export VK_DRIVER_FILES="${FP16_TEST_ICD:-/usr/share/vulkan/icd.d/${adapter}_icd.json}"
-export FP16_RUNTIME_PCI="$pci" LARP_FP16_WAVE_CAPTURE=1 LARP_SHADER_REPLACE=0
+export FP16_RUNTIME_PCI="${FP16_RUNTIME_PCI:-$pci}" LARP_FP16_WAVE_CAPTURE=1 LARP_SHADER_REPLACE=0
 export WINEDEBUG=-all WINEDLLOVERRIDES='d3d12,d3d12core,dxgi=n;mscoree=d;mshtml=d'
 export DXVK_CONFIG='dxgi.hideNvidiaGpu = False' VKD3D_SHADER_CACHE=0 VKD3D_DEBUG=info
 unset DISPLAY WAYLAND_DISPLAY LARP_TIMING LARP_SHADER_SAVE LARP_PIPELINE_WAIT_MS

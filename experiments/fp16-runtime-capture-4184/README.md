@@ -1,6 +1,6 @@
 # FP16 GPU histograms for #4184
 
-This local diagnostic patch applies directly to Larp main at `d5d83e63a85c62970a0ddea78c22e15b499e9d16`. It includes the earlier probe and runtime integration. Use a fresh checkout of that base to test this successor. The previous append-based capture and its original evidence remain available independently. [Patch](fp16-runtime-histogram.patch) · [Maintainer request](https://github.com/larpcity/larp/issues/4184#issuecomment-7552372329)
+The pinned [diagnostics source](https://github.com/cjt42554-crypto/larp/tree/8b16cbf3e9adfaf50ec16b720d0c85e1d1e7987c) records the first eligible direct dispatch of four selected compute shaders. It is based on Larp main at `d5d83e63a85c62970a0ddea78c22e15b499e9d16`. The source is ready to build. The patch below reproduces the same tree from its upstream base. [Patch](fp16-runtime-histogram.patch) · [Maintainer request](https://github.com/larpcity/larp/issues/4184#issuecomment-7552372329)
 
 ## Apply and capture
 
@@ -39,7 +39,9 @@ The fraction of waves with any predicate hit divides the number of visits with a
 
 ## Collect timings separately
 
-Set `LARP_FP16_WAVE_CAPTURE=0` for both timing groups. Keep shader selection the same for both groups, including the effective replacement setting and replacement files. [Zone timing and report instructions](zone-report/README.md)
+Two uninstrumented source trees provide the comparison on the same upstream revision. Their only difference is the shader lowerer. Both include the optional display of existing GPU timestamp sums. [Full TwoSum source](https://github.com/cjt42554-crypto/larp/tree/e506c73921df3ccdb8a12f25c2ce8b72444f2fcd) · [Boundary-only source](https://github.com/cjt42554-crypto/larp/tree/d1ca4655070ef7b8148e1619780de505855c295b) · [Exact source diff](https://github.com/cjt42554-crypto/larp/compare/e506c73921df3ccdb8a12f25c2ce8b72444f2fcd...d1ca4655070ef7b8148e1619780de505855c295b)
+
+Use identical settings, replacement files, input and scene. Give each arm its own shader and compiled-pipeline cache and warm both before interleaving the runs. For normal title-present frame times, leave wave capture and `LARP_CARD_TIMES` off and run the upstream frame-report tool on the selected UTC ranges. For localized GPU timings, perform a separate interleaved pair with `LARP_CARD_TIMES=1`. The four-zone report reads the existing timestamp sums on each queue. [A/B build and measurement instructions](timing-arms/README.md) · [Zone timing and report instructions](zone-report/README.md)
 
 ## Memory and failure behavior
 
@@ -72,15 +74,19 @@ The 18 matching stock and probe-off shader pairs produced identical DXIL and bin
 
 The runtime and emitter results use synthetic shaders. The four real programs’ workload rates and frame-time measurements remain to be collected on a title run.
 
+## Replay the hardware records locally
+
+With Python 3, run `python3 -B raw-replay/replay.py verify results --self-test` from this package. It reconstructs the original 18 synthetic per-wave readback buffers from their ordered words, checks all 18 recorded SHA-256 digests, and compares their 264 visits against the measured histograms bucket by bucket. The negative controls alter an active record, exchange two records without changing their histogram, and alter a histogram bucket. [Ordered words and original checksums](raw-replay/README.md)
+
 ## Reproduce
 
 1. In a clean checkout named `src` beside this README, run `git apply --check --unidiff-zero ../fp16-runtime-histogram.patch` and `git apply --unidiff-zero ../fp16-runtime-histogram.patch`. Make another source copy named `src-witness`.
-2. Generate the four authored containers with [make-fixtures.rs](make-fixtures.rs), using the pinned repo’s `blake3` and `zlib-rs` Rust libraries. Run `./make-fixtures authored-fixtures > authored-fixtures/hashes.tsv`. Compare with [synthetic-programs.tsv](results/synthetic-programs.tsv).
+2. From the package directory, generate the four authored containers and their UTF-8 hash list with `cargo run --locked --manifest-path fixture-generator/Cargo.toml -- authored-fixtures`. The [generator](make-fixtures.rs) uses a public fixture helper from the pinned checkout at `src`. The [locked dependencies](fixture-generator/Cargo.lock) match that checkout. Compare its output with [synthetic-programs.tsv](results/synthetic-programs.tsv).
 3. Run `python3 prepare-fixture.py src-witness authored-fixtures/hashes.tsv` and `python3 prepare-emitter.py src-witness`. The witness installer substitutes the four synthetic hashes and adds typed observations and the counter-preload negative control to that copy.
-4. Run `bash build.sh diagnostics`, `bash build.sh witness` and `bash build-emitter.sh witness`. The scripts accept a common Cargo target root via `FP16_TARGET_ROOT` and support the same Windows GNU and Wine tooling paths as the append-based prototype.
-5. Run `LARP_LOG=info bash run-witness.sh nvidia sync`, then the `late` and `wrap` modes. Repeat with `radeon` where the device is available. For the earlier raw comparison, set `FP16_APPEND_READBACK` to the previous fixture’s matching-width physical results, then run `bash run-emitter.sh 32 gpu` and `bash run-emitter.sh 64 gpu`. Run the same commands in `emit` mode to emit the DXIL without device creation.
-6. Run [audit-results.py](audit-results.py) with the original append results, the new results, a text output path, and optionally `--dxv`. Build the full application with [build-app.sh](build-app.sh) and run [check-app-cli.sh](check-app-cli.sh) for the help and offline translation checks.
+4. Run `bash build.sh diagnostics`, `bash build.sh witness` and `bash build-emitter.sh witness`. On Linux the replay wrappers accept `FP16_TEST_MINGW` (directory containing the MinGW POSIX cross compilers), `FP16_TEST_SYSROOT` (Windows GNU Rust sysroot), `FP16_TARGET_ROOT`, `DXC`, `FP16_TEST_WINE`, `FP16_TEST_PREFIX` (Wine prefix set up for D3D12), and `FP16_TEST_ICD` (the Vulkan driver JSON). The cross-build scripts use Rust 1.99.1 and cached dependencies. The ordinary production diagnostic application can also be built with the native Windows Cargo command above.
+5. Run `LARP_LOG=info bash run-witness.sh nvidia sync`, then the `late` and `wrap` modes. Repeat with `radeon` where the device is available. The published hardware recipes check PCI IDs `10de:2d59` and `1002:13c0`. For a different physical adapter set `FP16_RUNTIME_PCI` to its lower-case `vendor:device` and `FP16_EMITTER_PCI` to its hexadecimal device ID. The witness verifies the selected adapter. Restore the reference buffers with `python3 -B raw-replay/replay.py verify results --output append-readbacks`, then run `bash run-emitter.sh 32 gpu` and `bash run-emitter.sh 64 gpu`. Run the same commands in `emit` mode to emit the DXIL without device creation.
+6. Run `python3 -B audit-results.py append-readbacks results comparison.tsv --reference results/raw-vs-histogram.tsv` on the newly measured and emitted cases. It checks each measured histogram against the restored buffers and checks the complete measurement and shader fingerprints against the published reference. Pass `--dxv /path/to/dxv` to validate all 36 DXIL files. [audit-results.py](audit-results.py) also accepts the original stock emission directory for byte-for-byte comparisons. Build the full application with [build-app.sh](build-app.sh) and run [check-app-cli.sh](check-app-cli.sh) for the help and offline translation checks.
 
 ## Package checks
 
-The [production file manifest](results/production-files.tsv) lists the bytes delivered by the patch. The main [SHA-256 manifest](SHA256SUMS) covers this README, the production patch, the reporter, and the evidence and reproduction files. The zone timing companion has its own instructions and is outside that manifest.
+The [production file manifest](results/production-files.tsv) lists the bytes delivered by the patch. The main [SHA-256 manifest](SHA256SUMS) covers this README, the production patch, the reporter, and the evidence and reproduction files. The zone timing and numerical timing-arm companions each have a separate manifest, verified by their respective scripts.

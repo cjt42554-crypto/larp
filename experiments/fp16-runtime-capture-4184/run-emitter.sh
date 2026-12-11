@@ -14,9 +14,9 @@ case "$mode" in
     cpu) test=fp16_wave_probe::tests; ignored=() ;;
     *) exit 2 ;;
 esac
-export FP16_EMITTER_WIDTH="$width" FP16_EMITTER_PCI="$pci"
+export FP16_EMITTER_WIDTH="$width" FP16_EMITTER_PCI="${FP16_EMITTER_PCI:-$pci}"
 export FP16_EMITTER_OUTPUT="$study/results/emitter-$width-$mode"
-export FP16_APPEND_READBACK="${FP16_APPEND_READBACK:-$study/../fp16-emitter-counters/results/diagnostics-$width-gpu}"
+export FP16_APPEND_READBACK="${FP16_APPEND_READBACK:-$study/append-readbacks/diagnostics-$width-gpu}"
 export WINEPREFIX="${FP16_TEST_PREFIX:-$study/../heap/prefix}"
 export VK_DRIVER_FILES="${FP16_TEST_ICD:-/usr/share/vulkan/icd.d/${adapter}_icd.json}"
 export WINEDEBUG=-all WINEDLLOVERRIDES='d3d12,d3d12core,dxgi=n;mscoree=d;mshtml=d'

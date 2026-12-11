@@ -1,0 +1,222 @@
+diff --git a/crates/larp-gpu/src/cardzones/report_smoke.rs b/crates/larp-gpu/src/cardzones/report_smoke.rs
+new file mode 100644
+--- /dev/null
++++ b/crates/larp-gpu/src/cardzones/report_smoke.rs
+@@ -0,0 +1,77 @@
++// SPDX-License-Identifier: GPL-3.0-or-later
++//! Exercise the normal report entry with completed synthetic timestamp sums.
++
++use super::*;
++use std::sync::Arc;
++use tracing::field::{Field, Visit};
++use tracing::span::{Attributes, Id, Record};
++use tracing::{Event, Metadata, Subscriber};
++
++#[derive(Default, Clone)]
++struct Messages(Arc<Mutex<Vec<String>>>);
++
++impl Subscriber for Messages {
++    fn enabled(&self, _: &Metadata<'_>) -> bool { true }
++    fn new_span(&self, _: &Attributes<'_>) -> Id { Id::from_u64(1) }
++    fn record(&self, _: &Id, _: &Record<'_>) {}
++    fn record_follows_from(&self, _: &Id, _: &Id) {}
++    fn enter(&self, _: &Id) {}
++    fn exit(&self, _: &Id) {}
++
++    fn event(&self, event: &Event<'_>) {
++        struct Message<'a>(&'a mut Vec<String>);
++        impl Visit for Message<'_> {
++            fn record_debug(&mut self, field: &Field, value: &dyn std::fmt::Debug) {
++                if field.name() == "message" {
++                    self.0.push(format!("{value:?}"));
++                }
++            }
++        }
++
++        event.record(&mut Message(&mut self.0.lock().unwrap()));
++    }
++}
++
++#[test]
++#[ignore = "run alone with LARP_CARD_TIMES enabled; uses the normal report's process-local counters"]
++fn the_normal_report_preserves_raw_zones_without_a_host_clock() {
++    assert!(times(), "set LARP_CARD_TIMES=1 before starting the test process");
++    assert!(crate::host::host_if_initialized().is_none());
++    for _ in 0..7 {
++        frame();
++    }
++    sum(crate::queues::GRAPHICS, &[
++        Mark { scope: None, name: Cow::Borrowed("compute f8425d3c03df62a0") },
++        Mark { scope: None, name: Cow::Borrowed("label [compute 0709e8356abd9082]") },
++        Mark { scope: None, name: Cow::Borrowed("compute f8425d3c03df62a0") },
++    ], &[50, 66, 66, 70]);
++    sum(crate::queues::COMPUTE, &[
++        Mark { scope: None, name: Cow::Borrowed("compute b22a16a178976e1b") },
++    ], &[100, 119]);
++    FULL.store(3, Ordering::Relaxed);
++    let sink = Messages::default();
++    tracing::subscriber::with_default(sink.clone(), || {
++        report();
++        report();
++    });
++    let log = sink.0.lock().unwrap();
++    let selected: Vec<_> = log.iter().filter(|line| line.starts_with("selected compute zones (LARP_CARD_TIMES) ")).collect();
++    assert_eq!(selected.len(), 2);
++    assert_eq!(log.iter().filter(|line| line.starts_with("the card's time by what ran")).count(), 2);
++    for expected in [
++        r#""frames":7,"marks_not_taken":3"#,
++        r#""f8425d3c03df62a0":{"stretches":2,"ticks":20,"longest_ticks":16}"#,
++        r#""0709e8356abd9082":{"stretches":1,"ticks":0,"longest_ticks":0}"#,
++        r#""b22a16a178976e1b":{"stretches":1,"ticks":19,"longest_ticks":19}"#,
++        r#""e4576c6eca0f8ce3":null"#,
++    ] {
++        assert!(selected[0].contains(expected));
++    }
++    assert!(selected[1].contains(r#""frames":0,"marks_not_taken":0"#));
++    assert_eq!(selected[0].matches(r#""clock_hz":null"#).count(), 2);
++    assert_eq!(selected[1].matches(":null").count(), 10);
++    println!();
++    for (i, line) in selected.into_iter().enumerate() {
++        println!("2026-01-01T00:00:0{i}.000000Z INFO larp_gpu::cardzones: {line}");
++    }
++}
+diff --git a/crates/larp-gpu/src/cardzones/selected.rs b/crates/larp-gpu/src/cardzones/selected.rs
+new file mode 100644
+--- /dev/null
++++ b/crates/larp-gpu/src/cardzones/selected.rs
+@@ -0,0 +1,102 @@
++// SPDX-License-Identifier: GPL-3.0-or-later
++//! The four compute programs tracked in the local #4184 experiment.
++
++use super::Sum;
++use std::collections::HashMap;
++use std::fmt::Write;
++
++const PROGRAMS: [&str; 4] = [
++    "f8425d3c03df62a0",
++    "e4576c6eca0f8ce3",
++    "0709e8356abd9082",
++    "b22a16a178976e1b",
++];
++
++#[derive(Clone, Copy, Default)]
++pub(super) struct Queue {
++    hz: Option<u64>,
++    programs: [Option<Sum>; PROGRAMS.len()],
++}
++
++impl Queue {
++    pub(super) fn from_sums(hz: Option<u64>, sums: Option<&HashMap<String, Sum>>) -> Self {
++        let mut out = Self { hz, ..Self::default() };
++        for (name, sum) in sums.into_iter().flatten() {
++            // `program` appends the canonical name in brackets when a display name is set.
++            let name = name
++                .rsplit_once(" [")
++                .and_then(|(_, label)| label.strip_suffix(']'))
++                .unwrap_or(name);
++            let Some(hash) = name.strip_prefix("compute ") else { continue };
++            let Some(index) = PROGRAMS.iter().position(|candidate| *candidate == hash) else { continue };
++            let row = out.programs[index].get_or_insert_with(Sum::default);
++            row.stretches += sum.stretches;
++            row.ticks += sum.ticks;
++            row.longest = row.longest.max(sum.longest);
++        }
++        out
++    }
++}
++
++pub(super) fn report(frames: u64, full: u64, queues: &[Queue; 2]) -> String {
++    let mut text = format!(r#"{{"schema":1,"frames":{frames},"marks_not_taken":{full},"queues":{{"#);
++    for (index, (queue, values)) in ["graphics", "compute"].into_iter().zip(queues).enumerate() {
++        if index > 0 {
++            text.push(',');
++        }
++        write!(text, r#""{queue}":{{"clock_hz":"#).unwrap();
++        match values.hz {
++            Some(hz) => write!(text, "{hz}").unwrap(),
++            None => text.push_str("null"),
++        }
++        text.push_str(r#", "zones":{"#);
++        for (index, (hash, sum)) in PROGRAMS.into_iter().zip(values.programs).enumerate() {
++            if index > 0 {
++                text.push(',');
++            }
++            write!(text, r#""{hash}":"#).unwrap();
++            if let Some(sum) = sum {
++                write!(text, r#"{{"stretches":{},"ticks":{},"longest_ticks":{}}}"#, sum.stretches, sum.ticks, sum.longest).unwrap();
++            } else {
++                text.push_str("null");
++            }
++        }
++        text.push_str("}}");
++    }
++    text.push_str("}}");
++    text
++}
++
++#[cfg(test)]
++mod tests {
++    use super::*;
++
++    #[test]
++    fn selects_a_light_program_by_hash_and_preserves_absence() {
++        let zone = Sum { stretches: 2, ticks: 5, longest: 4 };
++        let mut sums: HashMap<_, _> = (0..50)
++            .map(|i| (format!("unrelated {i}"), Sum { stretches: 10, ticks: 100, longest: 20 }))
++            .collect();
++        sums.insert(format!("compute {}", PROGRAMS[0]), zone);
++        sums.insert(format!("a display name [compute {}]", PROGRAMS[0]), Sum { stretches: 1, ticks: 8, longest: 8 });
++        sums.insert(format!("a pixel name [pixel {}]", PROGRAMS[1]), zone);
++        sums.insert(format!("compute {} + other", PROGRAMS[2]), zone);
++        let q = Queue::from_sums(Some(1_000), Some(&sums));
++        let got = q.programs[0].unwrap();
++        assert_eq!((got.stretches, got.ticks, got.longest), (3, 13, 8));
++        assert!(q.programs[1..].iter().all(Option::is_none));
++        assert!(Queue::from_sums(None, None).programs.iter().all(Option::is_none));
++    }
++
++    #[test]
++    fn preserves_zero_ticks_and_unavailable_queue_clocks() {
++        let sums = HashMap::from([(format!("compute {}", PROGRAMS[0]), Sum { stretches: 1, ticks: 0, longest: 0 })]);
++        let q = Queue::from_sums(None, Some(&sums));
++        let got = report(0, 2, &[q, Queue::from_sums(Some(100), None)]);
++        assert!(got.contains(r#""frames":0,"marks_not_taken":2"#));
++        assert!(got.contains(r#""clock_hz":null"#));
++        assert!(got.contains(r#""clock_hz":100"#));
++        assert!(got.contains(r#"{"stretches":1,"ticks":0,"longest_ticks":0}"#));
++        assert!(got.contains(&format!(r#""{}":null"#, PROGRAMS[1])));
++    }
++}
+diff --git a/crates/larp-gpu/src/cardzones.rs b/crates/larp-gpu/src/cardzones.rs
+--- a/crates/larp-gpu/src/cardzones.rs
++++ b/crates/larp-gpu/src/cardzones.rs
+@@ -111,0 +112,4 @@
++mod selected;
++#[cfg(test)]
++mod report_smoke;
++
+@@ -956 +960,2 @@
+-    let frames = FRAMES.swap(0, Ordering::Relaxed).max(1) as f64;
++    let reported_frames = FRAMES.swap(0, Ordering::Relaxed);
++    let frames = reported_frames.max(1) as f64;
+@@ -958,0 +964 @@
++    let mut selected_queues = [selected::Queue::default(); 2];
+@@ -970 +976,3 @@
+-        let Some(sums) = SUMS[queue].lock().unwrap_or_else(|e| e.into_inner()).take() else {
++        let sums = SUMS[queue].lock().unwrap_or_else(|e| e.into_inner()).take();
++        selected_queues[queue] = selected::Queue::from_sums(hz, sums.as_ref());
++        let Some(sums) = sums else {
+@@ -1035,0 +1044,2 @@
++    // Reuse the original report's counter reset and its logging condition.
++    let mut marks_not_taken = None;
+@@ -1045 +1055,5 @@
+-        FULL.swap(0, Ordering::Relaxed) as f64 / frames,
++        {
++            let full = FULL.swap(0, Ordering::Relaxed);
++            marks_not_taken = Some(full);
++            full as f64 / frames
++        },
+@@ -1049,0 +1064,3 @@
++    if let Some(full) = marks_not_taken {
++        tracing::info!("selected compute zones (LARP_CARD_TIMES) {}", selected::report(reported_frames, full, &selected_queues));
++    }

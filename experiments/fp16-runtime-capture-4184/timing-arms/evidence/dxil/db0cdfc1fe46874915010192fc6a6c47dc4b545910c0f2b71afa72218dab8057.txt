@@ -1,0 +1,302 @@
+;
+; Note: shader requires additional functionality:
+;       Resource descriptor heap indexing
+;
+;
+; Input signature:
+;
+; Name                 Index   Mask Register SysValue  Format   Used
+; -------------------- ----- ------ -------- -------- ------- ------
+; no parameters
+;
+; Output signature:
+;
+; Name                 Index   Mask Register SysValue  Format   Used
+; -------------------- ----- ------ -------- -------- ------- ------
+; no parameters
+; shader hash: 00000000000000000000000000000000
+;
+; Pipeline Runtime Information:
+;
+;PSVRuntimeInfo:
+; Compute Shader
+; NumThreads=(1,1,1)
+; MinimumExpectedWaveLaneCount: 0
+; MaximumExpectedWaveLaneCount: 4294967295
+; UsesViewID: false
+; SigInputElements: 0
+; SigOutputElements: 0
+; SigPatchConstOrPrimElements: 0
+; SigInputVectors: 0
+; SigOutputVectors[0]: 0
+; SigOutputVectors[1]: 0
+; SigOutputVectors[2]: 0
+; SigOutputVectors[3]: 0
+;
+;
+; Buffer Definitions:
+;
+; cbuffer
+; {
+;
+;   [32 x i8] (type annotation not present)
+;
+; }
+;
+;
+; Resource Bindings:
+;
+; Name                                 Type  Format         Dim      ID      HLSL Bind  Count
+; ------------------------------ ---------- ------- ----------- ------- -------------- ------
+;                                   cbuffer      NA          NA     CB0            cb0     1
+;                                   texture    byte         r/o      T0    t252,space1     1
+;
+target datalayout = "e-m:e-p:32:32-i1:32-i8:32-i16:32-i32:32-i64:64-f16:32-f32:32-f64:64-n8:16:32:64"
+target triple = "dxil-ms-dx"
+
+%dx.types.Handle = type { i8* }
+%dx.types.ResBind = type { i32, i32, i32, i8 }
+%dx.types.ResourceProperties = type { i32, i32 }
+%dx.types.CBufRet.i32 = type { i32, i32, i32, i32 }
+%dx.types.ResRet.i32 = type { i32, i32, i32, i32, i32 }
+%struct.ByteAddressBuffer = type { i32 }
+%UserData = type { [8 x i32] }
+
+define void @main() {
+  %1 = call %dx.types.Handle @dx.op.createHandleFromBinding(i32 217, %dx.types.ResBind { i32 0, i32 0, i32 0, i8 2 }, i32 0, i1 false)  ; CreateHandleFromBinding(bind,index,nonUniformIndex)
+  %2 = call %dx.types.Handle @dx.op.annotateHandle(i32 216, %dx.types.Handle %1, %dx.types.ResourceProperties { i32 13, i32 32 })  ; AnnotateHandle(res,props)  resource: CBuffer
+  %3 = call %dx.types.CBufRet.i32 @dx.op.cbufferLoadLegacy.i32(i32 59, %dx.types.Handle %2, i32 0)  ; CBufferLoadLegacy(handle,regIndex)
+  %4 = extractvalue %dx.types.CBufRet.i32 %3, 0
+  %5 = extractvalue %dx.types.CBufRet.i32 %3, 1
+  %6 = extractvalue %dx.types.CBufRet.i32 %3, 2
+  %7 = and i32 %4, 65535
+  %8 = call float @dx.op.legacyF16ToF32(i32 131, i32 %7)  ; LegacyF16ToF32(value)
+  %9 = and i32 %5, 65535
+  %10 = call float @dx.op.legacyF16ToF32(i32 131, i32 %9)  ; LegacyF16ToF32(value)
+  %11 = and i32 %6, 65535
+  %12 = call float @dx.op.legacyF16ToF32(i32 131, i32 %11)  ; LegacyF16ToF32(value)
+  %13 = call float @dx.op.tertiary.f32(i32 46, float %8, float %10, float %12)  ; FMad(a,b,c)
+  %14 = bitcast float %13 to i32
+  %15 = and i32 %14, 2147483647
+  %16 = sub i32 %15, 855638016
+  %17 = icmp ule i32 %16, 343928832
+  %18 = and i32 %14, 8191
+  %19 = icmp uge i32 %15, 947912704
+  %20 = select i1 %19, i32 4096, i32 0
+  %21 = icmp eq i32 %18, %20
+  %22 = and i1 %17, %21
+  %23 = call %dx.types.CBufRet.i32 @dx.op.cbufferLoadLegacy.i32(i32 59, %dx.types.Handle %2, i32 1)  ; CBufferLoadLegacy(handle,regIndex)
+  %24 = extractvalue %dx.types.CBufRet.i32 %23, 0
+  %25 = call %dx.types.Handle @dx.op.createHandleFromBinding(i32 217, %dx.types.ResBind { i32 252, i32 252, i32 1, i8 0 }, i32 252, i1 false)  ; CreateHandleFromBinding(bind,index,nonUniformIndex)
+  %26 = call %dx.types.Handle @dx.op.annotateHandle(i32 216, %dx.types.Handle %25, %dx.types.ResourceProperties { i32 11, i32 0 })  ; AnnotateHandle(res,props)  resource: ByteAddressBuffer
+  br i1 %22, label %27, label %42
+
+; <label>:27                                      ; preds = %0
+  %28 = fmul float %8, %10
+  %29 = fsub float %13, %28
+  %30 = fsub float %13, %29
+  %31 = fsub float %28, %30
+  %32 = fsub float %12, %29
+  %33 = fadd float %31, %32
+  %34 = bitcast float %33 to i32
+  %35 = xor i32 %14, %34
+  %36 = ashr i32 %35, 31
+  %37 = add i32 %14, %36
+  %38 = or i32 %37, 1
+  %39 = call float @dx.op.unary.f32(i32 6, float %33)  ; FAbs(value)
+  %40 = fcmp ogt float %39, 0.000000e+00
+  %41 = select i1 %40, i32 %38, i32 %14
+  br label %42
+
+; <label>:42                                      ; preds = %27, %0
+  %43 = phi i32 [ %14, %0 ], [ %41, %27 ]
+  %44 = lshr i32 %43, 16
+  %45 = and i32 %44, 32768
+  %46 = and i32 %43, 2147483647
+  %47 = sub i32 %46, 939524096
+  %48 = lshr i32 %47, 13
+  %49 = and i32 %48, 1
+  %50 = add i32 %47, 4095
+  %51 = add i32 %50, %49
+  %52 = lshr i32 %51, 13
+  %53 = icmp uge i32 %52, 31744
+  %54 = select i1 %53, i32 31744, i32 %52
+  %55 = icmp eq i32 %46, 2139095040
+  %56 = select i1 %55, i32 31744, i32 %54
+  %57 = lshr i32 %46, 23
+  %58 = sub i32 126, %57
+  %59 = icmp ugt i32 %58, 31
+  %60 = select i1 %59, i32 31, i32 %58
+  %61 = and i32 %46, 8388607
+  %62 = or i32 %61, 8388608
+  %63 = icmp eq i32 %57, 0
+  %64 = select i1 %63, i32 0, i32 %62
+  %65 = lshr i32 %64, %60
+  %66 = sub i32 %60, 1
+  %67 = lshr i32 %64, %66
+  %68 = and i32 %67, 1
+  %69 = shl i32 1, %66
+  %70 = sub i32 %69, 1
+  %71 = and i32 %64, %70
+  %72 = icmp ne i32 %71, 0
+  %73 = zext i1 %72 to i32
+  %74 = and i32 %65, 1
+  %75 = or i32 %73, %74
+  %76 = and i32 %68, %75
+  %77 = add i32 %65, %76
+  %78 = icmp ult i32 %46, 947912704
+  %79 = select i1 %78, i32 %77, i32 %56
+  %80 = icmp ugt i32 %46, 2139095040
+  %81 = lshr i32 %46, 13
+  %82 = and i32 %81, 1023
+  %83 = or i32 %82, 32256
+  %84 = select i1 %80, i32 %83, i32 %79
+  %85 = or i32 %84, %45
+  %86 = and i32 %85, 65535
+  %87 = lshr i32 %4, 16
+  %88 = and i32 %87, 65535
+  %89 = call float @dx.op.legacyF16ToF32(i32 131, i32 %88)  ; LegacyF16ToF32(value)
+  %90 = lshr i32 %5, 16
+  %91 = and i32 %90, 65535
+  %92 = call float @dx.op.legacyF16ToF32(i32 131, i32 %91)  ; LegacyF16ToF32(value)
+  %93 = lshr i32 %6, 16
+  %94 = and i32 %93, 65535
+  %95 = call float @dx.op.legacyF16ToF32(i32 131, i32 %94)  ; LegacyF16ToF32(value)
+  %96 = call float @dx.op.tertiary.f32(i32 46, float %89, float %92, float %95)  ; FMad(a,b,c)
+  %97 = bitcast float %96 to i32
+  %98 = and i32 %97, 2147483647
+  %99 = sub i32 %98, 855638016
+  %100 = icmp ule i32 %99, 343928832
+  %101 = and i32 %97, 8191
+  %102 = icmp uge i32 %98, 947912704
+  %103 = select i1 %102, i32 4096, i32 0
+  %104 = icmp eq i32 %101, %103
+  %105 = and i1 %100, %104
+  br i1 %105, label %106, label %121
+
+; <label>:106                                     ; preds = %42
+  %107 = fmul float %89, %92
+  %108 = fsub float %96, %107
+  %109 = fsub float %96, %108
+  %110 = fsub float %107, %109
+  %111 = fsub float %95, %108
+  %112 = fadd float %110, %111
+  %113 = bitcast float %112 to i32
+  %114 = xor i32 %97, %113
+  %115 = ashr i32 %114, 31
+  %116 = add i32 %97, %115
+  %117 = or i32 %116, 1
+  %118 = call float @dx.op.unary.f32(i32 6, float %112)  ; FAbs(value)
+  %119 = fcmp ogt float %118, 0.000000e+00
+  %120 = select i1 %119, i32 %117, i32 %97
+  br label %121
+
+; <label>:121                                     ; preds = %106, %42
+  %122 = phi i32 [ %97, %42 ], [ %120, %106 ]
+  %123 = lshr i32 %122, 16
+  %124 = and i32 %123, 32768
+  %125 = and i32 %122, 2147483647
+  %126 = sub i32 %125, 939524096
+  %127 = lshr i32 %126, 13
+  %128 = and i32 %127, 1
+  %129 = add i32 %126, 4095
+  %130 = add i32 %129, %128
+  %131 = lshr i32 %130, 13
+  %132 = icmp uge i32 %131, 31744
+  %133 = select i1 %132, i32 31744, i32 %131
+  %134 = icmp eq i32 %125, 2139095040
+  %135 = select i1 %134, i32 31744, i32 %133
+  %136 = lshr i32 %125, 23
+  %137 = sub i32 126, %136
+  %138 = icmp ugt i32 %137, 31
+  %139 = select i1 %138, i32 31, i32 %137
+  %140 = and i32 %125, 8388607
+  %141 = or i32 %140, 8388608
+  %142 = icmp eq i32 %136, 0
+  %143 = select i1 %142, i32 0, i32 %141
+  %144 = lshr i32 %143, %139
+  %145 = sub i32 %139, 1
+  %146 = lshr i32 %143, %145
+  %147 = and i32 %146, 1
+  %148 = shl i32 1, %145
+  %149 = sub i32 %148, 1
+  %150 = and i32 %143, %149
+  %151 = icmp ne i32 %150, 0
+  %152 = zext i1 %151 to i32
+  %153 = and i32 %144, 1
+  %154 = or i32 %152, %153
+  %155 = and i32 %147, %154
+  %156 = add i32 %144, %155
+  %157 = icmp ult i32 %125, 947912704
+  %158 = select i1 %157, i32 %156, i32 %135
+  %159 = icmp ugt i32 %125, 2139095040
+  %160 = lshr i32 %125, 13
+  %161 = and i32 %160, 1023
+  %162 = or i32 %161, 32256
+  %163 = select i1 %159, i32 %162, i32 %158
+  %164 = or i32 %163, %124
+  %165 = and i32 %164, 65535
+  %166 = shl i32 %165, 16
+  %167 = or i32 %86, %166
+  %168 = lshr i32 %24, 5
+  %169 = shl i32 %168, 2
+  %170 = call %dx.types.ResRet.i32 @dx.op.rawBufferLoad.i32(i32 139, %dx.types.Handle %26, i32 %169, i32 undef, i8 1, i32 4)  ; RawBufferLoad(srv,index,elementOffset,mask,alignment)
+  %171 = extractvalue %dx.types.ResRet.i32 %170, 0
+  %172 = lshr i32 %171, 26
+  %173 = and i32 %172, 12
+  %174 = and i32 %171, -805306369
+  %175 = call %dx.types.Handle @dx.op.createHandleFromHeap(i32 218, i32 %174, i1 false, i1 false)  ; CreateHandleFromHeap(index,samplerHeap,nonUniformIndex)
+  %176 = call %dx.types.Handle @dx.op.annotateHandle(i32 216, %dx.types.Handle %175, %dx.types.ResourceProperties { i32 4107, i32 0 })  ; AnnotateHandle(res,props)  resource: RWByteAddressBuffer
+  call void @dx.op.rawBufferStore.i32(i32 140, %dx.types.Handle %176, i32 %173, i32 undef, i32 %167, i32 undef, i32 undef, i32 undef, i8 1, i32 4)  ; RawBufferStore(uav,index,elementOffset,value0,value1,value2,value3,mask,alignment)
+  ret void
+}
+
+; Function Attrs: nounwind readnone
+declare %dx.types.Handle @dx.op.createHandleFromBinding(i32, %dx.types.ResBind, i32, i1) #0
+
+; Function Attrs: nounwind readnone
+declare %dx.types.Handle @dx.op.annotateHandle(i32, %dx.types.Handle, %dx.types.ResourceProperties) #0
+
+; Function Attrs: nounwind readonly
+declare %dx.types.CBufRet.i32 @dx.op.cbufferLoadLegacy.i32(i32, %dx.types.Handle, i32) #1
+
+; Function Attrs: nounwind readnone
+declare float @dx.op.legacyF16ToF32(i32, i32) #0
+
+; Function Attrs: nounwind readnone
+declare float @dx.op.tertiary.f32(i32, float, float, float) #0
+
+; Function Attrs: nounwind readnone
+declare float @dx.op.unary.f32(i32, float) #0
+
+; Function Attrs: nounwind readonly
+declare %dx.types.ResRet.i32 @dx.op.rawBufferLoad.i32(i32, %dx.types.Handle, i32, i32, i8, i32) #1
+
+; Function Attrs: nounwind readnone
+declare %dx.types.Handle @dx.op.createHandleFromHeap(i32, i32, i1, i1) #0
+
+; Function Attrs: nounwind
+declare void @dx.op.rawBufferStore.i32(i32, %dx.types.Handle, i32, i32, i32, i32, i32, i32, i8, i32) #2
+
+attributes #0 = { nounwind readnone }
+attributes #1 = { nounwind readonly }
+attributes #2 = { nounwind }
+
+!dx.resources = !{!0}
+!llvm.ident = !{!5}
+!dx.version = !{!6}
+!dx.valver = !{!6}
+!dx.shaderModel = !{!7}
+!dx.entryPoints = !{!8}
+
+!0 = !{!1, null, !3, null}
+!1 = !{!2}
+!2 = !{i32 0, %struct.ByteAddressBuffer* undef, !"", i32 1, i32 252, i32 1, i32 11, i32 0, null}
+!3 = !{!4}
+!4 = !{i32 0, %UserData* undef, !"", i32 0, i32 0, i32 1, i32 32, null}
+!5 = !{!"larp"}
+!6 = !{i32 1, i32 6}
+!7 = !{!"cs", i32 6, i32 6}
+!8 = !{void ()* @main, !"main", null, !0, !9}
+!9 = !{i32 0, i64 1073741840, i32 4, !10}
+!10 = !{i32 1, i32 1, i32 1}

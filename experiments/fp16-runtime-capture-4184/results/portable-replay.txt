@@ -1,0 +1,6 @@
+Verified on the pinned source and captured evidence.
+Fixture generator: native Cargo --locked, ten registry package versions and checksums match upstream Cargo.lock.
+Container readback: first 240 bytes, second 244 bytes, overflow 248 bytes, plain 236 bytes. All four match the containers used on the two physical adapters.
+Append restore: 18 buffers of 65,608 bytes, 264 ordered records, 24 populated buckets. Each original SHA-256 matches.
+Direct stock audit and published-reference audit: identical output for all 18 scenarios; all 36 DXIL files passed Microsoft DXV.
+Negative controls rejected an altered record, exchanged record order, an altered histogram bucket, and an altered shader digest.

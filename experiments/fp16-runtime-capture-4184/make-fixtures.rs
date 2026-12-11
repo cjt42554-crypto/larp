@@ -9,9 +9,10 @@ fn vop2(op: u32, dst: u32, a: u32, b: u32) -> u32 {
     op << 25 | dst << 17 | b << 9 | a
 }
 
-fn main() {
+fn main() -> std::io::Result<()> {
     let output = std::path::PathBuf::from(std::env::args_os().nth(1).unwrap());
-    std::fs::create_dir_all(&output).unwrap();
+    std::fs::create_dir_all(&output)?;
+    let mut hashes = String::new();
     for (key, name) in ["first", "second", "overflow", "plain"].into_iter().enumerate() {
         let mut code = vec![
             v_move(0, 0), // destination address: s0:s1 plus 4 * group X
@@ -33,7 +34,11 @@ fn main() {
         code.push(0xbf81_0000);
         let bytes = input::boundary_container(&code, 7, (4 << 1) | (1 << 7), [1, 1, 1]);
         let path = output.join(format!("{name}.cdxil"));
-        std::fs::write(path, &bytes).unwrap();
-        println!("{name}\t{}", &blake3::hash(&bytes).to_hex()[..16]);
+        std::fs::write(path, &bytes)?;
+        let hash = blake3::hash(&bytes).to_hex();
+        hashes.push_str(&format!("{name}\t{}\n", &hash[..16]));
     }
+    std::fs::write(output.join("hashes.tsv"), &hashes)?;
+    print!("{hashes}");
+    Ok(())
 }
