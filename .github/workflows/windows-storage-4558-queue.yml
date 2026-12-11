@@ -1,0 +1,75 @@
+name: Verify storage prompt tests beside disk-space error tests
+on:
+  push:
+    branches: [verification/windows-storage-4558-queue]
+permissions:
+  contents: read
+jobs:
+  verify:
+    if: github.repository == 'cjt42554-crypto/larp'
+    runs-on: windows-latest
+    timeout-minutes: 50
+    name: ${{ matrix.snapshot }} native storage integration
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - snapshot: current
+            commit: 'dd267a650bbbe6307561157ddfe97dd4ffca82d9'
+            tree: '1f92bacdca6b5528f1d2e85bf17059b766076c99'
+            base: 'e04f8f0a108ae3a6e666ea76eb5fa9ef39d7bfad'
+          - snapshot: first
+            commit: '0526b5d088d839e694a94bc4edbfa78d9a0debd3'
+            tree: '8152bb4e157641fe8019316e6dbc73506ffd8ec1'
+            base: 'd63d3e00e3096abb044aa0a01202c442c65e685d'
+          - snapshot: second
+            commit: '8944a85f6990544e310e13ca0ee7c6858e809c63'
+            tree: 'dc3102503624a6509aae3517cf46d00703c4869b'
+            base: '7d8c67e127f798ae94b81d1e0c390442a1e5b83d'
+    env:
+      RUSTUP_TOOLCHAIN: '1.100.1-x86_64-pc-windows-msvc'
+      CARGO_TERM_COLOR: never
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          ref: ${{ matrix.commit }}
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Verify native compiler and both merge parents
+        shell: pwsh
+        env:
+          EXPECTED: ${{ matrix.commit }}
+          TREE: ${{ matrix.tree }}
+          BASE: ${{ matrix.base }}
+        run: |
+          if (!( [System.OperatingSystem]::IsWindows() )) { throw 'Requires native Windows' }
+          if ((git rev-parse HEAD) -ne $env:EXPECTED -or (git rev-parse 'HEAD^{tree}') -ne $env:TREE) { throw 'Unexpected source tree' }
+          if ((git rev-parse 'HEAD^1') -ne $env:BASE -or (git rev-parse 'HEAD^2') -ne '7a911bf0db5af63372dde58ee812149b4c5988f9') { throw 'Unexpected parents' }
+          rustup toolchain install $env:RUSTUP_TOOLCHAIN --profile minimal
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          $compiler = rustc -Vv
+          if ($LASTEXITCODE -ne 0 -or $compiler -notcontains 'host: x86_64-pc-windows-msvc') { throw 'Wrong compiler host' }
+          $compiler | Out-Host
+          git log -1 --format='%H %T %P'
+      - name: Run both independent storage regressions
+        shell: pwsh
+        run: |
+          $log = Join-Path $env:RUNNER_TEMP 'storage.log'
+          cargo test --locked -p larp-hle --lib 'modules::storage::' -- --nocapture 2>&1 | Tee-Object -FilePath $log
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          $txt = Get-Content -Raw -LiteralPath $log
+          foreach ($name in @('space_prompt_tests::a_space_prompt_requires_writable_bytes_even_when_quota_remains','tests::failed_disk_space_query_is_not_reported_as_unlimited')) {
+            if ($txt -notmatch ([regex]::Escape($name) + ' \.\.\. ok')) { throw "Missing passing test $name" }
+          }
+      - name: Run clean current workspace
+        if: matrix.snapshot == 'current'
+        run: cargo test --locked --workspace
+      - name: Verify legacy PSO scoping
+        if: matrix.snapshot == 'current'
+        run: cargo test --locked -p larp-gpu --lib legacy_windows_blobs_are_ignored_and_incomplete_identity_reuses_only_memory
+      - name: Check diagnostics build
+        if: matrix.snapshot == 'current'
+        run: cargo check --locked --workspace --features diagnostics
+      - name: Build workspace release executable
+        if: matrix.snapshot == 'current'
+        run: cargo build --locked --release -p larp
