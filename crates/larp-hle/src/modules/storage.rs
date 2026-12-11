@@ -169,7 +169,7 @@ static VTABLE: Methods<8> = Methods([
 ]);
 
 #[cfg(test)]
-mod tests {
+mod space_prompt_tests {
     use super::*;
 
     #[test]
