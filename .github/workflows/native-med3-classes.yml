@@ -1,5 +1,6 @@
 name: MED3 review tests and fixed-denorm WARP A/B on native Windows
 on:
+  workflow_dispatch:
   push:
     branches: [verification/windows-med3-classes-4612]
 permissions:
