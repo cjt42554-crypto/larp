@@ -1,0 +1,5 @@
+gpu	pci	software_flag	driver	d3d_min_wave	d3d_max_wave	guest_wave	validated_host_wave	vkd3d_build	runtime	pr_head
+nvidia	10de:2d59	0	620.73.4	32	32	32	32	020fc9441762f67+	Linux GE-Proton11-16	039abdc2d9134c0ef3c8f2856c4d37572ffb4377
+nvidia	10de:2d59	0	620.73.4	32	32	64	32	020fc9441762f67+	Linux GE-Proton11-16	039abdc2d9134c0ef3c8f2856c4d37572ffb4377
+radeon	1002:13c0	0	26.2.4	32	64	32	32	020fc9441762f67+	Linux GE-Proton11-16	039abdc2d9134c0ef3c8f2856c4d37572ffb4377
+radeon	1002:13c0	0	26.2.4	32	64	64	64	020fc9441762f67+	Linux GE-Proton11-16	039abdc2d9134c0ef3c8f2856c4d37572ffb4377

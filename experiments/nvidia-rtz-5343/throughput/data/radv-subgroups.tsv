@@ -1,0 +1,9 @@
+gpu	guest_wave	operation	kind	shader	dxil_sha256	occurrences	workgroup_size	api_subgroup_size	min_subgroup_size	max_subgroup_size
+radeon	32	packed	timing	9b4a74b30c25ebc3.dxil	ee03348b4ef67f3eecf4777fe2c25c5e7cf65e0fe3cc1a54bf699ba7f84b0f99	4	64, 1, 1	32	32	32
+radeon	32	packed	audit	afe8c549117bb87c.dxil	95ac07ea3548394893cc54a34410393e3ce887c6432c2bad3f21af6da32e58aa	4	64, 1, 1	32	32	32
+radeon	32	scalar	timing	305f84ff01ceed31.dxil	cd75fd83dc38e1194cc1a97c4448236806140feead0ce4def238a6afd846a663	4	64, 1, 1	32	32	32
+radeon	32	scalar	audit	3808acb05ef9448a.dxil	8df103bb307d188ebf9636d2d9110cf5405cbc7b21903998d45bafe4a08f9468	4	64, 1, 1	32	32	32
+radeon	64	packed	timing	3c0be0b8a9a71d46.dxil	27c5251fc38c74c211d9ecd38decc32602d165f642f3794b28a3df3e14ae9317	4	64, 1, 1	64	64	64
+radeon	64	packed	audit	830d353171146f74.dxil	2d4085a810caa9c52a58c2c6c10bf909f9852655b507b9b8a812a042471204ab	4	64, 1, 1	64	64	64
+radeon	64	scalar	timing	84095d1fa84f8d88.dxil	de8c1752be0e7bfe3a843b28e497437574f34501ee681af50c013d8772c0ae04	4	64, 1, 1	64	64	64
+radeon	64	scalar	audit	f288e0d3f2c4bc7b.dxil	136b9b5792bf908ca7455b93d49d287d4b26a7932c4a76fda6a423fa8f004251	4	64, 1, 1	64	64	64

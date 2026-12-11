@@ -1,0 +1,17 @@
+operation	input	kind	groups	lanes	switch	checked	rtz_errors	rne_errors	digest
+packed	common	checksum	4096	262144	off	1048576	0	0	b956f6307a122325
+packed	common	checksum	4096	262144	on	1048576	0	0	b956f6307a122325
+packed	common	checksum	256	16384	off	65536	0	0	b8561f28ac612325
+packed	common	checksum	256	16384	on	65536	0	0	b8561f28ac612325
+packed	common	checksum	4096	262144	off	1048576	0	0	b956f6307a122325
+packed	common	checksum	4096	262144	on	1048576	0	0	b956f6307a122325
+packed	common	checksum	256	16384	off	65536	0	0	b8561f28ac612325
+packed	common	checksum	256	16384	on	65536	0	0	b8561f28ac612325
+scalar	common	checksum	4096	262144	off	1048576	0	0	b956f6307a122325
+scalar	common	checksum	4096	262144	on	1048576	0	0	b956f6307a122325
+scalar	common	checksum	256	16384	off	65536	0	0	b8561f28ac612325
+scalar	common	checksum	256	16384	on	65536	0	0	b8561f28ac612325
+scalar	common	checksum	4096	262144	off	1048576	0	0	b956f6307a122325
+scalar	common	checksum	4096	262144	on	1048576	0	0	b956f6307a122325
+scalar	common	checksum	256	16384	off	65536	0	0	b8561f28ac612325
+scalar	common	checksum	256	16384	on	65536	0	0	b8561f28ac612325
