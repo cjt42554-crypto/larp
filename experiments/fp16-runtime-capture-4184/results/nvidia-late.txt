@@ -1,0 +1,11 @@
+info:  Found device: NVIDIA GeForce RTX 5060 Laptop GPU (NVIDIA 620.73.4)
+info:vkd3d-proton:vkd3d_instance_init: vkd3d-proton - build: 020fc9441762f67+ (v3.1-102-g020fc9441-GE-Proton(dirty)+).
+DEVICE pci=10de:2d59
+INFO larp_gpu::fp16_wave_capture: FP16 wave capture complete program=ee0ccfba618926f1 list=1 groups=[1, 1, 1] queue=0 submission=1 visits=1 storage="histogram" sites=1 hit_waves=1 active_lanes=1 hit_lanes=1 wave_histogram=byte_offset,op,wave_width,active_lanes,predicate_hits,waves
+0x20,fma,32,1,1,1
+INFO larp_gpu::fp16_wave_capture: FP16 wave capture complete program=e4df2e17d81c7280 list=2 groups=[1, 1, 1] queue=0 submission=1 visits=1 storage="histogram" sites=1 hit_waves=0 active_lanes=1 hit_lanes=0 wave_histogram=byte_offset,op,wave_width,active_lanes,predicate_hits,waves
+0x24,fma,32,1,0,1
+WINDOW index=0 list=1 offset=0x20 width=32 active=1 hits=1 waves=1
+WINDOW index=1 list=2 offset=0x24 width=32 active=1 hits=0 waves=1
+LATE two fenced windows, distinct outputs and counts
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 723 filtered out; finished in 0.77s

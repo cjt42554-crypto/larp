@@ -1,0 +1,86 @@
+# FP16 GPU histograms for #4184
+
+This local diagnostic patch applies directly to Larp main at `d5d83e63a85c62970a0ddea78c22e15b499e9d16`. It includes the earlier probe and runtime integration. Use a fresh checkout of that base to test this successor. The previous append-based capture and its original evidence remain available independently. [Patch](fp16-runtime-histogram.patch) · [Maintainer request](https://github.com/larpcity/larp/issues/4184#issuecomment-7552372329)
+
+## Apply and capture
+
+Start from a clean checkout of the pinned base above. The production patch has zero lines of surrounding context. Run both commands from the source checkout, using the location of this package for the patch path.
+
+```sh
+git apply --check --unidiff-zero ../fp16-capture-delivery/fp16-runtime-histogram.patch
+git apply --unidiff-zero ../fp16-capture-delivery/fp16-runtime-histogram.patch
+cargo build --locked -p larp --features diagnostics
+```
+
+For a capture, set the environment in the same shell that launches Larp. Use the existing game-launch command and keep its usual log.
+
+```powershell
+$env:LARP_FP16_WAVE_CAPTURE = '1'
+$env:LARP_LOG = 'info'
+Get-Item Env:LARP_FP16_WAVE_CAPTURE
+Get-Item Env:LARP_SHADER_REPLACE -ErrorAction SilentlyContinue
+```
+
+An enabled run logs `FP16 wave capture: one eligible direct dispatch per selected compute program`. The four production hashes are `f8425d3c03df62a0`, `e4576c6eca0f8ce3`, `0709e8356abd9082` and `b22a16a178976e1b`. The probe instruments ordinary translations of those guest programs. If Larp selects a replacement shader, the capture reports `missing` with the reason `ordinary translation replaced or uses diagnostic slot` and the dispatch follows the ordinary runtime path. An unset `LARP_SHADER_REPLACE` uses Larp’s usual replacement selection. Record the switch value and replacement selection associated with the run.
+
+The diagnostic PSO has its own root UAV and bypasses ordinary shader and PSO caches. Ordinary dispatch is the fallback when the diagnostic variant, binding or resources are unavailable.
+
+## Read counts locally
+
+```sh
+python3 -B report/report.py /path/to/play.log > wave-summary.json
+```
+
+The bundled reporter reads the local text log and validates rows against each window's totals. It preserves missing and incomplete windows and omits their rates. Its output includes only capture fields, recording identifiers and numeric summaries. See [Reporter usage](report/README.md) and [the reporter checks](results/report-verification.tsv).
+
+The successful log event is `FP16 wave capture complete`. Its existing fields include `program`, `list`, `groups`, `queue`, `submission` and `visits`. The histogram version adds `storage="histogram"`, the number of sites, and the totals `hit_waves`, `active_lanes` and `hit_lanes`. Its final field, `wave_histogram`, contains the CSV header `byte_offset,op,wave_width,active_lanes,predicate_hits,waves` and one row per populated bucket. A completed empty window has zero visits, a header-only CSV and undefined hit rates.
+
+The fraction of waves with any predicate hit divides the number of visits with at least one hit by all visits in the window. The lane hit rate divides the number of lane hits by the total number of active lanes observed. Program hash, guest site and actual host width identify each aggregate. A hit reflects the conditional TwoSum decision at the FP32 FMad before narrowing. Exact midpoints can satisfy the predicate while needing zero correction. A host-active lane can evaluate the predicate even when guest EXEC prevents its arithmetic result being committed.
+
+## Collect timings separately
+
+Set `LARP_FP16_WAVE_CAPTURE=0` for both timing groups. Keep shader selection the same for both groups, including the effective replacement setting and replacement files. [Zone timing and report instructions](zone-report/README.md)
+
+## Memory and failure behavior
+
+The emitter assigns dense indices to wave-counter instructions that survive its module optimization. Repeated instances of the same guest instruction reuse one index. The two halves of packed FMA have separate keys. Only the layout of the translation form actually selected is used to allocate and read the UAV.
+
+Each site has `W × (W + 3) / 2` counters for a supported wave width `W`, covering one through `W` active lanes and zero through all active lanes hitting. Widths are the powers of two within the D3D12 device’s reported bounds. Every recorded wave supplies its actual width, and an unexpected width invalidates the window. [D3D12 wave capability query](https://learn.microsoft.com/en-us/windows/win32/api/d3d12/ns-d3d12-d3d12_feature_data_d3d12_options1) · [WaveGetLaneCount](https://learn.microsoft.com/en-us/windows/win32/direct3dhlsl/wavegetlanecount)
+
+| Layout | Counters per site | Payload bytes per site | Maximum sites under the byte limit |
+| --- | ---: | ---: | ---: |
+| Wave32 | 560 | 2,240 | 3,744 |
+| Wave32 and wave64 | 2,704 | 10,816 | 775 |
+
+The eight-byte header contains the GPU writer’s program marker and sticky error bits. Each buffer is limited to 8 MiB, with a second limit of 4,096 sites. The GPU UAV, readback and zero upload together have at most 24 MiB of payload per recording. The four-program one-shot policy bounds the aggregate payload to 96 MiB if all four are live at once. The payload grows with static sites and supported widths.
+
+The wave leader increments its bucket atomically. If a 32-bit bucket wraps, the sticky bit rejects the entire window. CPU summary totals use 64-bit arithmetic. A program marker mismatch or readback failure also produces a missing-window event with a reason. Recorded lists keep their own buffers until reset, and readback happens only after the managing queue’s existing fence retires the list. A list discarded before submission, a list abandoned after submission, and a recording repeated before retirement have separate statuses. The events include queue/submission when known. A repeat after retirement keeps valid resources and contributes no second report. [D3D12 queue ownership and fences](https://learn.microsoft.com/en-us/windows/win32/direct3d12/executing-and-synchronizing-command-lists)
+
+## Verified on authored inputs
+
+| Check | NVIDIA RTX 5060 Laptop `10de:2d59`, 620.73.4 | AMD Radeon `1002:13c0`, RADV 26.2.4 |
+| --- | --- | --- |
+| Normal runtime with 4,097 workgroups | 4,097 wave visits and 4,097 active lanes hit | Same |
+| Normal runtime with 12,289 workgroups | 12,289 wave visits and 12,289 active lanes, zero hits | Same |
+| Two pending lists and closed-list replay | Reports only after retirement, distinct arithmetic and buckets, one report after replay | Same |
+| Counter-wrap negative control | A test-only preloaded bucket wraps on the GPU. Window rejected. | Same |
+| Dense vs original per-wave records | All 132 visits in nine wave32 scenarios match | All 132 visits in nine wave64 scenarios match |
+
+The two normal runtime workloads retained every authored arithmetic result. Their generated shaders ran with wave32 on both devices. The independent emitter fixture exercises wave64 on Radeon, including packed halves and partially active waves. The runtime witnesses use VKD3D-Proton `020fc9441762f67+`. [NVIDIA runtime](results/nvidia-sync.txt) · [AMD runtime](results/radeon-sync.txt) · [Raw-to-histogram audit](results/raw-vs-histogram.tsv) · [Wrap evidence](results/nvidia-wrap.txt)
+
+The 18 matching stock and probe-off shader pairs produced identical DXIL and binding metadata. Microsoft DXV accepted all 18 stock-equivalent and 18 instrumented shaders. CPU tests check dense addressing, removal of dead sites, merging duplicate sites, snapshot validity and the recording phases. Both default and diagnostic Windows GNU library builds succeeded. The production diagnostics application built and translated four authored programs offline. The four witness hashes are isolated from the production patch and executable. The shipped application checks were rerun from the canonical production worktree. The GPU and DXV results were collected on its corresponding histogram experiment snapshot. [Validation](results/audit.txt) · [Application checks](results/application/verification.txt)
+
+The runtime and emitter results use synthetic shaders. The four real programs’ workload rates and frame-time measurements remain to be collected on a title run.
+
+## Reproduce
+
+1. In a clean checkout named `src` beside this README, run `git apply --check --unidiff-zero ../fp16-runtime-histogram.patch` and `git apply --unidiff-zero ../fp16-runtime-histogram.patch`. Make another source copy named `src-witness`.
+2. Generate the four authored containers with [make-fixtures.rs](make-fixtures.rs), using the pinned repo’s `blake3` and `zlib-rs` Rust libraries. Run `./make-fixtures authored-fixtures > authored-fixtures/hashes.tsv`. Compare with [synthetic-programs.tsv](results/synthetic-programs.tsv).
+3. Run `python3 prepare-fixture.py src-witness authored-fixtures/hashes.tsv` and `python3 prepare-emitter.py src-witness`. The witness installer substitutes the four synthetic hashes and adds typed observations and the counter-preload negative control to that copy.
+4. Run `bash build.sh diagnostics`, `bash build.sh witness` and `bash build-emitter.sh witness`. The scripts accept a common Cargo target root via `FP16_TARGET_ROOT` and support the same Windows GNU and Wine tooling paths as the append-based prototype.
+5. Run `LARP_LOG=info bash run-witness.sh nvidia sync`, then the `late` and `wrap` modes. Repeat with `radeon` where the device is available. For the earlier raw comparison, set `FP16_APPEND_READBACK` to the previous fixture’s matching-width physical results, then run `bash run-emitter.sh 32 gpu` and `bash run-emitter.sh 64 gpu`. Run the same commands in `emit` mode to emit the DXIL without device creation.
+6. Run [audit-results.py](audit-results.py) with the original append results, the new results, a text output path, and optionally `--dxv`. Build the full application with [build-app.sh](build-app.sh) and run [check-app-cli.sh](check-app-cli.sh) for the help and offline translation checks.
+
+## Package checks
+
+The [production file manifest](results/production-files.tsv) lists the bytes delivered by the patch. The main [SHA-256 manifest](SHA256SUMS) covers this README, the production patch, the reporter, and the evidence and reproduction files. The zone timing companion has its own instructions and is outside that manifest.

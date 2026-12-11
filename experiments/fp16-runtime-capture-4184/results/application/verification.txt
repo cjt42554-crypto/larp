@@ -1,0 +1,8 @@
+Base	d5d83e63a85c62970a0ddea78c22e15b499e9d16
+Production revision	8b16cbf3e9adfaf50ec16b720d0c85e1d1e7987c
+Build	Windows GNU x86_64, larp, diagnostics
+    Finished `dev` profile [unoptimized] target(s) in 36.04s
+CLI	--help, run --help, translate --list --jobs 1 . succeeded
+programs     4 translated of 4 (44 IR instructions)
+             4 emitted of 4 compute programs; 0 validated, 0 pipelines
+Application SHA-256	6bf77f486caf92f86f777de655005a2dc69a901896458b1bb2ad9bd06233bd83

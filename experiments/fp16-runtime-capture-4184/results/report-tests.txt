@@ -1,0 +1,11 @@
+test_empty_observation_and_missing_event_are_distinct (test_report.ReportTest.test_empty_observation_and_missing_event_are_distinct) ... ok
+test_mixed_sites_and_host_widths_are_weighted_by_actual_visits (test_report.ReportTest.test_mixed_sites_and_host_widths_are_weighted_by_actual_visits) ... ok
+test_other_backend_wave_widths (test_report.ReportTest.test_other_backend_wave_widths) ... ok
+test_partial_or_inconsistent_windows_have_no_rates (test_report.ReportTest.test_partial_or_inconsistent_windows_have_no_rates) ... ok
+test_utf16_windows_log_and_unrelated_text (test_report.ReportTest.test_utf16_windows_log_and_unrelated_text) ... ok
+test_windows_with_same_program_stay_independent (test_report.ReportTest.test_windows_with_same_program_stay_independent) ... ok
+
+----------------------------------------------------------------------
+Ran 6 tests in 0.002s
+
+OK

@@ -1,0 +1,1347 @@
+diff --git a/crates/larp-gpu/Cargo.toml b/crates/larp-gpu/Cargo.toml
+index a5fa043f..e75726f2 100644
+--- a/crates/larp-gpu/Cargo.toml
++++ b/crates/larp-gpu/Cargo.toml
+@@ -45 +45 @@ larp-shader = { workspace = true, features = ["host"] }
+-diagnostics = []
++diagnostics = ["larp-shader/diagnostics"]
+diff --git a/crates/larp-gpu/src/draw.rs b/crates/larp-gpu/src/draw.rs
+index efe2a37a..233119f6 100644
+--- a/crates/larp-gpu/src/draw.rs
++++ b/crates/larp-gpu/src/draw.rs
+@@ -4522 +4522,11 @@ impl State {
+-        if !self.bind(list, p, true) {
++        let asked = [x, y, z];
++        #[cfg(feature = "diagnostics")]
++        let captured = crate::fp16_wave_capture::try_dispatch(
++            p,
++            list,
++            || if threads { groups_of(p, asked) } else { asked },
++            |probe| self.bind(list, probe, true),
++        );
++        #[cfg(not(feature = "diagnostics"))]
++        let captured = false;
++        if !captured && !self.bind(list, p, true) {
+@@ -4526 +4535,0 @@ impl State {
+-        let asked = [x, y, z];
+diff --git a/crates/larp-gpu/src/fp16_wave_capture.rs b/crates/larp-gpu/src/fp16_wave_capture.rs
+new file mode 100644
+index 00000000..a44265bd
+--- /dev/null
++++ b/crates/larp-gpu/src/fp16_wave_capture.rs
+@@ -0,0 +1,495 @@
++//! One opt-in compute dispatch per selected program. Each recording owns a
++//! private counter buffer and a copy which the submission retire path reads.
++
++use std::sync::atomic::{AtomicBool, Ordering};
++use std::sync::{Mutex, OnceLock};
++
++use larp_shader::emit::fp16_wave_probe::{Layout, PROGRAMS, Widths};
++use windows::Win32::Graphics::Direct3D12::{
++    D3D12_FEATURE_D3D12_OPTIONS1, D3D12_FEATURE_DATA_D3D12_OPTIONS1, D3D12_RANGE,
++    D3D12_RESOURCE_STATE_COMMON, D3D12_RESOURCE_STATE_COPY_DEST,
++    D3D12_RESOURCE_STATE_COPY_SOURCE, D3D12_RESOURCE_STATE_UNORDERED_ACCESS, ID3D12Resource,
++};
++
++use crate::host::{HostList, host, transition};
++use crate::hostmem::Pool;
++use crate::pipeline::host::HostPipeline;
++
++static ATTEMPTED: [AtomicBool; PROGRAMS.len()] = [const { AtomicBool::new(false) }; PROGRAMS.len()];
++static SKIPPED_SHAPE: [AtomicBool; PROGRAMS.len()] =
++    [const { AtomicBool::new(false) }; PROGRAMS.len()];
++
++fn on() -> bool {
++    static ON: OnceLock<bool> = OnceLock::new();
++    *ON.get_or_init(|| {
++        let enabled = larp_core::switch::on("LARP_FP16_WAVE_CAPTURE");
++        if enabled {
++            tracing::info!(
++                "FP16 wave capture: one eligible direct dispatch per selected compute program"
++            );
++        }
++        enabled
++    })
++}
++
++fn widths() -> Option<Widths> {
++    let host = host()?;
++    let mut options = D3D12_FEATURE_DATA_D3D12_OPTIONS1::default();
++    // SAFETY: the feature structure is writable and passed with its size.
++    unsafe {
++        host.device.CheckFeatureSupport(
++            D3D12_FEATURE_D3D12_OPTIONS1, (&raw mut options).cast(), size_of_val(&options) as u32,
++        )
++    }.ok()?;
++    options.WaveOps.as_bool()
++        .then(|| Widths::new(options.WaveLaneCountMin, options.WaveLaneCountMax))
++        .flatten()
++}
++
++/// Route one eligible dispatch through the probe's own PSO. When anything
++/// needed for that route is missing, keep using the ordinary PSO.
++pub(crate) fn try_dispatch(
++    ordinary: &HostPipeline,
++    list: &HostList,
++    groups: impl FnOnce() -> [u32; 3],
++    bind: impl FnOnce(&HostPipeline) -> bool,
++) -> bool {
++    if !on() {
++        return false;
++    }
++    let Some(stage) = ordinary.stages.first() else {
++        return false;
++    };
++    let program = u64::from_str_radix(&stage.shader.hash, 16).ok();
++    let Some(index) = PROGRAMS.iter().position(|&id| Some(id) == program) else {
++        return false;
++    };
++    if ATTEMPTED[index].load(Ordering::Relaxed) || list.fp16_capture.has_window() {
++        return false;
++    }
++    let hash = PROGRAMS[index];
++    let groups = groups();
++    let miss = |reason: &str| {
++        tracing::warn!(
++            program = format_args!("{hash:016x}"),
++            list = list.id(),
++            ?groups,
++            status = "not-recorded",
++            reason,
++            "FP16 wave capture missing"
++        )
++    };
++    if groups.contains(&0) || groups.iter().any(|&groups| groups > crate::indirect::PART) {
++        if !SKIPPED_SHAPE[index].swap(true, Ordering::Relaxed) {
++            miss("dispatch has zero groups or requires a split");
++        }
++        return false;
++    }
++    if ATTEMPTED[index].swap(true, Ordering::Relaxed) {
++        return false;
++    }
++    let Some(widths) = widths() else {
++        miss("device wave width range unavailable or unsupported");
++        return false;
++    };
++    let (pipeline, layout) = match ordinary.fp16_capture(widths) {
++        Ok(result) => result,
++        Err(reason) => {
++            miss(reason);
++            return false;
++        }
++    };
++    let Some(param) = pipeline.fp16_capture_param else {
++        miss("diagnostic root parameter missing");
++        return false;
++    };
++    if layout.program() != index as u32 {
++        miss("diagnostic layout program mismatch");
++        return false;
++    }
++    let Some(window) = Window::new(index, list.id(), groups, layout) else {
++        miss("diagnostic buffers unavailable");
++        return false;
++    };
++    if !bind(&pipeline) {
++        miss("diagnostic dispatch bindings unavailable");
++        return false;
++    }
++    list.fp16_capture.record(list, window, param);
++    true
++}
++
++#[derive(Debug, Clone, Copy, PartialEq, Eq)]
++struct Submission {
++    queue: usize,
++    number: u64,
++}
++
++#[derive(Debug, Clone, Copy, PartialEq, Eq)]
++enum Retirement {
++    Read(Submission),
++    Repeated(Submission),
++}
++
++#[derive(Debug, Clone, Copy, PartialEq, Eq)]
++enum Phase {
++    Recording,
++    Closed,
++    Submitted(Submission),
++    Repeated(Submission),
++    Finished,
++}
++
++impl Phase {
++    fn submitted(&mut self, queue: usize, submission: u64) {
++        *self = match *self {
++            Self::Closed => Self::Submitted(Submission {
++                queue,
++                number: submission,
++            }),
++            Self::Submitted(first) => Self::Repeated(first),
++            phase => phase,
++        };
++    }
++
++    fn retire(&mut self) -> Option<Retirement> {
++        let retired = match *self {
++            Self::Submitted(submission) => Retirement::Read(submission),
++            Self::Repeated(first) => Retirement::Repeated(first),
++            _ => return None,
++        };
++        *self = Self::Finished;
++        Some(retired)
++    }
++
++    fn abandonment(self) -> Option<(&'static str, Option<Submission>)> {
++        match self {
++            Self::Recording => Some(("recording", None)),
++            Self::Closed => Some(("closed-never-submitted", None)),
++            Self::Submitted(submission) => Some(("submitted-unretired", Some(submission))),
++            Self::Repeated(first) => Some(("repeated", Some(first))),
++            Self::Finished => None,
++        }
++    }
++}
++
++struct Window {
++    index: usize,
++    list: u64,
++    groups: [u32; 3],
++    phase: Phase,
++    layout: Layout,
++    gpu: ID3D12Resource,
++    back: ID3D12Resource,
++    zeros: ID3D12Resource,
++}
++
++impl Window {
++    fn new(index: usize, list: u64, groups: [u32; 3], layout: Layout) -> Option<Self> {
++        let host = host()?;
++        let bytes = layout.bytes() as u64;
++        let gpu = host.uav_buffer(Pool::Diagnostics, bytes)?;
++        let back = host.read_back_buffer(Pool::Diagnostics, bytes)?;
++        let (zeros, mapped) = host.upload_buffer(Pool::Diagnostics, bytes)?;
++        if mapped.is_null() {
++            return None;
++        }
++        // SAFETY: the private upload is mapped for bytes bytes, and no
++        // recorded command references it until after it is unmapped.
++        unsafe {
++            mapped.write_bytes(0, bytes as usize);
++            zeros.Unmap(
++                0,
++                Some(&D3D12_RANGE {
++                    Begin: 0,
++                    End: bytes as usize,
++                }),
++            );
++        }
++        Some(Self {
++            index,
++            list,
++            groups,
++            phase: Phase::Recording,
++            layout,
++            gpu,
++            back,
++            zeros,
++        })
++    }
++
++    fn missing(&self, status: &str, reason: &'static str, submitted: Option<Submission>) {
++        let hash = PROGRAMS[self.index];
++        tracing::warn!(
++            program = format_args!("{hash:016x}"),
++            list = self.list,
++            groups = ?self.groups,
++            queue = submitted.map(|id| id.queue),
++            submission = submitted.map(|id| id.number),
++            status,
++            reason,
++            "FP16 wave capture missing"
++        );
++    }
++
++    fn abandon(&self, reason: &'static str) {
++        if let Some((status, submitted)) = self.phase.abandonment() {
++            self.missing(status, reason, submitted);
++        }
++    }
++
++    fn read(&self, submitted: Submission) {
++        let missing = |reason| self.missing("retired", reason, Some(submitted));
++        let mut mapped = std::ptr::null_mut();
++        let range = D3D12_RANGE {
++            Begin: 0,
++            End: self.layout.bytes(),
++        };
++        // SAFETY: called by the retirement path after the owning queue's
++        // fence. The list holds the full copy until the read has finished.
++        let snapshot = unsafe {
++            if self.back.Map(0, Some(&range), Some(&mut mapped)).is_err() || mapped.is_null() {
++                missing("readback map failed");
++                return;
++            }
++            let words = std::slice::from_raw_parts(mapped.cast::<u32>(), self.layout.bytes() / 4);
++            let data = self.layout.histogram(words);
++            self.back.Unmap(0, Some(&D3D12_RANGE { Begin: 0, End: 0 }));
++            data
++        };
++        let counts = match snapshot {
++            Ok(counts) => counts,
++            Err(error) => {
++                missing(error);
++                return;
++            }
++        };
++        use std::fmt::Write;
++        let hash = PROGRAMS[self.index];
++        let mut rows = String::from("byte_offset,op,wave_width,active_lanes,predicate_hits,waves");
++        let (mut visits, mut hit_waves, mut active_lanes, mut hit_lanes) = (0u64, 0u64, 0u64, 0u64);
++        for ([site, width, active, hits], waves) in counts {
++            let waves = u64::from(waves);
++            visits += waves;
++            hit_waves += u64::from(hits != 0) * waves;
++            active_lanes += u64::from(active) * waves;
++            hit_lanes += u64::from(hits) * waves;
++            let op = ["fma", "fmac", "packed-low", "packed-high"][((site >> 26) & 3) as usize];
++            let offset = site & 0x03ff_ffff;
++            let _ = write!(rows, "\n{offset:#x},{op},{width},{active},{hits},{waves}");
++        }
++        tracing::info!(
++            program = format_args!("{hash:016x}"),
++            list = self.list,
++            groups = ?self.groups,
++            queue = submitted.queue,
++            submission = submitted.number,
++            visits,
++            storage = "histogram",
++            sites = self.layout.site_count(),
++            hit_waves,
++            active_lanes,
++            hit_lanes,
++            wave_histogram = %rows,
++            "FP16 wave capture complete"
++        );
++    }
++}
++
++/// The window belongs to the recording, including while a detached list is
++/// waiting for its queue or fence. Its GPU addresses survive closed-list replay.
++#[derive(Default)]
++pub(crate) struct OnList(Mutex<Option<Window>>);
++
++impl OnList {
++    fn slot(&self) -> std::sync::MutexGuard<'_, Option<Window>> {
++        self.0.lock().unwrap_or_else(|error| error.into_inner())
++    }
++
++    fn has_window(&self) -> bool {
++        self.slot().is_some()
++    }
++
++    fn record(&self, list: &HostList, window: Window, param: u32) {
++        let mut slot = self.slot();
++        // A recording is held behind its one draw state lock, and each
++        // list is moved out of the title's list on asynchronous submission.
++        assert!(slot.is_none());
++        // SAFETY: the list is open, the scratch is in COMMON on each run,
++        // and the resources are kept by this recording.
++        unsafe {
++            list.list.ResourceBarrier(&[transition(
++                &window.gpu,
++                D3D12_RESOURCE_STATE_COMMON,
++                D3D12_RESOURCE_STATE_COPY_DEST,
++            )]);
++            list.list
++                .CopyBufferRegion(&window.gpu, 0, &window.zeros, 0, window.layout.bytes() as u64);
++            list.list.ResourceBarrier(&[transition(
++                &window.gpu,
++                D3D12_RESOURCE_STATE_COPY_DEST,
++                D3D12_RESOURCE_STATE_UNORDERED_ACCESS,
++            )]);
++            list.list
++                .SetComputeRootUnorderedAccessView(param, window.gpu.GetGPUVirtualAddress());
++        }
++        list.noted_barrier();
++        *slot = Some(window);
++    }
++
++    pub(crate) fn close(&self, list: &HostList) {
++        if !on() {
++            return;
++        }
++        let mut slot = self.slot();
++        let Some(window) = slot.as_mut().filter(|w| w.phase == Phase::Recording) else {
++            return;
++        };
++        // SAFETY: this list owns the resources and the dispatch precedes the
++        // copy. The last barrier makes repeating the recording well-defined.
++        unsafe {
++            list.list.ResourceBarrier(&[transition(
++                &window.gpu,
++                D3D12_RESOURCE_STATE_UNORDERED_ACCESS,
++                D3D12_RESOURCE_STATE_COPY_SOURCE,
++            )]);
++            list.list
++                .CopyBufferRegion(&window.back, 0, &window.gpu, 0, window.layout.bytes() as u64);
++            list.list.ResourceBarrier(&[transition(
++                &window.gpu,
++                D3D12_RESOURCE_STATE_COPY_SOURCE,
++                D3D12_RESOURCE_STATE_COMMON,
++            )]);
++        }
++        window.phase = Phase::Closed;
++    }
++
++    pub(crate) fn submitted(&self, queue: usize, submission: u64) {
++        if on()
++            && let Some(window) = self.slot().as_mut()
++        {
++            window.phase.submitted(queue, submission);
++        }
++    }
++
++    pub(crate) fn landed(&self) {
++        if !on() {
++            return;
++        }
++        let mut slot = self.slot();
++        if let Some(window) = slot.as_mut() {
++            match window.phase.retire() {
++                Some(Retirement::Read(submission)) => window.read(submission),
++                Some(Retirement::Repeated(first)) => {
++                    window.missing(
++                        "repeated",
++                        "recording repeated before retirement",
++                        Some(first),
++                    );
++                }
++                None => {}
++            }
++        }
++    }
++
++    pub(crate) fn clear(&self) {
++        if on()
++            && let Some(window) = self.slot().take()
++        {
++            window.abandon("recording discarded");
++        }
++    }
++}
++
++impl Drop for OnList {
++    fn drop(&mut self) {
++        if let Some(window) = self
++            .0
++            .get_mut()
++            .unwrap_or_else(|error| error.into_inner())
++            .as_ref()
++        {
++            window.abandon("recording dropped");
++        }
++    }
++}
++
++#[cfg(test)]
++mod tests {
++    use super::{Phase, Retirement, Submission};
++
++    #[test]
++    fn independent_windows_retire_once_and_in_either_order() {
++        let [mut first, mut other] = [Phase::Closed; 2];
++        assert_eq!(first.retire(), None);
++        first.submitted(0, 8);
++        other.submitted(1, 9);
++        assert_eq!(
++            other.retire(),
++            Some(Retirement::Read(Submission {
++                queue: 1,
++                number: 9
++            }))
++        );
++        assert_eq!(
++            first.retire(),
++            Some(Retirement::Read(Submission {
++                queue: 0,
++                number: 8
++            }))
++        );
++        assert_eq!(other.retire(), None);
++        first.submitted(0, 10);
++        assert_eq!(first.retire(), None);
++    }
++
++    #[test]
++    fn repeated_submission_invalidates_only_the_live_recording() {
++        let mut reused = Phase::Closed;
++        let mut unrelated = Phase::Closed;
++        reused.submitted(0, 11);
++        unrelated.submitted(1, 12);
++        reused.submitted(0, 13);
++        assert_eq!(
++            reused.retire(),
++            Some(Retirement::Repeated(Submission {
++                queue: 0,
++                number: 11
++            }))
++        );
++        assert_eq!(
++            unrelated.retire(),
++            Some(Retirement::Read(Submission {
++                queue: 1,
++                number: 12
++            }))
++        );
++        assert_eq!(reused.retire(), None);
++        let mut unclosed = Phase::Recording;
++        unclosed.submitted(0, 14);
++        assert_eq!(unclosed.retire(), None);
++    }
++
++    #[test]
++    fn abandonment_distinguishes_unsubmitted_and_submitted_recordings() {
++        let mut window = Phase::Recording;
++        assert_eq!(window.abandonment(), Some(("recording", None)));
++        window = Phase::Closed;
++        assert_eq!(window.abandonment(), Some(("closed-never-submitted", None)));
++        let first = Submission {
++            queue: 1,
++            number: 42,
++        };
++        window.submitted(first.queue, first.number);
++        assert_eq!(
++            window.abandonment(),
++            Some(("submitted-unretired", Some(first)))
++        );
++        window.submitted(0, 43);
++        assert_eq!(window.abandonment(), Some(("repeated", Some(first))));
++        assert_eq!(window.retire(), Some(Retirement::Repeated(first)));
++        assert_eq!(window.abandonment(), None);
++    }
++
++
++}
+diff --git a/crates/larp-gpu/src/host.rs b/crates/larp-gpu/src/host.rs
+index 29f1cf2f..034949d9 100644
+--- a/crates/larp-gpu/src/host.rs
++++ b/crates/larp-gpu/src/host.rs
+@@ -3697,0 +3698,2 @@ pub(crate) struct HostList {
++    #[cfg(feature = "diagnostics")]
++    pub(crate) fp16_capture: crate::fp16_wave_capture::OnList,
+@@ -7986,0 +7989,2 @@ fn read_backs(list: &HostList) {
++    #[cfg(feature = "diagnostics")]
++    list.fp16_capture.landed();
+@@ -8264,0 +8269,2 @@ impl Host {
++                #[cfg(feature = "diagnostics")]
++                fp16_capture: crate::fp16_wave_capture::OnList::default(),
+@@ -11478 +11484,6 @@ impl Host {
+-                lists.push(list.list.cast().ok());
++                let recorded = list.list.cast().ok();
++                #[cfg(feature = "diagnostics")]
++                if recorded.is_some() {
++                    list.fp16_capture.submitted(queue, this_submission);
++                }
++                lists.push(recorded);
+@@ -12270,0 +12282,2 @@ impl HostList {
++        #[cfg(feature = "diagnostics")]
++        self.fp16_capture.close(self);
+@@ -12373,0 +12387,2 @@ impl HostList {
++        #[cfg(feature = "diagnostics")]
++        self.fp16_capture.clear();
+@@ -20139,0 +20155,2 @@ pub(crate) mod pix_test_support {
++            #[cfg(feature = "diagnostics")]
++            fp16_capture: crate::fp16_wave_capture::OnList::default(),
+diff --git a/crates/larp-gpu/src/lib.rs b/crates/larp-gpu/src/lib.rs
+index 78828423..bb070d28 100644
+--- a/crates/larp-gpu/src/lib.rs
++++ b/crates/larp-gpu/src/lib.rs
+@@ -87,0 +88,2 @@ mod formatviews;
++#[cfg(feature = "diagnostics")]
++mod fp16_wave_capture;
+diff --git a/crates/larp-gpu/src/pipeline.rs b/crates/larp-gpu/src/pipeline.rs
+index c99d8d0a..c801eab0 100644
+--- a/crates/larp-gpu/src/pipeline.rs
++++ b/crates/larp-gpu/src/pipeline.rs
+@@ -267,0 +268,43 @@ impl Shader {
++    /// A separate translation for the one-shot FP16 diagnostic. It bypasses
++    /// normal shader caches and cannot substitute for a replacement shader.
++    #[cfg(feature = "diagnostics")]
++    fn fp16_capture_variant(
++        &self,
++        widths: larp_shader::emit::fp16_wave_probe::Widths,
++    ) -> Result<(Arc<Shader>, larp_shader::emit::fp16_wave_probe::Layout), &'static str> {
++        use larp_shader::emit::{fp16_wave_probe as probe, translate};
++        let baseline = self.translated().ok_or("no ordinary translation")?;
++        if baseline.replaced || baseline.host.root_uavs.contains(&probe::SLOT) {
++            return Err("ordinary translation replaced or uses diagnostic slot");
++        }
++        let (host, layout) = probe::with_capture(widths, || translate(&self.container))?;
++        if !host.root_uavs.contains(&probe::SLOT) {
++            return Err("no eligible FP16 site in this shader form");
++        }
++        let mut ordinary_bindings = baseline.host.clone();
++        let mut probe_bindings = host.clone();
++        ordinary_bindings.dxil.clear();
++        probe_bindings.dxil.clear();
++        probe_bindings.root_uavs.retain(|&slot| slot != probe::SLOT);
++        if ordinary_bindings != probe_bindings {
++            return Err("diagnostic shader changed ordinary bindings");
++        }
++
++        let shader = Arc::new(Shader {
++            stage: self.stage,
++            hash: self.hash.clone(),
++            container: Vec::new(),
++            translated: OnceLock::from(Some(Translated {
++                host,
++                used: baseline.used.clone(),
++                stores: baseline.stores,
++                stores_by_address: baseline.stores_by_address,
++                stores_images: baseline.stores_images,
++                threads: baseline.threads,
++                replaced: false,
++            })),
++            quad: OnceLock::new(),
++        });
++        Ok((shader, layout))
++    }
++
+diff --git a/crates/larp-gpu/src/pipeline/host.rs b/crates/larp-gpu/src/pipeline/host.rs
+index 20e71e65..aa209078 100644
+--- a/crates/larp-gpu/src/pipeline/host.rs
++++ b/crates/larp-gpu/src/pipeline/host.rs
+@@ -587,0 +588,3 @@ pub(crate) struct HostPipeline {
++    /// The extra root UAV of a dedicated FP16 diagnostic PSO.
++    #[cfg(feature = "diagnostics")]
++    pub(crate) fp16_capture_param: Option<u32>,
+@@ -646,0 +650,21 @@ impl HostPipeline {
++        Self::build(shaders, g, quad, #[cfg(feature = "diagnostics")] false)
++    }
++
++    #[cfg(feature = "diagnostics")]
++    pub(crate) fn fp16_capture(
++        &self,
++        widths: larp_shader::emit::fp16_wave_probe::Widths,
++    ) -> Result<(HostPipeline, larp_shader::emit::fp16_wave_probe::Layout), &'static str> {
++        let stage = self.stages.first().ok_or("missing compute stage")?;
++        let (shader, layout) = stage.shader.fp16_capture_variant(widths)?;
++        let pipeline = Self::build(&[shader], None, false, true)
++            .ok_or("diagnostic root signature or PSO refused")?;
++        Ok((pipeline, layout))
++    }
++
++    fn build(
++        shaders: &[Arc<Shader>],
++        g: Option<&GraphicsState>,
++        quad: bool,
++        #[cfg(feature = "diagnostics")] fp16_capture: bool,
++    ) -> Option<HostPipeline> {
+@@ -763,0 +788,4 @@ impl HostPipeline {
++                    #[cfg(feature = "diagnostics")]
++                    if fp16_capture && uav && slot == larp_shader::emit::fp16_wave_probe::SLOT {
++                        continue;
++                    }
+@@ -841,0 +870,16 @@ impl HostPipeline {
++        #[cfg(feature = "diagnostics")]
++        let fp16_capture_param = fp16_capture.then(|| {
++            let param = params.len() as u32;
++            params.push(D3D12_ROOT_PARAMETER1 {
++                ParameterType: D3D12_ROOT_PARAMETER_TYPE_UAV,
++                Anonymous: D3D12_ROOT_PARAMETER1_0 {
++                    Descriptor: D3D12_ROOT_DESCRIPTOR1 {
++                        ShaderRegister: u32::from(larp_shader::emit::fp16_wave_probe::SLOT),
++                        RegisterSpace: ROOT_CBV_SPACE,
++                        Flags: D3D12_ROOT_DESCRIPTOR_FLAG_DATA_VOLATILE,
++                    },
++                },
++                ShaderVisibility: D3D12_SHADER_VISIBILITY_ALL,
++            });
++            param
++        });
+@@ -883 +927 @@ impl HostPipeline {
+-            let made = super::blobs::pipeline(
++            let from_cache = || super::blobs::pipeline(
+@@ -891,0 +936,9 @@ impl HostPipeline {
++            #[cfg(feature = "diagnostics")]
++            let made = if fp16_capture {
++                // SAFETY: the code and root signature outlive the call.
++                unsafe { host.device.CreateComputePipelineState(&desc) }
++            } else {
++                from_cache()
++            };
++            #[cfg(not(feature = "diagnostics"))]
++            let made = from_cache();
+@@ -916,0 +970,2 @@ impl HostPipeline {
++                #[cfg(feature = "diagnostics")]
++                fp16_capture_param,
+@@ -973,0 +1029,2 @@ impl HostPipeline {
++                #[cfg(feature = "diagnostics")]
++                fp16_capture_param,
+@@ -1099,0 +1157,2 @@ impl HostPipeline {
++            #[cfg(feature = "diagnostics")]
++            fp16_capture_param,
+diff --git a/crates/larp-shader/src/emit/bitcode.rs b/crates/larp-shader/src/emit/bitcode.rs
+index 5cc16860..5cf77b4f 100644
+--- a/crates/larp-shader/src/emit/bitcode.rs
++++ b/crates/larp-shader/src/emit/bitcode.rs
+@@ -1672,0 +1673,38 @@ impl Module {
++    /// The calls that remain in reachable blocks after module optimization.
++    #[cfg(feature = "diagnostics")]
++    pub(super) fn fp16_live_calls(&self) -> std::collections::HashSet<V> {
++        self.blocks.iter().zip(self.reached())
++            .filter(|(_, reached)| *reached)
++            .flat_map(|(block, _)| block.body.iter().copied())
++            .filter(|&id| matches!(self.insts[id as usize].op, Op::Call(..)))
++            .map(V::Inst)
++            .collect()
++    }
++
++    /// Give each surviving wave counter its dense site base. Its byte offset
++    /// before this pass is relative to that site's histogram.
++    #[cfg(feature = "diagnostics")]
++    pub(super) fn fp16_offset_calls(&mut self, bases: &HashMap<V, u32>) {
++        for block in 0..self.blocks.len() {
++            if !self.blocks[block].body.iter().any(|&id| bases.contains_key(&V::Inst(id))) {
++                continue;
++            }
++            for id in std::mem::take(&mut self.blocks[block].body) {
++                if let Some(&base) = bases.get(&V::Inst(id)) {
++                    let Op::Call(function, args) = &self.insts[id as usize].op else {
++                        unreachable!("an FP16 wave counter is a call");
++                    };
++                    assert_eq!(self.funcs[*function as usize].name, "dx.op.atomicBinOp.i32");
++                    let byte = args[3];
++                    let base = self.i32(base);
++                    let at = self.bin(block, Bin::Add, byte, base);
++                    let Op::Call(_, args) = &mut self.insts[id as usize].op else {
++                        unreachable!();
++                    };
++                    args[3] = at;
++                }
++                self.blocks[block].body.push(id);
++            }
++        }
++    }
++
+diff --git a/crates/larp-shader/src/emit/fp16_wave_probe.rs b/crates/larp-shader/src/emit/fp16_wave_probe.rs
+new file mode 100644
+index 00000000..248c679a
+--- /dev/null
++++ b/crates/larp-shader/src/emit/fp16_wave_probe.rs
+@@ -0,0 +1,408 @@
++//! Scoped FP16 decision counts for four compute programs. Normal translation
++//! never enters the scope. Its caller owns the diagnostic DXIL, UAV and fence.
++
++use std::cell::RefCell;
++use std::collections::{BTreeMap, HashMap};
++
++use super::HostShader;
++use super::bitcode::{Attr, Bin, Module, Term, V, pred};
++use super::shader::{Shader, flags};
++use crate::ShaderError;
++use crate::native::{HwStage, NativeProgram};
++
++/// A dedicated raw UAV in ROOT_CBV_SPACE.
++pub const SLOT: u8 = 251;
++/// Maximum size of each window's GPU buffer, upload and readback.
++pub const MAX_BYTES: usize = 8 * 1024 * 1024;
++/// Additional bound on static sites, including distinct halves of packed FMA.
++pub const MAX_SITES: usize = 4096;
++const HEADER_BYTES: usize = 8;
++const OVERFLOW: u32 = 1;
++const WIDTH_OUTSIDE_PROFILE: u32 = 2;
++
++/// Program hashes by index in the histogram key.
++pub const PROGRAMS: [u64; 4] = [
++    0xf842_5d3c_03df_62a0,
++    0xe457_6c6e_ca0f_8ce3,
++    0x0709_e835_6abd_9082,
++    0xb22a_16a1_7897_6e1b,
++];
++
++#[cfg(test)]
++pub(super) const SYNTHETIC_CONTAINER: &[u8] = b"larp-fp16-wave-probe-self-authored-fixture:v1";
++
++/// Widths as reported by D3D12_OPTIONS1. Include every power-of-two width
++/// between the bounds, even when a particular PSO fixes a width.
++#[derive(Clone, Copy, Debug, PartialEq, Eq)]
++pub struct Widths {
++    min: u32,
++    max: u32,
++}
++
++impl Widths {
++    pub fn new(min: u32, max: u32) -> Option<Self> {
++        (min >= 4 && min <= max && max <= 128 && min.is_power_of_two() && max.is_power_of_two())
++            .then_some(Self { min, max })
++    }
++
++    fn buckets(width: u32) -> u32 {
++        width * (width + 3) / 2
++    }
++
++    fn offsets(self) -> impl Iterator<Item = (u32, u32)> {
++        (self.min.ilog2()..=self.max.ilog2()).scan(0, |at, n| {
++            let width = 1 << n;
++            let this = *at;
++            *at += Self::buckets(width);
++            Some((width, this))
++        })
++    }
++
++    pub fn bytes_per_site(self) -> usize {
++        self.offsets().map(|(w, _)| Self::buckets(w) as usize * 4).sum()
++    }
++}
++
++/// A dense layout for the atomics that survived optimization of the selected DXIL.
++#[derive(Clone, Debug, PartialEq, Eq)]
++pub struct Layout {
++    program: u32,
++    widths: Widths,
++    sites: Vec<u32>,
++}
++
++pub type Histogram = BTreeMap<[u32; 4], u32>;
++
++impl Layout {
++    pub fn bytes(&self) -> usize {
++        HEADER_BYTES + self.widths.bytes_per_site() * self.sites.len()
++    }
++
++    pub fn program(&self) -> u32 {
++        self.program
++    }
++
++    pub fn site_count(&self) -> usize {
++        self.sites.len()
++    }
++
++    /// Completed visits keyed by [site, physical wave width, active lanes, hits].
++    /// Zero visits is a valid empty window. Error flags invalidate every bucket.
++    pub fn histogram(&self, words: &[u32]) -> Result<Histogram, &'static str> {
++        if words.len() != self.bytes() / 4 {
++            return Err("FP16 wave capture readback size mismatch");
++        }
++        let state = words[1];
++        if state & OVERFLOW != 0 {
++            return Err("FP16 wave histogram counter overflow");
++        }
++        if state & WIDTH_OUTSIDE_PROFILE != 0 {
++            return Err("FP16 wave width outside the diagnostic layout");
++        }
++        if state != 0 {
++            return Err("FP16 wave capture has an unknown status flag");
++        }
++        let program = words[0];
++        let empty = words[HEADER_BYTES / 4..].iter().all(|&count| count == 0);
++        if empty && program == 0 {
++            return Ok(Histogram::new());
++        }
++        if program != 1 << self.program {
++            return Err("FP16 wave capture program marker mismatch");
++        }
++        if empty {
++            return Err("FP16 wave capture has a program marker without any counts");
++        }
++        let mut rows = Histogram::new();
++        let mut at = HEADER_BYTES / 4;
++        for &site in &self.sites {
++            for (width, _) in self.widths.offsets() {
++                for active in 1..=width {
++                    for hits in 0..=active {
++                        let count = words[at];
++                        if count != 0 {
++                            rows.insert([site, width, active, hits], count);
++                        }
++                        at += 1;
++                    }
++                }
++            }
++        }
++        Ok(rows)
++    }
++}
++
++struct Scope {
++    widths: Widths,
++    selected: Option<Result<Layout, &'static str>>,
++}
++
++thread_local! {
++    static CAPTURE: RefCell<Option<Scope>> = const { RefCell::new(None) };
++}
++
++/// Runs one ordinary translation and returns the selected form's layout.
++pub fn with_capture(
++    widths: Widths,
++    emit: impl FnOnce() -> Result<HostShader, ShaderError>,
++) -> Result<(HostShader, Layout), &'static str> {
++    struct Restore(Option<Scope>);
++
++    impl Drop for Restore {
++        fn drop(&mut self) {
++            CAPTURE.replace(self.0.take());
++        }
++    }
++
++    let _restore = Restore(CAPTURE.replace(Some(Scope { widths, selected: None })));
++    let shader = emit().map_err(|_| "diagnostic translation failed")?;
++    let layout = CAPTURE.with_borrow_mut(|scope| scope.as_mut()?.selected.take())
++        .ok_or("no eligible FP16 site in this shader form")??;
++    Ok((shader, layout))
++}
++
++pub(super) fn selected(layout: Option<Result<Layout, &'static str>>) {
++    if let Some(layout) = layout {
++        CAPTURE.with_borrow_mut(|scope| {
++            if let Some(scope) = scope {
++                scope.selected = Some(layout);
++            }
++        });
++    }
++}
++
++pub(super) struct Probe {
++    widths: Widths,
++    program: u32,
++    calls: Vec<(V, u32)>,
++}
++
++impl Probe {
++    pub(super) fn new(native: &NativeProgram, hash: u64, lane_pairs: bool) -> Option<Self> {
++        let widths = CAPTURE.with_borrow(|scope| scope.as_ref().map(|scope| scope.widths))?;
++        if native.stage != HwStage::Cs || lane_pairs {
++            return None;
++        }
++        let program = PROGRAMS.iter().position(|&known| hash == known);
++        #[cfg(test)]
++        let program = program.or_else(|| {
++            let hash_bytes = blake3::hash(SYNTHETIC_CONTAINER);
++            let fixture = u64::from_be_bytes(hash_bytes.as_bytes()[..8].try_into().unwrap());
++            (hash == fixture).then_some(PROGRAMS.len())
++        });
++        if native.layout.iter().any(|param| param.slot == SLOT) || native.code.len() >= 1 << 26 {
++            return None;
++        }
++        Some(Self { widths, program: program? as u32, calls: Vec::new() })
++    }
++
++    pub(super) fn record(&mut self, s: &mut Shader, block: usize, offset: usize, operation: u32, hit: V) -> usize {
++        let site = self.program << 28 | operation << 26 | offset as u32;
++        let (atomic, join) = record_wave(s, block, self.widths, self.program, hit);
++        self.calls.push((atomic, site));
++        join
++    }
++
++    pub(super) fn finish(self, module: &mut Module) -> Result<Layout, &'static str> {
++        let live = module.fp16_live_calls();
++        let mut addresses = HashMap::new();
++        let mut already = HashMap::new();
++        let mut sites = Vec::new();
++        let site_bytes = self.widths.bytes_per_site();
++        let limit = MAX_SITES.min((MAX_BYTES - HEADER_BYTES) / site_bytes);
++        for (atomic, site) in self.calls {
++            if !live.contains(&atomic) {
++                continue;
++            }
++            let index = *already.entry(site).or_insert_with(|| {
++                let n = sites.len();
++                sites.push(site);
++                n
++            });
++            if index >= limit {
++                return Err("FP16 wave site histogram exceeds the diagnostic allocation limit");
++            }
++            addresses.insert(atomic, (HEADER_BYTES + index * site_bytes) as u32);
++        }
++        if sites.is_empty() {
++            return Err("no eligible FP16 site in this shader form");
++        }
++        module.fp16_offset_calls(&addresses);
++        Ok(Layout { program: self.program, widths: self.widths, sites })
++    }
++}
++
++/// The decision predicate from the conditional TwoSum experiment for #4184.
++/// Power-of-two output scaling shifts the exponent without changing the low mantissa bits.
++pub(super) fn needs_residual(s: &mut Shader, block: usize, rtz: bool, omod: u8, bits: V) -> V {
++    let exponent = [0, 1 << 23, 2 << 23, -(1 << 23)][usize::from(omod)];
++    let before_scale = |word: u32| word.wrapping_add_signed(-exponent);
++    let (first, last) = if rtz {
++        (0x3380_0000, 0x477f_e000)
++    } else {
++        (0x3300_0000, 0x477f_f000)
++    };
++    let abs_mask = s.m.i32(0x7fff_ffff);
++    let mag = s.m.bin(block, Bin::And, bits, abs_mask);
++    let width = s.m.i32(last - first);
++    let first = s.m.i32(before_scale(first));
++    let from_first = s.m.bin(block, Bin::Sub, mag, first);
++    let in_range = s.m.cmp(block, pred::IULE, from_first, width);
++    let mask = s.m.i32(0x1fff);
++    let fraction = s.m.bin(block, Bin::And, bits, mask);
++    let zero = s.m.i32(0);
++    let tail = if rtz {
++        zero
++    } else {
++        let min_normal = s.m.i32(before_scale(0x3880_0000));
++        let normal = s.m.cmp(block, pred::IUGE, mag, min_normal);
++        let midpoint = s.m.i32(0x1000);
++        s.m.select(block, normal, midpoint, zero)
++    };
++    let on_grid = s.m.cmp(block, pred::EQ, fraction, tail);
++    s.m.bin(block, Bin::And, in_range, on_grid)
++}
++
++
++fn atomic(s: &mut Shader, block: usize, h: V, op: u32, byte: V, word: V) -> V {
++    let op = s.m.i32(op);
++    let undef = s.m.undef(s.t.i32);
++    s.op(block, "atomicBinOp.i32", Attr::NoUnwind, s.t.i32, 78, &[h, op, byte, undef, undef, word])
++}
++
++/// One atomic increment per wave that reaches this site. Its offset is
++/// relative to the site's buckets until the live sites have been numbered.
++fn record_wave(s: &mut Shader, block: usize, widths: Widths, program: u32, hit: V) -> (V, usize) {
++    s.flags |= flags::WAVE_OPS;
++    let yes = s.m.bool(true);
++    let active = s.op(block, "waveAllOp", Attr::NoUnwind, s.t.i32, 135, &[yes]);
++    let hits = s.op(block, "waveAllOp", Attr::NoUnwind, s.t.i32, 135, &[hit]);
++    let width = s.op(block, "waveGetLaneCount", Attr::NoUnwind, s.t.i32, 112, &[]);
++    let leader = s.op(block, "waveIsFirstLane", Attr::NoUnwind, s.t.i1, 110, &[]);
++    let route = s.m.new_block();
++    let count = s.m.new_block();
++    let bad_width = s.m.new_block();
++    let annotate = s.m.new_block();
++    let join = s.m.new_block();
++    s.m.terminate(block, Term::CondBr(leader, route, join));
++
++    let invalid = s.m.i32(u32::MAX);
++    let mut offset = invalid;
++    for (lanes, at) in widths.offsets() {
++        let (lanes, at) = (s.m.i32(lanes), s.m.i32(at));
++        let matches = s.m.cmp(route, pred::EQ, width, lanes);
++        offset = s.m.select(route, matches, at, offset);
++    }
++    let valid = s.m.cmp(route, pred::NE, offset, invalid);
++    s.m.terminate(route, Term::CondBr(valid, count, bad_width));
++
++    let h = s.root_uav_handle(SLOT);
++    let (zero, one, two, flag_byte) = (s.m.i32(0), s.m.i32(1), s.m.i32(2), s.m.i32(4));
++    let wrong_width = s.m.i32(WIDTH_OUTSIDE_PROFILE);
++    atomic(s, bad_width, h, 2, flag_byte, wrong_width);
++    s.m.terminate(bad_width, Term::Br(join));
++
++    // The prior rows have 2, 3, ... active cells plus their zero-hit cells.
++    // For active = a the number before this row is (a - 1) * (a + 2) / 2.
++    let previous = s.m.bin(count, Bin::Sub, active, one);
++    let end = s.m.bin(count, Bin::Add, active, two);
++    let product = s.m.bin(count, Bin::Mul, previous, end);
++    let row = s.m.bin(count, Bin::LShr, product, one);
++    let cell = s.m.bin(count, Bin::Add, row, hits);
++    let cell = s.m.bin(count, Bin::Add, cell, offset);
++    let byte = s.m.bin(count, Bin::Shl, cell, two);
++    let increment = atomic(s, count, h, 0, byte, one);
++    let wrapped = s.m.cmp(count, pred::EQ, increment, invalid);
++    let first = s.m.cmp(count, pred::EQ, increment, zero);
++    let note = s.m.bin(count, Bin::Or, first, wrapped);
++    s.m.terminate(count, Term::CondBr(note, annotate, join));
++
++    // A wrap invalidates the whole fenced window. A first bucket visit
++    // witnesses the writer's program ID, which the CPU checks at retirement.
++    let at = s.m.select(annotate, wrapped, flag_byte, zero);
++    let overflow = s.m.i32(OVERFLOW);
++    let program_bit = s.m.i32(1 << program);
++    let word = s.m.select(annotate, wrapped, overflow, program_bit);
++    atomic(s, annotate, h, 2, at, word);
++    s.m.terminate(annotate, Term::Br(join));
++    (increment, join)
++}
++
++#[cfg(test)]
++mod tests {
++    use super::*;
++
++    #[test]
++    fn bucket_layout_covers_each_active_and_hit_count_once() {
++        let widths = Widths::new(4, 128).unwrap();
++        let mut visited = Vec::new();
++        for (width, start) in widths.offsets() {
++            for active in 1..=width {
++                for hits in 0..=active {
++                    visited.push(start + (active - 1) * (active + 2) / 2 + hits);
++                }
++            }
++        }
++        assert!(visited.into_iter().eq(0..(widths.bytes_per_site() / 4) as u32));
++        assert_eq!(Widths::new(32, 32).unwrap().bytes_per_site(), 2_240);
++        assert_eq!(Widths::new(32, 64).unwrap().bytes_per_site(), 10_816);
++        assert_eq!(Widths::new(64, 32), None);
++        assert_eq!(Widths::new(24, 64), None);
++    }
++
++    #[test]
++    fn histogram_recognizes_empty_mismatched_and_overflowed_snapshots() {
++        let layout = Layout {
++            program: 1,
++            widths: Widths::new(32, 64).unwrap(),
++            sites: vec![0x1800_0020, 0x1c00_0020],
++        };
++        let mut words = vec![0; layout.bytes() / 4];
++        assert!(layout.histogram(&words).unwrap().is_empty());
++        words[3] = 4097;
++        assert_eq!(layout.histogram(&words), Err("FP16 wave capture program marker mismatch"));
++        words[0] = 3;
++        assert_eq!(layout.histogram(&words), Err("FP16 wave capture program marker mismatch"));
++        words[0] = 2;
++        let high = 2 + layout.widths.bytes_per_site() / 4 + Widths::buckets(32) as usize;
++        words[high] = 40_000;
++        assert_eq!(
++            layout.histogram(&words).unwrap(),
++            Histogram::from([([0x1800_0020, 32, 1, 1], 4097), ([0x1c00_0020, 64, 1, 0], 40_000)])
++        );
++        words[1] = OVERFLOW;
++        assert_eq!(layout.histogram(&words), Err("FP16 wave histogram counter overflow"));
++        words[1] = WIDTH_OUTSIDE_PROFILE;
++        assert_eq!(layout.histogram(&words), Err("FP16 wave width outside the diagnostic layout"));
++        words[1] = 0;
++        words[3] = 0;
++        words[high] = 0;
++        assert_eq!(layout.histogram(&words), Err("FP16 wave capture has a program marker without any counts"));
++        assert_eq!(layout.histogram(&words[..2]), Err("FP16 wave capture readback size mismatch"));
++    }
++
++    #[test]
++    fn selected_layout_keeps_unique_reachable_counter_sites() {
++        let mut shader = Shader::new(false);
++        let entry = shader.entry;
++        let live = shader.m.new_block();
++        let dead = shader.m.new_block();
++        let no = shader.m.bool(false);
++        shader.m.terminate(entry, Term::CondBr(no, dead, live));
++        let mut probe = Probe {
++            widths: Widths::new(32, 32).unwrap(),
++            program: 0,
++            calls: Vec::new(),
++        };
++        let dead_join = probe.record(&mut shader, dead, 0x88, 0, no);
++        shader.m.terminate(dead_join, Term::Ret);
++        let block = probe.record(&mut shader, live, 0x40, 2, no);
++        let block = probe.record(&mut shader, block, 0x40, 2, no);
++        let block = probe.record(&mut shader, block, 0x40, 3, no);
++        shader.m.terminate(block, Term::Ret);
++        shader.m.optimise(super::super::bitcode::opt::MODULE);
++        let layout = probe.finish(&mut shader.m).unwrap();
++        assert_eq!(layout.sites, [0x0800_0040, 0x0c00_0040]);
++        assert_eq!(layout.bytes(), 8 + 2 * 2_240);
++    }
++}
+diff --git a/crates/larp-shader/src/emit/lower.rs b/crates/larp-shader/src/emit/lower.rs
+index 57bfaa88..a5e08a0b 100644
+--- a/crates/larp-shader/src/emit/lower.rs
++++ b/crates/larp-shader/src/emit/lower.rs
+@@ -36,0 +37,3 @@ mod perm;
++#[cfg(feature = "diagnostics")]
++use super::fp16_wave_probe;
++
+@@ -60,0 +64,2 @@ pub(crate) struct Lowered {
++    #[cfg(feature = "diagnostics")]
++    pub(super) fp16_capture: Option<Result<fp16_wave_probe::Layout, &'static str>>,
+@@ -882,0 +888,2 @@ struct Lower<'a> {
++    #[cfg(feature = "diagnostics")]
++    fp16_probe: Option<fp16_wave_probe::Probe>,
+@@ -5424,0 +5432,6 @@ impl<'a> Lower<'a> {
++            #[cfg(feature = "diagnostics")]
++            fp16_probe: fp16_wave_probe::Probe::new(
++                x.native,
++                super::by_hash::current_hash(),
++                LANE_PAIRS.get(),
++            ),
+@@ -6210,0 +6224,2 @@ impl<'a> Lower<'a> {
++        #[cfg(feature = "diagnostics")]
++        let mut fp16_capture = None;
+@@ -6213 +6228,8 @@ impl<'a> Lower<'a> {
+-            self.s.finish()
++            #[cfg(feature = "diagnostics")]
++            let dxil = {
++                let probe = self.fp16_probe.take();
++                self.s.finish_with(|module| fp16_capture = probe.map(|probe| probe.finish(module)))
++            };
++            #[cfg(not(feature = "diagnostics"))]
++            let dxil = self.s.finish();
++            dxil
+@@ -6215,0 +6238,2 @@ impl<'a> Lower<'a> {
++            #[cfg(feature = "diagnostics")]
++            fp16_capture,
+@@ -7425,0 +7450,13 @@ impl<'a> Lower<'a> {
++    /// Counts the lanes on which the conditional TwoSum path would run.
++    #[cfg(feature = "diagnostics")]
++    fn probe_half_sum(&mut self, offset: usize, operation: u32, omod: u8, sum: V) {
++        if self.fp16_probe.is_none() {
++            return;
++        }
++        let block = self.cur;
++        let bits = self.as_int(sum);
++        let hit = fp16_wave_probe::needs_residual(&mut self.s, block, self.mode16 == Some(3), omod, bits);
++        let probe = self.fp16_probe.as_mut().expect("selected FP16 probe");
++        self.cur = probe.record(&mut self.s, block, offset, operation, hit);
++    }
++
+@@ -14818 +14855,7 @@ impl<'a> Lower<'a> {
+-                "v_fma_f16" | "v_fmac_f16" | "v_mad_f16" | "v_mac_f16" => self.fmad(a, b, acc),
++                "v_fma_f16" | "v_fmac_f16" => {
++                    let sum = self.fmad(a, b, acc);
++                    #[cfg(feature = "diagnostics")]
++                    self.probe_half_sum(inst.machine.offset, u32::from(name == "v_fmac_f16"), v.omod, sum);
++                    sum
++                }
++                "v_mad_f16" | "v_mac_f16" => self.fmad(a, b, acc),
+@@ -15072 +15114,0 @@ impl<'a> Lower<'a> {
+-        let c = self.cur;
+@@ -15075,0 +15118 @@ impl<'a> Lower<'a> {
++            let c = self.cur;
+@@ -15100 +15143,6 @@ impl<'a> Lower<'a> {
+-                    _ => self.fmad(xs[0], xs[1], xs[2]),
++                    _ => {
++                        let sum = self.fmad(xs[0], xs[1], xs[2]);
++                        #[cfg(feature = "diagnostics")]
++                        self.probe_half_sum(inst.machine.offset, 2 + u32::from(high), v.omod, sum);
++                        sum
++                    }
+@@ -15153 +15201 @@ impl<'a> Lower<'a> {
+-            halves.push(self.s.m.bin(c, Bin::And, r, m));
++            halves.push(self.s.m.bin(self.cur, Bin::And, r, m));
+@@ -15155,0 +15204 @@ impl<'a> Lower<'a> {
++        let c = self.cur;
+diff --git a/crates/larp-shader/src/emit/mod.rs b/crates/larp-shader/src/emit/mod.rs
+index c344ab71..c8948e44 100644
+--- a/crates/larp-shader/src/emit/mod.rs
++++ b/crates/larp-shader/src/emit/mod.rs
+@@ -134,0 +135,3 @@ pub use shader::{LOOP_REPORT_ENTRIES, loop_report_read, loop_report_slot};
++#[cfg(feature = "diagnostics")]
++pub mod fp16_wave_probe;
++
+@@ -522 +525 @@ pub fn emit(
+-    ir::with_gone(by_hash::stripped_gone(c), || {
++    let emitted = ir::with_gone(by_hash::stripped_gone(c), || {
+@@ -531 +534,12 @@ pub fn emit(
+-    })
++    })?;
++    #[cfg(feature = "diagnostics")]
++    fp16_wave_probe::selected(emitted.fp16_capture);
++    Ok(emitted.shader)
++}
++
++/// The shader form and the host wave width that form requires.
++struct Emitted {
++    shader: HostShader,
++    wave_size: Option<u32>,
++    #[cfg(feature = "diagnostics")]
++    fp16_capture: Option<Result<fp16_wave_probe::Layout, &'static str>>,
+@@ -542 +556 @@ fn emit_forms(
+-) -> Result<HostShader, ShaderError> {
++) -> Result<Emitted, ShaderError> {
+@@ -561,2 +575,2 @@ fn emit_forms(
+-        if matches!(&local, Ok((_, wave)) if *wave != Some(64)) {
+-            return local.map(|(shader, _)| shader);
++        if matches!(&local, Ok(emitted) if emitted.wave_size != Some(64)) {
++            return local;
+@@ -572 +586 @@ fn emit_forms(
+-        Ok((_, wave)) => *wave == Some(64),
++        Ok(emitted) => emitted.wave_size == Some(64),
+@@ -580 +594 @@ fn emit_forms(
+-        let done = |r: &Result<(HostShader, Option<u32>), ShaderError>| matches!(r, Ok((_, wave)) if *wave != Some(64));
++        let done = |r: &Result<Emitted, ShaderError>| matches!(r, Ok(emitted) if emitted.wave_size != Some(64));
+@@ -586 +600 @@ fn emit_forms(
+-                return paired.map(|(shader, _)| shader);
++                return paired;
+@@ -616 +630 @@ fn emit_forms(
+-                return again.map(|(shader, _)| shader);
++                return again;
+@@ -627 +641 @@ fn emit_forms(
+-                return again.map(|(shader, _)| shader);
++                return again;
+@@ -635 +649 @@ fn emit_forms(
+-                    return again.map(|(shader, _)| shader);
++                    return again;
+@@ -654 +668 @@ fn emit_forms(
+-                        return again.map(|(shader, _)| shader);
++                        return again;
+@@ -665 +679 @@ fn emit_forms(
+-                        return again.map(|(shader, _)| shader);
++                        return again;
+@@ -682 +696 @@ fn emit_forms(
+-                    return local.map(|(shader, _)| shader);
++                    return local;
+@@ -691 +705 @@ fn emit_forms(
+-                        return local.map(|(shader, _)| shader);
++                        return local;
+@@ -702 +716 @@ fn emit_forms(
+-                        return local.map(|(shader, _)| shader);
++                        return local;
+@@ -708 +722 @@ fn emit_forms(
+-                return local.map(|(shader, _)| shader);
++                return local;
+@@ -732 +746 @@ fn emit_forms(
+-                return again.map(|(shader, _)| shader);
++                return again;
+@@ -743 +757 @@ fn emit_forms(
+-        if matches!(&original, Ok((_, Some(64)))) {
++        if matches!(&original, Ok(Emitted { wave_size: Some(64), .. })) {
+@@ -779 +792,0 @@ fn emit_forms(
+-    let original = original.map(|(shader, _)| shader);
+@@ -801 +813,0 @@ fn emit_forms(
+-    .map(|(shader, _)| shader)
+@@ -832 +844 @@ fn widen(
+-) -> Result<(HostShader, Option<u32>), ShaderError> {
++) -> Result<Emitted, ShaderError> {
+@@ -846 +858 @@ fn widen_with(
+-) -> Result<(HostShader, Option<u32>), ShaderError> {
++) -> Result<Emitted, ShaderError> {
+@@ -890 +902 @@ fn widen_with(
+-            || matches!(&r, Ok((_, Some(64)))) && !needs.is_empty();
++            || matches!(&r, Ok(Emitted { wave_size: Some(64), .. })) && !needs.is_empty();
+@@ -952 +964 @@ fn corner_index_mask() -> u32 {
+-fn lane_pairs(c: &Container, native: &NativeProgram, p: &ir::Program) -> Result<(HostShader, Option<u32>), ShaderError> {
++fn lane_pairs(c: &Container, native: &NativeProgram, p: &ir::Program) -> Result<Emitted, ShaderError> {
+@@ -973 +985 @@ fn emit_program(
+-) -> Result<(HostShader, Option<u32>), ShaderError> {
++) -> Result<Emitted, ShaderError> {
+@@ -1084 +1096,6 @@ fn emit_program(
+-    Ok((shader, wave_size))
++    Ok(Emitted {
++        shader,
++        wave_size,
++        #[cfg(feature = "diagnostics")]
++        fp16_capture: l.fp16_capture,
++    })
+diff --git a/crates/larp-shader/src/emit/shader.rs b/crates/larp-shader/src/emit/shader.rs
+index ced1c526..cf551fa1 100644
+--- a/crates/larp-shader/src/emit/shader.rs
++++ b/crates/larp-shader/src/emit/shader.rs
+@@ -853 +853,5 @@ impl Shader {
+-    pub fn finish(mut self) -> Vec<u8> {
++    pub fn finish(self) -> Vec<u8> {
++        self.finish_with(|_| {})
++    }
++
++    pub(super) fn finish_with(mut self, after_optimise: impl FnOnce(&mut Module)) -> Vec<u8> {
+@@ -875,0 +880 @@ impl Shader {
++        after_optimise(&mut self.m);
+diff --git a/crates/larp-shader/src/lib.rs b/crates/larp-shader/src/lib.rs
+index 7641e0fa..b6e63f9b 100644
+--- a/crates/larp-shader/src/lib.rs
++++ b/crates/larp-shader/src/lib.rs
+@@ -76,0 +77 @@ pub fn sources() -> &'static [&'static str] {
++        include_str!("emit/fp16_wave_probe.rs"),
+diff --git a/docs/environment-variables.md b/docs/environment-variables.md
+index d06141b0..5cb40e28 100644
+--- a/docs/environment-variables.md
++++ b/docs/environment-variables.md
+@@ -188,0 +189 @@ Folder and file variables (`LARP_DATA_DIR`, `LARP_CACHE_DIR`, `LARP_GAME_DIR`, `
++| `LARP_FP16_WAVE_CAPTURE` | `1` to enable | Off | In a diagnostics build, attempt one direct compute dispatch for each of the four #4184 face programs. On queue retirement, log the count of active lanes and rounding-boundary hits by instruction site and host wave width. Incomplete or saturated windows are marked missing. |

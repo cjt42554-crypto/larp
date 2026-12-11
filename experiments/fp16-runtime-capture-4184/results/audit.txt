@@ -1,0 +1,3 @@
+wave32: 132 visits match earlier raw records; all nine stock/off DXIL and bindings match.
+wave64: 132 visits match earlier raw records; all nine stock/off DXIL and bindings match.
+Microsoft DXV accepted all 18 stock-equivalent and all 18 instrumented shaders.

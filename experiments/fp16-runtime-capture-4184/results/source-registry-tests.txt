@@ -1,0 +1,4 @@
+test only_modules_declared_for_tests_are_left_out ... ok
+test sources_holds_every_source_but_the_data_entries_once ... ok
+test core_reaches_scoped_only_at_known_sites ... ok
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.06s

@@ -1,0 +1,15 @@
+ crates/larp-gpu/Cargo.toml                     |   2 +-
+ crates/larp-gpu/src/draw.rs                    |  13 +-
+ crates/larp-gpu/src/fp16_wave_capture.rs       | 495 +++++++++++++++++++++++++
+ crates/larp-gpu/src/host.rs                    |  19 +-
+ crates/larp-gpu/src/lib.rs                     |   2 +
+ crates/larp-gpu/src/pipeline.rs                |  43 +++
+ crates/larp-gpu/src/pipeline/host.rs           |  61 ++-
+ crates/larp-shader/src/emit/bitcode.rs         |  38 ++
+ crates/larp-shader/src/emit/fp16_wave_probe.rs | 408 ++++++++++++++++++++
+ crates/larp-shader/src/emit/lower.rs           |  59 ++-
+ crates/larp-shader/src/emit/mod.rs             |  71 ++--
+ crates/larp-shader/src/emit/shader.rs          |   7 +-
+ crates/larp-shader/src/lib.rs                  |   1 +
+ docs/environment-variables.md                  |   1 +
+ 14 files changed, 1182 insertions(+), 38 deletions(-)

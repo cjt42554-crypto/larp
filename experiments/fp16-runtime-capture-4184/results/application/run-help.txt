@@ -1,0 +1,18 @@
+D3D12 runtime: asking Windows for SDK version 619 (no D3D12\D3D12Core.dll beside larp.exe)
+Prepare, map and bind a title executable; with --execute, run it
+
+Usage: larp.exe run [OPTIONS] <EXE> [-- <TITLE_ARGS>...]
+
+Arguments:
+  <EXE>
+  [TITLE_ARGS]...  Arguments for the title, after `--` (it reads the whole command line; a title that relaunches itself passes some)
+
+Options:
+      --lang <TAG>                     Display language (e.g. en, de, fr, es, pl, pt-BR, ru, tr, zh-CN, zh-TW, auto)
+      --unimplemented <UNIMPLEMENTED>  What unimplemented imports do when called [default: trap] [possible values: trap, zero]
+      --strict                         Disable host pass-through (everything must be implemented by us)
+      --execute                        Actually start the title. Without it, stop after binding
+      --console <CONSOLE>              The console model the title sees (device type, memory). Without it, the one chosen in the settings menu, else Series X [possible values: series-x, series-s]
+      --stream-budget <MB>             The title's budget for streamed memory (texture levels and geometry) in MB, in place of the one it sets for the console it sees: for a card with less memory than that console. Lower only; the title drops levels to fit
+      --card-budget <MB>               The budget of the card's memory the layer goes by, in MB, in place of the system's where it is lower: for a card other programs share, or to run as a smaller card
+  -h, --help                           Print help

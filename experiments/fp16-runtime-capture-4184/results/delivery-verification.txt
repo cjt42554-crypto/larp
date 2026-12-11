@@ -1,0 +1,12 @@
+Production commit	8b16cbf3e9adfaf50ec16b720d0c85e1d1e7987c
+Base	d5d83e63a85c62970a0ddea78c22e15b499e9d16
+Patch	Exact git diff -U0 output for crates and docs/environment-variables.md
+Fresh archive	git apply --check --unidiff-zero and git apply --unidiff-zero passed
+Source comparison	14 production files and file modes match the final worktree
+Worktree whitespace	git diff --check passed on the delivered source scope
+Main package whitespace	git diff --cached --check passed on the isolated text package
+Canonical Rust checks	3 shader histogram and 3 runtime retirement tests passed after fresh application
+Reporter checks	6 unit tests and 6 synthetic hardware logs validated
+Physical evidence	264 original records match the dense histograms, and 36 DXIL validations passed
+Redaction	Only synthetic results, no absolute private paths, terminal escapes, or binaries
+Companion	zone-report excluded from this main-package manifest

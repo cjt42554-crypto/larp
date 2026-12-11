@@ -1,0 +1,14 @@
+D3D12 runtime: asking Windows for SDK version 619 (no D3D12\D3D12Core.dll beside larp.exe)
+INFO larp_gpu::shader_replace: shader replacements: off (LARP_SHADER_REPLACE=0), every shader is the translation's
+containers   4 (0 duplicates skipped)
+programs     4 translated of 4 (44 IR instructions)
+structured   4 of 4 (40 vector instructions, 0 guarded, 0 on opaque masks; branches 0 per lane, 0 uniform)
+resources    4 of 4 tracked (descriptors 0 loaded, 0 built, 0 constant; 4 scalar accesses; 0 with a computed term)
+  used-resource entries 0: 0 not traced {}; 4 traced parameters not listed
+I/O          0 of 0 vertex and pixel programs raised (0 interpolations, 0 vertex values; exports {}, 0 still f16 pairs)
+DXIL         0 emitted of 0 vertex and pixel programs; 0 validated, 0 pipelines
+             4 emitted of 4 compute programs; 0 validated, 0 pipelines
+             0 emitted of 0 mesh programs; 0 validated, 0 pipelines
+live quads   0 pixel programs whose killed lanes go on with their quad (0 kills a quad without a live lane leaves at, 0 every lane goes on past; listed with --list); 0 translated with them leaving at the kill, as before
+LDS meetings 0 compute programs whose console waves are two host waves meeting around their LDS accesses: 0 meetings made, 0 left out where no LDS write lies since they met (listed with --list)
+replaced     0 programs by our own code; 0 replacements refused, 0 for programs that do not translate

@@ -1,0 +1,24 @@
+wineserver: using server-side synchronization.
+D3D12 runtime: asking Windows for SDK version 619 (no D3D12\D3D12Core.dll beside larp.exe)
+Run an Xbox Series title natively on Windows
+
+Usage: larp.exe [OPTIONS] <COMMAND>
+
+Commands:
+  inspect         Summarise one PE image: headers, sections, imports, TLS, build id
+  census          Aggregate the imports of every PE image under the given paths and show which ones our runtime covers. Defaults to the game directory (`LARP_GAME_DIR`)
+  lib-exports     List the `dll!export` pairs an import library describes
+  shader-info     Find shader containers in files or directories (also inside engine archives, if uncompressed) and report their layout
+  translate       Run every shader found (containers, SGD5 files) through the translator and report what it cannot handle yet
+  run             Prepare, map and bind a title executable; with --execute, run it
+  config          Show the paths the environment gives (`LARP_GAME_DIR`, `LARP_CACHE_DIR`, `LARP_DATA_DIR`) and check them
+  recommend       Show the settings that work best on this PC (card, memory, processor, display) beside what is set now, each with its reason. Changes nothing unless `--apply` is given
+  zip-logs        Bundle the latest logs and settings into a ZIP. Review it for personal information before sharing
+  startup-report  Report startup timings from the latest play.log without starting the game
+  nv-profile      Inspect or set NVIDIA's shader heap (driver setting `0x001ABC0F`) to 1024 or 2048 MiB to prevent `0x887A0005` Device Lost crashes
+  help            Print this message or the help of the given subcommand(s)
+
+Options:
+      --lang <TAG>  Display language (e.g. en, de, fr, es, pl, pt-BR, ru, tr, zh-CN, zh-TW, auto)
+  -h, --help        Print help
+  -V, --version     Print version

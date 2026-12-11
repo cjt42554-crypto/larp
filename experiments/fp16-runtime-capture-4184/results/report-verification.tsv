@@ -1,0 +1,7 @@
+adapter	fixture-run	complete-windows	missing-windows	wave-visits	hit-waves	active-lane-visits	lane-hits
+nvidia	sync	3	1	16387	4098	16387	4098
+nvidia	late	2	0	2	1	2	1
+nvidia	wrap	0	1	0	0	0	0
+radeon	sync	3	1	16387	4098	16387	4098
+radeon	late	2	0	2	1	2	1
+radeon	wrap	0	1	0	0	0	0

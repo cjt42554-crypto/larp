@@ -1,0 +1,4 @@
+test fp16_wave_capture::tests::abandonment_distinguishes_unsubmitted_and_submitted_recordings ... ok
+test fp16_wave_capture::tests::independent_windows_retire_once_and_in_either_order ... ok
+test fp16_wave_capture::tests::repeated_submission_invalidates_only_the_live_recording ... ok
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 718 filtered out; finished in 0.00s

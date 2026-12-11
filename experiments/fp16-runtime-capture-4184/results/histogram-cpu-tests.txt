@@ -1,0 +1,4 @@
+test emit::fp16_wave_probe::tests::bucket_layout_covers_each_active_and_hit_count_once ... ok
+test emit::fp16_wave_probe::tests::histogram_recognizes_empty_mismatched_and_overflowed_snapshots ... ok
+test emit::fp16_wave_probe::tests::selected_layout_keeps_unique_reachable_counter_sites ... ok
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 169 filtered out; finished in 0.00s

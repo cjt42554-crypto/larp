@@ -1,0 +1,13 @@
+scenario	program-index	opcode-tag	byte-offset	width	active	hits	waves
+fma-rne-mixed	4	0	96	64	64	32	11
+fmac-rtz-mixed	4	1	96	64	64	32	11
+packed-rne-split	4	2	64	64	64	64	11
+packed-rne-split	4	3	64	64	64	0	11
+packed-rtz-split	4	2	64	64	64	0	11
+packed-rtz-split	4	3	64	64	64	64	11
+packed-rne-partial	4	2	96	64	9	5	11
+packed-rne-partial	4	3	96	64	9	4	11
+fma-rtz-subnormal-bound	4	0	96	64	64	32	11
+fma-rtz-half-scale	4	0	96	64	64	32	11
+fma-rne-subnormal-bound	4	0	96	64	64	32	11
+fma-rne-outside	4	0	96	64	64	0	11
