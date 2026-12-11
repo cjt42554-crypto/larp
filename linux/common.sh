@@ -358,6 +358,47 @@ larp_find_fsr4_proton() {
   return 1
 }
 
+# Does a `larp run` command line already set the stream budget? Clap takes the
+# flag in both forms: `--stream-budget 3000` and `--stream-budget=3000`, and it
+# rejects the flag twice, so the launcher's own budget has to step aside for
+# either one.
+larp_has_stream_budget() {
+  local arg
+  for arg in "$@"; do
+    case "$arg" in
+      --stream-budget | --stream-budget=*) return 0 ;;
+    esac
+  done
+  return 1
+}
+
+# A key from the package's options.ini: `key = value` lines, `;` or `#` starts a
+# comment, keys in any case, and a key named twice takes its last value: the
+# rules bin/launch.ps1 reads the file by for the Windows launchers. The file has
+# no sections, and launch.ps1 refuses one, so a key under a `[section]` header
+# (one pasted from a settings export's `[menu]`, say) is not this file's key and
+# is skipped. Prints nothing when the file or the key is not there; spaces
+# around the `=` are not part of the value.
+larp_options_ini() {
+  local repo_root="$1" key="${2,,}" line value="" found="" in_section=""
+  [[ -f "$repo_root/options.ini" ]] || return 0
+  while IFS= read -r line || [[ -n "$line" ]]; do
+    line="${line%%[;#]*}"
+    line="${line//[[:space:]]/}"
+    if [[ "$line" == "["*"]" ]]; then
+      in_section=1
+      continue
+    fi
+    [[ -z "$in_section" ]] || continue
+    if [[ "${line,,}" == "$key="* ]]; then
+      value="${line#*=}"
+      found=1
+    fi
+  done < "$repo_root/options.ini"
+  [[ -z "$found" ]] || printf '%s\n' "$value"
+
+}
+
 larp_find_proton() {
   if [[ -n "${PROTONPATH:-}" ]]; then
     if [[ -f "$PROTONPATH/proton" ]]; then
