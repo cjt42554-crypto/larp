@@ -1,0 +1,35 @@
+{
+  "first_acp_commands": {
+    "2": 1
+  },
+  "first_xapu_decoded_packets": {
+    "1": 1
+  },
+  "lines": 752,
+  "markers": {
+    "flowgraph_acknowledged": 0,
+    "no_audio_output": 1,
+    "shape_context_allocation": 0,
+    "spatial_fallback_recovery": 0,
+    "spatial_init_failed": 0,
+    "suspended_when_window_closed": 1,
+    "xapu_command_refused": 0,
+    "xapu_converter_command": 0,
+    "xapu_converter_connected": 0,
+    "xapu_decoder_connected": 1,
+    "xma_frame_failed": 0,
+    "xma_thread": 0,
+    "xma_thread_failed": 0
+  },
+  "no_audio_output_ms_after_window_closed": [
+    35.402
+  ],
+  "series_profiles": [
+    "S"
+  ],
+  "sha256": "daf94e4e2ef311ae0ac9bd968c45c6985289edae1c53abb4efb40b38635920bb",
+  "spatial_success_force_stereo": {
+    "Some(0)": 23
+  },
+  "spatial_successes": 23
+}

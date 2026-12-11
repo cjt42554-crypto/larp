@@ -1,0 +1,6 @@
+role=console mix_channels=2 mix_rate=48000 container_bits=32 mix_speaker_mask=0x00000003
+role=console query=GetNativeStaticObjectTypeMask hr=0x80004001
+role=console spatial_max_dynamic_objects=0
+role=multimedia mix_channels=2 mix_rate=48000 container_bits=32 mix_speaker_mask=0x00000003
+role=multimedia query=GetNativeStaticObjectTypeMask hr=0x80004001
+role=multimedia spatial_max_dynamic_objects=0

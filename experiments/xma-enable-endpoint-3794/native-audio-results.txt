@@ -1,0 +1,20 @@
+f2d29fea single
+ACP control: registration left 1024 ring bytes untouched, first INFO markers=[2, 5]
+ACP control: enabled worker wrote all 1024 ring bytes
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 25 filtered out; finished in 0.00s
+f2d29fea batch
+ACP control: registration left 1024 ring bytes untouched, first INFO markers=[2, 6]
+ACP control: enabled worker wrote all 1024 ring bytes
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 25 filtered out; finished in 0.00s
+f2d29fea upstream audio suite
+test result: ok. 24 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+e04f8f0a single
+ACP control: registration left 1024 ring bytes untouched, first INFO markers=[2, 5]
+ACP control: enabled worker wrote all 1024 ring bytes
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 28 filtered out; finished in 0.00s
+e04f8f0a batch
+ACP control: registration left 1024 ring bytes untouched, first INFO markers=[2, 6]
+ACP control: enabled worker wrote all 1024 ring bytes
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 28 filtered out; finished in 0.00s
+e04f8f0a upstream audio suite
+test result: ok. 27 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
