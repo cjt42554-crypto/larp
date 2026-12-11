@@ -2155,15 +2155,20 @@ mod gpu {
             0x8000_0000, // -0.0
             0x0000_0001, // smallest f32 subnormal
             0x3300_0000, // 2^-25 (halfway to smallest f16 subnormal -> 0 RTNE, 0 RTZ)
+            0x337F_FFFF, // just below 2^-24 -> 1 RTNE, 0 RTZ
+            0xB37F_FFFF, // negative counterpart -> 0x8001 RTNE, 0x8000 RTZ
             0x3380_0000, // 2^-24 (smallest f16 subnormal -> 1)
             0x33C0_0000, // 1.5 * 2^-24 (tie -> 2 RTNE, 1 RTZ)
             0x3400_0000, // 2^-23 (-> 2)
-            0x387F_E000, // largest f16 subnormal (0x03FF)
+            0x387F_C000, // largest f16 subnormal (0x03FF)
+            0x387F_E000, // halfway to the smallest f16 normal -> 0x0400 RTNE, 0x03FF RTZ
+            0x387F_FFFF, // immediately below the positive normal threshold
+            0xB87F_FFFF, // immediately below the same magnitude threshold with negative sign
             0x3880_0000, // smallest f16 normal (2^-14 -> 0x0400)
             0x3F80_0000, // +1.0
             0xBF80_0000, // -1.0
-            0x3F80_1000, // 1.0 + 2^-12 (tie to even -> 0x3C00 RTNE, 0x3C00 RTZ)
-            0x3F80_3000, // 1.0 + 3*2^-12 (tie to odd -> 0x3C02 RTNE, 0x3C01 RTZ)
+            0x3F80_1000, // 1.0 + 2^-11 (tie -> 0x3C00 RTNE, 0x3C00 RTZ)
+            0x3F80_3000, // 1.0 + 3*2^-11 (tie -> 0x3C02 RTNE, 0x3C01 RTZ)
             0x3EAA_AAAB, // 1/3
             0x477F_E000, // 65504.0 (max finite f16 -> 0x7BFF)
             0x477F_EF00, // 65519.0 (< 65520 -> 0x7BFF RTNE, 0x7BFF RTZ)

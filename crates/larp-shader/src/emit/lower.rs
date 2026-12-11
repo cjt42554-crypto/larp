@@ -7596,22 +7596,29 @@ impl<'a> Lower<'a> {
         let infinity = k(self, 0x7F80_0000);
         let is_inf = self.s.m.cmp(c, pred::EQ, a, infinity);
         let normal = self.s.m.select(c, is_inf, inf, normal);
-        // Denormal halves: the mantissa shifted into units of 2^-24.
-        let k23 = k(self, 23);
-        let e = self.s.m.bin(c, Bin::LShr, a, k23);
-        let k126 = k(self, 126);
-        let s = self.s.m.bin(c, Bin::Sub, k126, e);
-        let far = self.s.m.cmp(c, pred::IUGT, s, k31);
-        let s = self.s.m.select(c, far, k31, s);
-        let (frac, hidden, zero) = (k(self, 0x7F_FFFF), k(self, 0x80_0000), k(self, 0));
-        let mant = self.s.m.bin(c, Bin::And, a, frac);
-        let mant = self.s.m.bin(c, Bin::Or, mant, hidden);
-        let f32_denormal = self.s.m.cmp(c, pred::EQ, e, zero);
-        let mant = self.s.m.select(c, f32_denormal, zero, mant);
-        let q = self.s.m.bin(c, Bin::LShr, mant, s);
         let den = if rtz {
-            q
+            // Each subnormal half mantissa counts units of 2^-24. Scale by an
+            // exact power of two, then truncate. Bound the input first: even
+            // lanes handled by the normal/NaN select get a valid fptoui.
+            let min_normal = k(self, 0x3880_0000);
+            let capped = self.s.op(c, "binary.i32", Attr::ReadNone, self.s.t.i32, 40, &[a, min_normal]);
+            let magnitude = self.as_float(capped);
+            let scale = self.s.m.f32(0x4B80_0000); // 2^24
+            let units = self.s.m.bin(c, Bin::Mul, magnitude, scale);
+            self.s.m.cast(c, Cast::FpToUi, units, self.s.t.i32)
         } else {
+            let k23 = k(self, 23);
+            let e = self.s.m.bin(c, Bin::LShr, a, k23);
+            let k126 = k(self, 126);
+            let s = self.s.m.bin(c, Bin::Sub, k126, e);
+            let far = self.s.m.cmp(c, pred::IUGT, s, k31);
+            let s = self.s.m.select(c, far, k31, s);
+            let (frac, hidden, zero) = (k(self, 0x7F_FFFF), k(self, 0x80_0000), k(self, 0));
+            let mant = self.s.m.bin(c, Bin::And, a, frac);
+            let mant = self.s.m.bin(c, Bin::Or, mant, hidden);
+            let f32_denormal = self.s.m.cmp(c, pred::EQ, e, zero);
+            let mant = self.s.m.select(c, f32_denormal, zero, mant);
+            let q = self.s.m.bin(c, Bin::LShr, mant, s);
             let one = k(self, 1);
             let s1 = self.s.m.bin(c, Bin::Sub, s, one);
             let half = self.s.m.bin(c, Bin::LShr, mant, s1);
