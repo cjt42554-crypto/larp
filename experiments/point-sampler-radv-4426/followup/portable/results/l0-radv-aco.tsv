@@ -1,0 +1,3 @@
+role	spirv_sha256	sgprs	vgprs	spilled_sgprs	spilled_vgprs	bytes	scratch_bytes	subgroups_per_simd	instructions
+main	ca7502ce6dda922726b04ae05a256ea158142b3cb0b0fbeab6e526a38cb4979e	108	16	0	0	328	0	16	66
+corrected	36b179f965697029679f3ec2963024809c67150807eb8caecba50d042dea15a0	108	16	0	0	592	0	16	122

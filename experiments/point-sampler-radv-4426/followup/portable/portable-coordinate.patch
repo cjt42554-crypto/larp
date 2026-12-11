@@ -1,0 +1,100 @@
+diff --git a/crates/larp-shader/src/emit/lower.rs b/crates/larp-shader/src/emit/lower.rs
+--- a/crates/larp-shader/src/emit/lower.rs
++++ b/crates/larp-shader/src/emit/lower.rs
+@@ -7763,0 +7764,61 @@
++    /// Use the center of the n.8 point-sampling cell within D3D's reduced
++    /// coordinate range. Keep the original adjustment outside that range.
++    fn rounded_point_coordinate(&mut self, coord: V, dimension: V) -> V {
++        let c = self.cur;
++        let f32t = self.s.t.f32;
++        let i32t = self.s.t.i32;
++        let step = self.s.m.f32((1.0f32 / 512.0).to_bits());
++        let size = self.s.m.cast(c, Cast::UiToFp, dimension, f32t);
++        let bias = self.s.m.bin(c, Bin::SDiv, step, size);
++        let fallback = self.s.m.bin(c, Bin::Add, coord, bias);
++
++        let bits = self.as_int(coord);
++        let abs_mask = self.s.m.i32(0x7FFF_FFFF);
++        let limit = self.s.m.i32(10.0f32.to_bits());
++        let abs = self.s.m.bin(c, Bin::And, bits, abs_mask);
++        let coord_in_range = self.s.m.cmp(c, pred::IULE, abs, limit);
++        let one = self.s.m.i32(1);
++        let max_index = self.s.m.i32(16383);
++        let last = self.s.m.bin(c, Bin::Sub, dimension, one);
++        let size_in_range = self.s.m.cmp(c, pred::IULE, last, max_index);
++        let in_range = self.s.m.bin(c, Bin::And, coord_in_range, size_in_range);
++
++        let hidden_bit = self.s.m.i32(0x80_0000);
++        let mant_mask = self.s.m.i32(0x7F_FFFF);
++        let fraction = self.s.m.bin(c, Bin::And, bits, mant_mask);
++        let mantissa = self.s.m.bin(c, Bin::Or, fraction, hidden_bit);
++        let k31 = self.s.m.i32(31);
++        let sign = self.s.m.bin(c, Bin::AShr, bits, k31);
++        let mantissa = self.s.m.bin(c, Bin::Xor, mantissa, sign);
++        let mantissa = self.s.m.bin(c, Bin::Sub, mantissa, sign);
++
++        // floor(M * n / 2^11) with two products that fit in a signed dword.
++        // At |u| <= 10 an f32's remaining shift for 512*u*n is nonnegative.
++        let k11 = self.s.m.i32(11);
++        let low_mask = self.s.m.i32(0x7FF);
++        let upper = self.s.m.bin(c, Bin::AShr, mantissa, k11);
++        let lower = self.s.m.bin(c, Bin::And, mantissa, low_mask);
++        let upper = self.s.m.bin(c, Bin::Mul, upper, dimension);
++        let lower = self.s.m.bin(c, Bin::Mul, lower, dimension);
++        let lower = self.s.m.bin(c, Bin::LShr, lower, k11);
++        let scaled = self.s.m.bin(c, Bin::Add, upper, lower);
++        let k23 = self.s.m.i32(23);
++        let exp = self.s.m.bin(c, Bin::LShr, abs, k23);
++        let k130 = self.s.m.i32(130);
++        let shift = self.s.m.bin(c, Bin::Sub, k130, exp);
++        let shift = self.s.op(c, "binary.i32", Attr::ReadNone, i32t, 40, &[shift, k31]);
++        let fixed = self.s.m.bin(c, Bin::AShr, scaled, shift);
++
++        // Every cutoff between integer texels is one half-grid step below
++        // the integer, with a tie selecting the even fixed-point boundary.
++        // A subnormal or zero gives -1 or 0 in "fixed" and selects cell 0.
++        let incremented = self.s.m.bin(c, Bin::Add, fixed, one);
++        let k9 = self.s.m.i32(9);
++        let cell = self.s.m.bin(c, Bin::AShr, incremented, k9);
++        let cell = self.s.m.cast(c, Cast::SiToFp, cell, f32t);
++        let half = self.s.m.f32(0.5f32.to_bits());
++        let center = self.s.m.bin(c, Bin::Add, cell, half);
++        let center = self.s.m.bin(c, Bin::SDiv, center, size);
++        self.s.m.select(c, in_range, center, fallback)
++    }
++
+@@ -16540,9 +16601,7 @@
+-            // For the programs `by_hash::ROUNDED_POINT_SAMPLES` names (each entry says which of its
+-            // samples read at edges and what the texel before breaks), the coordinates move up by
+-            // 1/512 of a texel of the level the host reads, half that grid step. That moves only
+-            // coordinates within 1/512 of a texel below an edge, which a rounding grid of 1/256 or
+-            // coarser sends to the texel after it; a coordinate further below reads what it read
+-            // before. Every other program truncates as the host does: the grid of the console's own
+-            // part is not measured. Unnormalised coordinates, implicit levels, cubes, gathers,
+-            // samplers with a linear mip filter, and samplers from the heap or chosen by control
+-            // flow are left alone.
++            // For the programs `by_hash::ROUNDED_POINT_SAMPLES` names, choose the n.8 cell
++            // from the raw coordinate before passing that cell's center to the host sampler.
++            // Getting between adjacent host boundaries avoids quantizing this coordinate twice.
++            // The host still applies its sampler addressing mode, offset and named level.
++            // The grid of the console's own part is not measured. Unnormalised coordinates,
++            // implicit levels, cubes, gathers, linear mip filters and non-immediate samplers
++            // retain the standard translation.
+@@ -16557 +16616 @@
+-                let (i32t, f32t) = (self.s.t.i32, self.s.t.f32);
++                let i32t = self.s.t.i32;
+@@ -16595 +16653,0 @@
+-                let step = self.s.m.f32((1.0f32 / 512.0).to_bits());
+@@ -16598,3 +16656 @@
+-                    let n = self.s.m.cast(c, Cast::UiToFp, n, f32t);
+-                    let by = self.s.m.bin(c, Bin::SDiv, step, n);
+-                    *slot = self.s.m.bin(c, Bin::Add, *slot, by);
++                    *slot = self.rounded_point_coordinate(*slot, n);
+@@ -19125,2 +19181,2 @@
+-    /// An `image_sample_lz` (2D) through an immediate sampler is lowered with one division per
+-    /// spatial coordinate (the move toward the texel after an edge) only in a program
++    /// An `image_sample_lz` (2D) through an immediate sampler emits coordinate quantization
++    /// and the legacy out-of-range fallback only in a program
+@@ -19153 +19209 @@
+-        assert_eq!(divisions(true, clamp, 0), 2);
++        assert_eq!(divisions(true, clamp, 0), 4);

@@ -1,0 +1,9 @@
+adapter	variant	taps	sample_level_calls	get_dimensions_calls	raw_buffer_stores	dxv	binding_metadata_sha256
+radeon	biased	1	1	2	1	PASS	df99ceb2b89ec8f4e7bce10aac9c1a154925f61ea6a9c59fe43dbbee223098f6
+radeon	biased	4	4	2	1	PASS	df99ceb2b89ec8f4e7bce10aac9c1a154925f61ea6a9c59fe43dbbee223098f6
+radeon	center	1	1	2	1	PASS	df99ceb2b89ec8f4e7bce10aac9c1a154925f61ea6a9c59fe43dbbee223098f6
+radeon	center	4	4	2	1	PASS	df99ceb2b89ec8f4e7bce10aac9c1a154925f61ea6a9c59fe43dbbee223098f6
+nvidia	biased	1	1	2	1	PASS	df99ceb2b89ec8f4e7bce10aac9c1a154925f61ea6a9c59fe43dbbee223098f6
+nvidia	biased	4	4	2	1	PASS	df99ceb2b89ec8f4e7bce10aac9c1a154925f61ea6a9c59fe43dbbee223098f6
+nvidia	center	1	1	2	1	PASS	df99ceb2b89ec8f4e7bce10aac9c1a154925f61ea6a9c59fe43dbbee223098f6
+nvidia	center	4	4	2	1	PASS	df99ceb2b89ec8f4e7bce10aac9c1a154925f61ea6a9c59fe43dbbee223098f6

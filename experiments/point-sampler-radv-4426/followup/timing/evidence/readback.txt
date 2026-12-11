@@ -1,0 +1,78 @@
+radeon-precheck
+adapter=1002:13c0 flags=0x0 guest_wave=64 available_waves=32..=64
+readback width=80 height=48 taps=1 groups=4096 words_per_variant=262144 hash=b34895da41822325
+readback width=80 height=48 taps=1 groups=256 words_per_variant=16384 hash=1dbb336d21982325
+readback width=96 height=56 taps=1 groups=4096 words_per_variant=262144 hash=b34895da41822325
+readback width=96 height=56 taps=1 groups=256 words_per_variant=16384 hash=1dbb336d21982325
+readback width=80 height=48 taps=4 groups=4096 words_per_variant=524288 hash=b340819455222325
+readback width=80 height=48 taps=4 groups=256 words_per_variant=32768 hash=f3187fb9f0d22325
+readback width=96 height=56 taps=4 groups=4096 words_per_variant=524288 hash=b340819455222325
+readback width=96 height=56 taps=4 groups=256 words_per_variant=32768 hash=f3187fb9f0d22325
+
+nvidia-precheck
+adapter=10de:2d59 flags=0x0 guest_wave=32 available_waves=32..=32
+readback width=80 height=48 taps=1 groups=4096 words_per_variant=262144 hash=b34895da41822325
+readback width=80 height=48 taps=1 groups=256 words_per_variant=16384 hash=1dbb336d21982325
+readback width=96 height=56 taps=1 groups=4096 words_per_variant=262144 hash=b34895da41822325
+readback width=96 height=56 taps=1 groups=256 words_per_variant=16384 hash=1dbb336d21982325
+readback width=80 height=48 taps=4 groups=4096 words_per_variant=524288 hash=b340819455222325
+readback width=80 height=48 taps=4 groups=256 words_per_variant=32768 hash=f3187fb9f0d22325
+readback width=96 height=56 taps=4 groups=4096 words_per_variant=524288 hash=b340819455222325
+readback width=96 height=56 taps=4 groups=256 words_per_variant=32768 hash=f3187fb9f0d22325
+
+radeon-timing
+adapter=1002:13c0 flags=0x0 guest_wave=64 available_waves=32..=64
+readback width=80 height=48 taps=1 groups=4096 words_per_variant=262144 hash=b34895da41822325
+readback width=80 height=48 taps=1 groups=256 words_per_variant=16384 hash=1dbb336d21982325
+readback width=96 height=56 taps=1 groups=4096 words_per_variant=262144 hash=b34895da41822325
+readback width=96 height=56 taps=1 groups=256 words_per_variant=16384 hash=1dbb336d21982325
+readback width=80 height=48 taps=4 groups=4096 words_per_variant=524288 hash=b340819455222325
+readback width=80 height=48 taps=4 groups=256 words_per_variant=32768 hash=f3187fb9f0d22325
+readback width=96 height=56 taps=4 groups=4096 words_per_variant=524288 hash=b340819455222325
+readback width=96 height=56 taps=4 groups=256 words_per_variant=32768 hash=f3187fb9f0d22325
+readback width=80 height=48 taps=1 groups=4096 words_per_variant=262144 hash=b34895da41822325
+readback width=80 height=48 taps=1 groups=256 words_per_variant=16384 hash=1dbb336d21982325
+readback width=96 height=56 taps=1 groups=4096 words_per_variant=262144 hash=b34895da41822325
+readback width=96 height=56 taps=1 groups=256 words_per_variant=16384 hash=1dbb336d21982325
+readback width=80 height=48 taps=4 groups=4096 words_per_variant=524288 hash=b340819455222325
+readback width=80 height=48 taps=4 groups=256 words_per_variant=32768 hash=f3187fb9f0d22325
+readback width=96 height=56 taps=4 groups=4096 words_per_variant=524288 hash=b340819455222325
+readback width=96 height=56 taps=4 groups=256 words_per_variant=32768 hash=f3187fb9f0d22325
+
+nvidia-timing
+adapter=10de:2d59 flags=0x0 guest_wave=32 available_waves=32..=32
+readback width=80 height=48 taps=1 groups=4096 words_per_variant=262144 hash=b34895da41822325
+readback width=80 height=48 taps=1 groups=256 words_per_variant=16384 hash=1dbb336d21982325
+readback width=96 height=56 taps=1 groups=4096 words_per_variant=262144 hash=b34895da41822325
+readback width=96 height=56 taps=1 groups=256 words_per_variant=16384 hash=1dbb336d21982325
+readback width=80 height=48 taps=4 groups=4096 words_per_variant=524288 hash=b340819455222325
+readback width=80 height=48 taps=4 groups=256 words_per_variant=32768 hash=f3187fb9f0d22325
+readback width=96 height=56 taps=4 groups=4096 words_per_variant=524288 hash=b340819455222325
+readback width=96 height=56 taps=4 groups=256 words_per_variant=32768 hash=f3187fb9f0d22325
+readback width=80 height=48 taps=1 groups=4096 words_per_variant=262144 hash=b34895da41822325
+readback width=80 height=48 taps=1 groups=256 words_per_variant=16384 hash=1dbb336d21982325
+readback width=96 height=56 taps=1 groups=4096 words_per_variant=262144 hash=b34895da41822325
+readback width=96 height=56 taps=1 groups=256 words_per_variant=16384 hash=1dbb336d21982325
+readback width=80 height=48 taps=4 groups=4096 words_per_variant=524288 hash=b340819455222325
+readback width=80 height=48 taps=4 groups=256 words_per_variant=32768 hash=f3187fb9f0d22325
+readback width=96 height=56 taps=4 groups=4096 words_per_variant=524288 hash=b340819455222325
+readback width=96 height=56 taps=4 groups=256 words_per_variant=32768 hash=f3187fb9f0d22325
+
+nvidia-first-timing
+adapter=10de:2d59 flags=0x0 guest_wave=32 available_waves=32..=32
+readback width=80 height=48 taps=1 groups=4096 words_per_variant=262144 hash=b34895da41822325
+readback width=80 height=48 taps=1 groups=256 words_per_variant=16384 hash=1dbb336d21982325
+readback width=96 height=56 taps=1 groups=4096 words_per_variant=262144 hash=b34895da41822325
+readback width=96 height=56 taps=1 groups=256 words_per_variant=16384 hash=1dbb336d21982325
+readback width=80 height=48 taps=4 groups=4096 words_per_variant=524288 hash=b340819455222325
+readback width=80 height=48 taps=4 groups=256 words_per_variant=32768 hash=f3187fb9f0d22325
+readback width=96 height=56 taps=4 groups=4096 words_per_variant=524288 hash=b340819455222325
+readback width=96 height=56 taps=4 groups=256 words_per_variant=32768 hash=f3187fb9f0d22325
+readback width=80 height=48 taps=1 groups=4096 words_per_variant=262144 hash=b34895da41822325
+readback width=80 height=48 taps=1 groups=256 words_per_variant=16384 hash=1dbb336d21982325
+readback width=96 height=56 taps=1 groups=4096 words_per_variant=262144 hash=b34895da41822325
+readback width=96 height=56 taps=1 groups=256 words_per_variant=16384 hash=1dbb336d21982325
+readback width=80 height=48 taps=4 groups=4096 words_per_variant=524288 hash=b340819455222325
+readback width=80 height=48 taps=4 groups=256 words_per_variant=32768 hash=f3187fb9f0d22325
+readback width=96 height=56 taps=4 groups=4096 words_per_variant=524288 hash=b340819455222325
+readback width=96 height=56 taps=4 groups=256 words_per_variant=32768 hash=f3187fb9f0d22325
