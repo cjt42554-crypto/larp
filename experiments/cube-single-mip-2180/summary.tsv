@@ -1,0 +1,9 @@
+gpu	scope	sample_requests	unchanged	changed	base_matches_dxc	pr_matches_dxc
+radeon	single-mip-resource	6	6	0	6	6
+radeon	single-mip-subview	18	18	0	18	18
+radeon	multi-mip-view	12	4	8	12	4
+radeon	all	36	28	8	36	28
+nvidia	single-mip-resource	6	6	0	6	6
+nvidia	single-mip-subview	18	18	0	18	18
+nvidia	multi-mip-view	12	4	8	12	4
+nvidia	all	36	28	8	36	28
