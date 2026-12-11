@@ -1,0 +1,1 @@
+dxgi=1002:13c0 flags=0 driver_id=3 version=0x6802004 name=radv info=Mesa 26.2.4-1ubuntu1~26.04.1

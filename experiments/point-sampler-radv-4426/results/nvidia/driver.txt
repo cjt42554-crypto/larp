@@ -1,0 +1,1 @@
+dxgi=10de:2d59 flags=0 driver_id=4 version=0x9b124100 name=NVIDIA info=620.73.04
