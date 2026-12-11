@@ -1,0 +1,7 @@
+role	rustc	compiler_host	target	llvm	test_executable_sha256
+main	1.100.1 (20ddd0171 2026-11-25)	x86_64-unknown-linux-gnu	x86_64-pc-windows-gnu	23.1.5	9387db5019d082891acd839c1f935cea0ecf7da9d34c738cacec0aac5fa81a0c
+warp	1.100.1 (20ddd0171 2026-11-25)	x86_64-unknown-linux-gnu	x86_64-pc-windows-gnu	23.1.5	8ef2cd94e7f0b38b3da29312c9a28e139264b41f1a1626f14c640f564633a1cf
+ray	1.100.1 (20ddd0171 2026-11-25)	x86_64-unknown-linux-gnu	x86_64-pc-windows-gnu	23.1.5	a7cc6c8d35cabfbfa573e92e235418d7d8963aa44854cb947488817f9d37f08a
+combined	1.100.1 (20ddd0171 2026-11-25)	x86_64-unknown-linux-gnu	x86_64-pc-windows-gnu	23.1.5	0fcb3f98b56a61aea98041392433ad53183cbc3a40279c698711f77706b16e8d
+matrix-main	1.100.1 (20ddd0171 2026-11-25)	x86_64-unknown-linux-gnu	x86_64-pc-windows-gnu	23.1.5	208063eba50ef320eccc73a293442ed1e608eed22959b4e6557f1a80365a9730
+matrix-combined	1.100.1 (20ddd0171 2026-11-25)	x86_64-unknown-linux-gnu	x86_64-pc-windows-gnu	23.1.5	aa7ca5cb0d9d06613e091756f551bb0eebbc22893bee88bdd9be684905255097
