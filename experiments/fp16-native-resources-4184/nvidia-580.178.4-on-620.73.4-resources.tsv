@@ -1,0 +1,5 @@
+shape	variant	pipeline	host_wave_width	register_count	native_binary_size	shared_memory_size	stack_size_raw	local_memory_size_raw
+dependent	base	0d105ca6895b97ee	32	28	45440	0	0	68719476736
+dependent	candidate	a7efe18ad169f281	32	24	57728	0	0	68719476736
+independent	base	1e5a60948ec2c733	32	42	45440	0	0	68719476736
+independent	candidate	96535b5e8939ebf9	32	37	57728	0	0	68719476736

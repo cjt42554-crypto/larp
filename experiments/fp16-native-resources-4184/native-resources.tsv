@@ -1,0 +1,5 @@
+shape	variant	wave_width	sgprs	vgprs	spilled_sgprs	spilled_vgprs	lds_bytes_per_workgroup	scratch_bytes_per_wave	native_code_bytes	radv_wave32_equivalent_slots_per_simd	instructions	branches	aco_code_and_constants_crc32	isa_exec_masks	isa_exec_restores	static_wave64_per_simd
+dependent	base	64	108	32	0	0	0	0	15616	32	3043	0	1557293449	0	0	16
+dependent	candidate	64	108	24	0	0	0	0	23488	32	3734	0	3957122506	64	64	16
+independent	base	64	108	32	0	0	0	0	15612	32	3042	0	794616986	0	0	16
+independent	candidate	64	108	24	0	0	0	0	23488	32	3734	0	525056456	64	64	16

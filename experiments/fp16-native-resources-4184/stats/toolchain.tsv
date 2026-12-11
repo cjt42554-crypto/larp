@@ -1,0 +1,13 @@
+Component	Value
+Physical Radeon	1002:13c0, RADV 26.2.4 / ACO, Mesa package 26.2.4-1ubuntu1~26.04.1
+Physical NVIDIA	10de:2d59, RTX 5060 Laptop, 580.178.4, Vulkan 1.4.312 on replay
+Wine runtime	GE-Proton11-16
+VKD3D-Proton	020fc9441762f67+
+Fossilize	556da9ff7d7616704dda515756219ab1dab693ec
+d3d12.dll SHA-256	cf4b75fcfe44ecae406278fb4e2812f3d0af2b72dfc9c021c119db3518dded26
+d3d12core.dll SHA-256	0a47f0925949d40e7eeda9be906af4186dd73fdf8fee3f8a0852e5b2311277c9
+dxgi.dll SHA-256	e106c0fde6bffc5ec659d11464cf0888ae1c86cfb765e1c3c61ffffd1954d291
+libvulkan_radeon.so SHA-256	03ba104611f1eef6f6de94e49fac00dc90711d40f937e7272e78f1328ee53e47
+libGLX_nvidia.so.580.178.04 SHA-256	4d3090cb334b8ddbfb4a65607539da23665183520081ff4951975c645d7b1aa2
+libnvidia-glvkspirv.so.580.178.04 SHA-256	0292f69505f267a7ac839e88852b32a607ba4834c25a40f6574c88fa2c52df65
+larp_shader-cad1ec3a4675d981.exe SHA-256	b04d64720e48133341897c11f2b679210c9fd1038fc559aebaf8efec8d6917e2

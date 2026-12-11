@@ -1,0 +1,11 @@
+Component	Value
+Radeon recheck	1002:13c0 with RADV 26.2.4 and ACO
+NVIDIA recheck	10de:2d59 with NVIDIA 620.73.4 and Vulkan 1.4.357
+Historical NVIDIA capture and replay	10de:2d59 with NVIDIA 580.178.4 and Vulkan 1.4.312
+Wine runtime	GE-Proton11-16
+VKD3D-Proton	020fc9441762f67+
+Fossilize	556da9ff7d7616704dda515756219ab1dab693ec
+Rebuilt PSO compiler executable SHA-256	f0e05c0f80dea965a08bd922f8df3322f8ddbb852cd0373f645993765416100e
+libvulkan_radeon.so SHA-256	03ba104611f1eef6f6de94e49fac00dc90711d40f937e7272e78f1328ee53e47
+libGLX_nvidia.so.620.73.04 SHA-256	3693fb1f6c198fa083dd905dcac8df8720db657721a808dc755f648151287017
+libnvidia-glvkspirv.so.620.73.04 SHA-256	fc9c02b39566825e095f2bf75f469d7523ee8da4e7949b9eb8572abe369bfa05

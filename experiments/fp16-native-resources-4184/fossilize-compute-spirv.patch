@@ -1,0 +1,18 @@
+diff --git a/cli/fossilize_disasm.cpp b/cli/fossilize_disasm.cpp
+index c6762cd..5600baf 100644
+--- a/cli/fossilize_disasm.cpp
++++ b/cli/fossilize_disasm.cpp
+@@ -901,0 +902 @@ static void print_help()
++	     "\t[--dump-compute-spirv]\n"
+@@ -1009,0 +1011 @@ int main(int argc, char *argv[])
++	bool dump_compute_spirv = false;
+@@ -1025,0 +1028 @@ int main(int argc, char *argv[])
++	cbs.add("--dump-compute-spirv", [&](CLIParser &) { dump_compute_spirv = true; });
+@@ -1305,0 +1309,7 @@ int main(int argc, char *argv[])
++			if (dump_compute_spirv &&
++			    !write_buffer_to_file((path + ".spv").c_str(), module_info->pCode, module_info->codeSize))
++			{
++				LOGE("Failed to write the compute shader module: %s\n", path.c_str());
++				return EXIT_FAILURE;
++			}
++

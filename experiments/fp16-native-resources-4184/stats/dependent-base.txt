@@ -1,0 +1,39 @@
+name: 924601945905491c.dxil
+workgroup_size: 64, 1, 1
+api_subgroup_size: 64
+min_subgroup_size: 64
+max_subgroup_size: 64
+*** SHADER STATS ***
+Driver pipeline hash: 288247037352908532
+SGPRs: 108
+VGPRs: 32
+Spilled SGPRs: 0
+Spilled VGPRs: 0
+Code size: 15616
+LDS size: 0
+Scratch size: 0
+Subgroups per SIMD: 32
+Combined inputs: 0
+Combined outputs: 0
+Hash: 1557293449
+Instructions: 3043
+Copies: 18
+Branches: 0
+Latency: 11399
+Inverse Throughput: 5876
+VMEM Clause: 1
+SMEM Clause: 2
+Pre-Sched SGPRs: 22
+Pre-Sched VGPRs: 13
+VALU: 2938
+SALU: 94
+VMEM: 4
+SMEM: 3
+VOPD: 0
+********************
+ISA SHA-256: ce495573ea0c33c95207d93155ad6e82af2877364d16bf98071b22adae4eb9e8
+ISA instructions: 3043
+ISA branches: 0
+ISA EXEC mask writes: 0
+ISA EXEC restores: 0
+PSO_READY 25640 DXIL bytes
