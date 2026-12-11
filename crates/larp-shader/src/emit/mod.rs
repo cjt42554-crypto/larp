@@ -132,6 +132,9 @@ pub use shader::{
 };
 pub use shader::{LOOP_REPORT_ENTRIES, loop_report_read, loop_report_slot};
 
+#[cfg(feature = "diagnostics")]
+pub mod fp16_wave_probe;
+
 /// The loop limit without an override: 2^20.
 pub const DEFAULT_LOOP_LIMIT: u32 = lower::LOOP_LIMIT;
 

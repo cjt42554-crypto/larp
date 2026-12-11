@@ -585,6 +585,9 @@ pub(crate) struct HostPipeline {
     /// What the card's time spent in it goes under (`crate::cardzones::pipeline`): made at its
     /// first mark and kept for the run.
     pub(crate) card_name: std::sync::OnceLock<&'static str>,
+    /// The extra root UAV of a dedicated FP16 diagnostic PSO.
+    #[cfg(feature = "diagnostics")]
+    pub(crate) fp16_capture_param: Option<u32>,
 }
 
 /// How [`with_rect_fallback`] ended.
@@ -644,6 +647,21 @@ impl HostPipeline {
     /// state `g`, or for one compute shader. With `quad`, the quad mask
     /// variant of the graphics one (`super::quad_pipeline`).
     pub(crate) fn new(shaders: &[Arc<Shader>], g: Option<&GraphicsState>, quad: bool) -> Option<HostPipeline> {
+        Self::build(shaders, g, quad, #[cfg(feature = "diagnostics")] false)
+    }
+
+    #[cfg(feature = "diagnostics")]
+    pub(crate) fn fp16_capture(&self) -> Result<HostPipeline, &'static str> {
+        let shader = self.stages.first().ok_or("missing compute stage")?.shader.fp16_capture_variant()?;
+        Self::build(&[shader], None, false, true).ok_or("diagnostic root signature or PSO refused")
+    }
+
+    fn build(
+        shaders: &[Arc<Shader>],
+        g: Option<&GraphicsState>,
+        quad: bool,
+        #[cfg(feature = "diagnostics")] fp16_capture: bool,
+    ) -> Option<HostPipeline> {
         let _zone = larp_tracy::zone!("host pipeline", "{shaders:?}");
         // For the report when the host device is removed: what this thread
         // has on disk from here on.
@@ -761,6 +779,10 @@ impl HostPipeline {
             ] {
                 for &slot in slots {
                     let uav = kind == D3D12_ROOT_PARAMETER_TYPE_UAV;
+                    #[cfg(feature = "diagnostics")]
+                    if fp16_capture && uav && slot == larp_shader::emit::fp16_wave_probe::SLOT {
+                        continue;
+                    }
                     // A one-view table: the title's root UAVs, a view of
                     // the buffer's host copy whose size bounds the shader's
                     // writes, and our table lists (`SLOT_TABLES`), which the
@@ -839,6 +861,22 @@ impl HostPipeline {
             }
             bound.push(stage);
         }
+        #[cfg(feature = "diagnostics")]
+        let fp16_capture_param = fp16_capture.then(|| {
+            let param = params.len() as u32;
+            params.push(D3D12_ROOT_PARAMETER1 {
+                ParameterType: D3D12_ROOT_PARAMETER_TYPE_UAV,
+                Anonymous: D3D12_ROOT_PARAMETER1_0 {
+                    Descriptor: D3D12_ROOT_DESCRIPTOR1 {
+                        ShaderRegister: u32::from(larp_shader::emit::fp16_wave_probe::SLOT),
+                        RegisterSpace: ROOT_CBV_SPACE,
+                        Flags: D3D12_ROOT_DESCRIPTOR_FLAG_DATA_VOLATILE,
+                    },
+                },
+                ShaderVisibility: D3D12_SHADER_VISIBILITY_ALL,
+            });
+            param
+        });
         if is_amd {
             note_root_cost(&params);
         }
@@ -880,7 +918,7 @@ impl HostPipeline {
             // Before the host compiles it: a crash in the driver's compiler
             // leaves this line without the "made" line after it.
             tracing::trace!(?shaders, "host pipeline: creating");
-            let made = super::blobs::pipeline(
+            let from_cache = || super::blobs::pipeline(
                 &name,
                 "compute",
                 // SAFETY: the description points at live data; the cached
@@ -889,6 +927,15 @@ impl HostPipeline {
                     host.device.CreateComputePipelineState(&*with_cached(&desc, cached, |d, c| d.CachedPSO = c))
                 },
             );
+            #[cfg(feature = "diagnostics")]
+            let made = if fp16_capture {
+                // SAFETY: the code and root signature outlive the call.
+                unsafe { host.device.CreateComputePipelineState(&desc) }
+            } else {
+                from_cache()
+            };
+            #[cfg(not(feature = "diagnostics"))]
+            let made = from_cache();
             let pso = match made {
                 Ok(pso) => pso,
                 Err(e) => {
@@ -914,6 +961,8 @@ impl HostPipeline {
                 sample_mask: u32::MAX,
                 quad_stage: false,
                 card_name: std::sync::OnceLock::new(),
+                #[cfg(feature = "diagnostics")]
+                fp16_capture_param,
             });
         }
         let Some(g) = g else {
@@ -971,6 +1020,8 @@ impl HostPipeline {
                 sample_mask: g.sample_mask,
                 quad_stage: quad_stage.is_some(),
                 card_name: std::sync::OnceLock::new(),
+                #[cfg(feature = "diagnostics")]
+                fp16_capture_param,
             });
         }
 
@@ -1097,6 +1148,8 @@ impl HostPipeline {
             sample_mask: g.sample_mask,
             quad_stage: quad_stage.is_some(),
             card_name: std::sync::OnceLock::new(),
+            #[cfg(feature = "diagnostics")]
+            fp16_capture_param,
             state: {
                 let (d, r, b) = (&g.depth, &g.rasterizer, &g.blend.RenderTarget[0]);
                 let face = |f: &D3D12_DEPTH_STENCILOP_DESC| {

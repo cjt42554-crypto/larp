@@ -42,7 +42,7 @@ larp-shader = { workspace = true, features = ["host"] }
 
 [features]
 # Debugging switches (frame capture, the host debug layer, per-draw data).
-diagnostics = []
+diagnostics = ["larp-shader/diagnostics"]
 # NVIDIA's Aftermath (`aftermath.rs`): off in every build unless asked for.
 aftermath = []
 

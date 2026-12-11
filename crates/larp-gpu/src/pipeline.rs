@@ -265,6 +265,46 @@ impl Shader {
         )
     }
 
+    /// A separate translation for the one-shot FP16 diagnostic. It bypasses
+    /// normal shader caches and cannot substitute for a replacement shader.
+    #[cfg(feature = "diagnostics")]
+    fn fp16_capture_variant(&self) -> Result<Arc<Shader>, &'static str> {
+        use larp_shader::emit::{fp16_wave_probe as probe, translate};
+        let baseline = self.translated().ok_or("no ordinary translation")?;
+        if baseline.replaced || baseline.host.root_uavs.contains(&probe::SLOT) {
+            return Err("ordinary translation replaced or uses diagnostic slot");
+        }
+        let host = probe::with_capture(|| translate(&self.container))
+            .map_err(|_| "diagnostic translation failed")?;
+        if !host.root_uavs.contains(&probe::SLOT) {
+            return Err("no eligible FP16 site in this shader form");
+        }
+        let mut ordinary_bindings = baseline.host.clone();
+        let mut probe_bindings = host.clone();
+        ordinary_bindings.dxil.clear();
+        probe_bindings.dxil.clear();
+        probe_bindings.root_uavs.retain(|&slot| slot != probe::SLOT);
+        if ordinary_bindings != probe_bindings {
+            return Err("diagnostic shader changed ordinary bindings");
+        }
+
+        Ok(Arc::new(Shader {
+            stage: self.stage,
+            hash: self.hash.clone(),
+            container: Vec::new(),
+            translated: OnceLock::from(Some(Translated {
+                host,
+                used: baseline.used.clone(),
+                stores: baseline.stores,
+                stores_by_address: baseline.stores_by_address,
+                stores_images: baseline.stores_images,
+                threads: baseline.threads,
+                replaced: false,
+            })),
+            quad: OnceLock::new(),
+        }))
+    }
+
     /// A pixel program's quad mask variant, made on first use: its translation
     /// that begins by killing the pixels the draw's quad sample mask leaves out
     /// and is depth-tested after it runs

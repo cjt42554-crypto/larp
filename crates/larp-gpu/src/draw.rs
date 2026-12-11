@@ -4519,11 +4519,20 @@ impl State {
             once!("dispatch: dropped, with a graphics pipeline");
             return;
         }
-        if !self.bind(list, p, true) {
+        let asked = [x, y, z];
+        #[cfg(feature = "diagnostics")]
+        let captured = crate::fp16_wave_capture::try_dispatch(
+            p,
+            list,
+            || if threads { groups_of(p, asked) } else { asked },
+            |probe| self.bind(list, probe, true),
+        );
+        #[cfg(not(feature = "diagnostics"))]
+        let captured = false;
+        if !captured && !self.bind(list, p, true) {
             DROPPED.fetch_add(1, Ordering::Relaxed);
             return;
         }
-        let asked = [x, y, z];
         let [x, y, z] = if threads { groups_of(p, asked) } else { asked };
         #[cfg(feature = "diagnostics")]
         if threads {

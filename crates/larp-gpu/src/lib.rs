@@ -85,6 +85,8 @@ mod finals;
 pub mod cardzones;
 mod fillclose;
 mod formatviews;
+#[cfg(feature = "diagnostics")]
+mod fp16_wave_capture;
 mod halves;
 pub mod hdr;
 pub mod hwinfo;

@@ -34,6 +34,9 @@ mod halves;
 #[path = "lower/perm.rs"]
 mod perm;
 
+#[cfg(feature = "diagnostics")]
+use super::fp16_wave_probe;
+
 type Why = &'static str;
 
 /// How an interpolation evaluates an input channel.
@@ -880,6 +883,8 @@ struct Lower<'a> {
     /// the one in force at the instruction being lowered ([`round16`]).
     round16: &'a [Option<u8>],
     mode16: Option<u8>,
+    #[cfg(feature = "diagnostics")]
+    fp16_probe_program: Option<u32>,
     /// The queries of the sites with a candidate body, by site ordinal
     /// ([`rayquery::OpenQuery`]).
     ray_queries: HashMap<u32, rayquery::OpenQuery>,
@@ -5422,6 +5427,12 @@ impl<'a> Lower<'a> {
             live_guards: HashMap::new(),
             round16: &fixed.round16,
             mode16: Some(0),
+            #[cfg(feature = "diagnostics")]
+            fp16_probe_program: fp16_wave_probe::program_for(
+                x.native,
+                super::by_hash::current_hash(),
+                LANE_PAIRS.get(),
+            ),
             ray_queries: HashMap::new(),
             user_zero: None,
             user_zero_loading: false,
@@ -7421,6 +7432,19 @@ impl<'a> Lower<'a> {
         let sign = self.s.m.bin(c, op, ia, ib);
         let signed = self.as_float(sign);
         self.s.m.select(c, zeros, signed, r)
+    }
+
+    /// Counts the lanes on which the conditional TwoSum path would run.
+    #[cfg(feature = "diagnostics")]
+    fn probe_half_sum(&mut self, offset: usize, operation: u32, omod: u8, sum: V) {
+        let Some(program) = self.fp16_probe_program else {
+            return;
+        };
+        let site = fp16_wave_probe::site(program, operation, offset);
+        let block = self.cur;
+        let bits = self.as_int(sum);
+        let hit = fp16_wave_probe::needs_residual(&mut self.s, block, self.mode16 == Some(3), omod, bits);
+        self.cur = fp16_wave_probe::record_wave(&mut self.s, block, site, hit);
     }
 
     fn fmad(&mut self, a: V, b: V, c: V) -> V {
@@ -14815,7 +14839,13 @@ impl<'a> Lower<'a> {
             let r = match name {
                 // shortcut: fused f16 multiply-adds as FMad in f32 (the
                 // product is exact; the sum rounds twice).
-                "v_fma_f16" | "v_fmac_f16" | "v_mad_f16" | "v_mac_f16" => self.fmad(a, b, acc),
+                "v_fma_f16" | "v_fmac_f16" => {
+                    let sum = self.fmad(a, b, acc);
+                    #[cfg(feature = "diagnostics")]
+                    self.probe_half_sum(inst.machine.offset, u32::from(name == "v_fmac_f16"), v.omod, sum);
+                    sum
+                }
+                "v_mad_f16" | "v_mac_f16" => self.fmad(a, b, acc),
                 "v_max3_f16" => {
                     let t = self.max_min(true, a, b);
                     self.max_min(true, t, acc)
@@ -15069,10 +15099,10 @@ impl<'a> Lower<'a> {
         if v.omod != 0 || !float && (v.clamp || v.neg != 0 || v.neg_hi != 0) {
             return Err("modifiers on a packed integer operation");
         }
-        let c = self.cur;
         let f32t = self.s.t.f32;
         let mut halves = Vec::new();
         for high in [false, true] {
+            let c = self.cur;
             let mut xs = Vec::new();
             for k in 0..n {
                 let h = self.packed_src(inst, k, high, float)?;
@@ -15097,7 +15127,12 @@ impl<'a> Lower<'a> {
                     "min_f16" => self.max_min(false, xs[0], xs[1]),
                     "max_f16" => self.max_min(true, xs[0], xs[1]),
                     // shortcut: FMad in f32, as v_fma_f16.
-                    _ => self.fmad(xs[0], xs[1], xs[2]),
+                    _ => {
+                        let sum = self.fmad(xs[0], xs[1], xs[2]);
+                        #[cfg(feature = "diagnostics")]
+                        self.probe_half_sum(inst.machine.offset, 2 + u32::from(high), v.omod, sum);
+                        sum
+                    }
                 };
                 if v.clamp {
                     f = self.unary(7, f);
@@ -15150,9 +15185,10 @@ impl<'a> Lower<'a> {
                 }
             };
             let m = self.s.m.i32(0xFFFF);
-            halves.push(self.s.m.bin(c, Bin::And, r, m));
+            halves.push(self.s.m.bin(self.cur, Bin::And, r, m));
         }
         let k16 = self.s.m.i32(16);
+        let c = self.cur;
         let hi = self.s.m.bin(c, Bin::Shl, halves[1], k16);
         let r = self.s.m.bin(c, Bin::Or, halves[0], hi);
         let Some(Operand::Vector { reg, .. }) = v.dst else {
