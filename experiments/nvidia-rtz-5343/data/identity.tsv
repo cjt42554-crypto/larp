@@ -1,0 +1,5 @@
+gpu	env	pci	flags	host_nvidia	active	driver
+nvidia	unset	10de:2d59	0x0	true	false	620.73.04
+nvidia	1	10de:2d59	0x0	true	true	620.73.04
+radeon	unset	1002:13c0	0x0	false	false	RADV 26.2.4
+radeon	1	1002:13c0	0x0	false	false	RADV 26.2.4

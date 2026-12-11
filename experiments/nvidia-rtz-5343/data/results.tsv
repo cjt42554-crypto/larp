@@ -1,0 +1,13 @@
+gpu	env	path	inputs	rtz_mismatches	rne_mismatches
+nvidia	unset	packed	22	0	10
+nvidia	unset	mode-rtz	22	0	10
+nvidia	unset	mode-rne	22	10	0
+nvidia	1	packed	22	10	0
+nvidia	1	mode-rtz	22	10	0
+nvidia	1	mode-rne	22	10	0
+radeon	unset	packed	22	0	10
+radeon	unset	mode-rtz	22	0	10
+radeon	unset	mode-rne	22	10	0
+radeon	1	packed	22	0	10
+radeon	1	mode-rtz	22	0	10
+radeon	1	mode-rne	22	10	0
