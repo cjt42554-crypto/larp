@@ -1,0 +1,125 @@
+diff --git a/crates/larp-shader/src/emit/lower.rs b/crates/larp-shader/src/emit/lower.rs
+index 94bcf49..9d329e9 100644
+--- a/crates/larp-shader/src/emit/lower.rs
++++ b/crates/larp-shader/src/emit/lower.rs
+@@ -19949,0 +19950,9 @@ mod int_image_load_tests {
++        pixel_test(&words, wave64, Vec::new(), |parts| super::lower(parts).expect("lower").dxil)
++    }
++
++    fn pixel_test<T>(
++        words: &[u32],
++        wave64: bool,
++        layout: Vec<RootParam>,
++        emit: impl FnOnce(&super::Parts) -> T,
++    ) -> T {
+@@ -19954 +19963 @@ mod int_image_load_tests {
+-            layout: Vec::new(),
++            layout,
+@@ -19982 +19991 @@ mod int_image_load_tests {
+-        let lowered = super::lower(&super::Parts {
++        emit(&super::Parts {
+@@ -19993,2 +20002,102 @@ mod int_image_load_tests {
+-        .expect("lower");
+-        lowered.dxil
++    }
++
++    #[test]
++    fn ieee_mode_in_one_pixel_branch_requires_wave_control() {
++        use super::{Fixed, IeeeMode};
++
++        const WAIT: u32 = 0xBF80_0007; // s_nop 7
++        let [set_ieee, _] = set_mode(9, 1, 0);
++        let ieee_off = [set_ieee, 0, WAIT];
++        for wave64 in [false, true] {
++            let lower = |prefix: &[u32], arm: [u32; 3], read_mode: bool, expected: IeeeMode| {
++                let mut words = prefix.to_vec();
++                // s0..s2 supply the three float operands.
++                for i in 0..3 {
++                    words.push(vop1(0x001, i + 1, u16::from(i)));
++                }
++                // Keep only lanes whose low-half index exceeds 15. Skip the
++                // write when none remain, then restore EXEC for both consumers.
++                words.extend(vop3(0x365, 4, 193, 128, 128));
++                let (save, restore) = if wave64 {
++                    (0xBE8C_246A, 0xBEFE_040C) // s_and_saveexec_b64, s_mov_b64 exec
++                } else {
++                    (0xBE8C_3C6A, 0xBEFE_030C) // s_and_saveexec_b32, s_mov_b32 exec_lo
++                };
++                words.extend([0x7D82_088F, save, 0xBF88_0003]); // v_cmp_lt_u32, save, s_cbranch_execz
++                words.extend(arm);
++                words.push(restore);
++                words.extend(vop3(0x157, 4, 257, 258, 259));
++                if read_mode {
++                    words.extend([0xB906_0241, vop1(0x001, 5, 6)]); // s_getreg_b32 s6, MODE.IEEE
++                }
++                let export = if read_mode { 0x0504_0504 } else { 0x0404_0404 };
++                words.extend([0xF800_180F, export, S_ENDPGM]);
++                let layout = vec![RootParam {
++                    root: RootType::Constants,
++                    table_offset_dwords: 0,
++                    sgprs: 3,
++                    base_register: 0,
++                    user_data: 0,
++                    slot: 0,
++                }];
++                pixel_test(&words, wave64, layout, |parts| {
++                    let fixed = Fixed::new(parts);
++                    let join = parts.p.blocks.iter().position(|block| {
++                        block.insts.iter().any(|inst| inst.name() == "v_med3_f32")
++                    }).expect("join containing MED3");
++                    assert_eq!(fixed.float_modes[join].ieee, expected, "guest wave64={wave64}");
++                    if expected == IeeeMode::Runtime {
++                        // Even the arithmetic-only shader needs the first attempt to fail
++                        // explicitly before the graphics compatibility path can lower it.
++                        assert!(matches!(
++                            super::lower_with_ieee(parts, &fixed, &fixed.ieee),
++                            Err(crate::ShaderError::Unsupported { what: super::IEEE_WAVE, .. })
++                        ));
++                    }
++                    super::lower(parts).map(|lowered| lowered.dxil)
++                })
++            };
++
++            let write_on = [set_ieee, 1, WAIT];
++            let fallback = lower(&ieee_off, write_on, false, IeeeMode::Runtime)
++                .expect("the arithmetic-only pixel shader can fall back");
++            let control = lower(&ieee_off, [WAIT; 3], false, IeeeMode::Fixed(false))
++                .expect("the IEEE-clear control can be translated");
++            assert!(fallback == control, "arithmetic fallback changed for guest wave64={wave64}");
++            let exact = lower(&ieee_off, write_on, true, IeeeMode::Runtime);
++            assert!(
++                matches!(exact, Err(crate::ShaderError::Unsupported {
++                    what: super::IEEE_WAVE, ..
++                })),
++                "guest wave64={wave64}: {exact:?}",
++            );
++            let unknown = lower(&[], write_on, true, IeeeMode::Unknown);
++            assert!(matches!(unknown, Err(crate::ShaderError::Unsupported {
++                what: "initial HW_REG_MODE.IEEE", ..
++            })), "guest wave64={wave64}: {unknown:?}");
++        }
++    }
++
++    #[test]
++    fn ieee_mode_requires_an_explicit_write_before_exact_readback() {
++        for wave64 in [false, true] {
++            let lower = |prefix: &[u32]| {
++                let mut words = prefix.to_vec();
++                // s_getreg_b32 s6, hwreg(HW_REG_MODE, 9, 1); export s6 via v4.
++                words.extend([0xB906_0241, vop1(0x001, 4, 6), 0xF800_180F, 0x0404_0404, S_ENDPGM]);
++                pixel_test(&words, wave64, Vec::new(), |parts| {
++                    super::lower(parts).map(|lowered| lowered.dxil)
++                })
++            };
++            // A neighboring MODE write still leaves bit 9 unknown.
++            for prefix in [&[][..], &[0xBA80_0201, 1, 0xBF80_0007][..]] {
++                let actual = lower(prefix);
++                assert!(
++                    matches!(actual, Err(crate::ShaderError::Unsupported {
++                        what: "initial HW_REG_MODE.IEEE", ..
++                    })),
++                    "guest wave64={wave64}: {actual:?}",
++                );
++            }
++            lower(&[0xBA80_0241, 1, 0xBF80_0007]).expect("an exact read after the IEEE write");
++        }

@@ -1,0 +1,9 @@
+# Fixed-denormal MED3 classes on native Microsoft WARP
+
+The in-tree regression at `b3540d2c6ca47d0ff9a4553552cfd0b2defaff64` passed all 36 checks. It sets guest `MODE.FP_DENORM32` to 0, sets `MODE.IEEE` to 0 or 1, and dispatches each of nine input triples at both guest wave sizes. Results are checked by NaN class and by exact bits for every non-NaN, including signed zero and infinities. Actual WARP output also matched the native gfx1036 words for all 36 checks. Both NaN-producing cases returned `7fc12345` on each guest wave. [Candidate job](https://github.com/cjt42554-crypto/larp/actions/runs/48316449371/job/148347038379)
+
+The same test at `9e67deae61b30935407fdf248085f8a98af71c78` passed all nine wave32 IEEE-clear checks. The first IEEE-set dispatch received `7f812345 ff800000 7f800000` and returned `ff800000` (negative infinity). Both native gfx1036 wave sizes returned `7f800000` (positive infinity), with raw MODE observed as `000002c0`. The baseline job succeeds by verifying this exact failing row and the nine preceding passes. [Baseline job](https://github.com/cjt42554-crypto/larp/actions/runs/48316449371/job/148347038898)
+
+Both jobs selected software adapter `1414:008c` on native Windows Server 2025 build 26100. WARP reports host wave width 4, and the WARP and D3D12 Core DLLs report version `10.0.26100.33648`. Official DXIL validation succeeded for the four candidate containers and both baseline containers reached before the assertion. The two candidate IEEE-clear containers share the baseline hash. [Verification workflow and frozen fixture](https://github.com/cjt42554-crypto/larp/tree/a27066b02e896dc8645515079867eb3f4cdb52a5/.github/verification/native-med3-classes)
+
+[Candidate words](candidate.tsv) · [Baseline words](baseline.tsv) · [Validated container hashes](dxil.tsv) · [Exact provenance](provenance.tsv)

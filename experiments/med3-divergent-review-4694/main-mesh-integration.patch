@@ -1,0 +1,11 @@
+--- a/crates/larp-shader/src/emit/lower.rs
++++ b/crates/larp-shader/src/emit/lower.rs
+@@ -2112,7 +2112,7 @@
+                             && c != crate::ir::VCC
+                             && c != crate::ir::VCC + 1
+                     }
+-                    Reg::Scc => false,
++                    Reg::Scc | Reg::ModeIeee => false,
+                 }
+         });
+         if !is_data_dst {

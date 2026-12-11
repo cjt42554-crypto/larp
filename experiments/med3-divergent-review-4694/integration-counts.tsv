@@ -1,0 +1,5 @@
+adapter	source	compute_accepted	compute_refused	readback_rows	raster_legal_samples	raster_legal_mismatches	raster_nonzero_omod_samples	raster_nonzero_omod_mismatches	raster_sha256
+radeon	main	16	34	32256	768	0	960	0	68545e1a0b9f40dd1b56ef762e8998c8c5418c7c76d9751f70f6be50881b3961
+radeon	merged	44	6	88704	768	0	960	0	68545e1a0b9f40dd1b56ef762e8998c8c5418c7c76d9751f70f6be50881b3961
+nvidia	main	16	34	32256	768	0	960	0	a6fbee38df64ee96628efcc91c2a20c7e8c4ad0055581e0e1bdd837c6bb0b19e
+nvidia	merged	44	6	88704	768	0	960	0	a6fbee38df64ee96628efcc91c2a20c7e8c4ad0055581e0e1bdd837c6bb0b19e

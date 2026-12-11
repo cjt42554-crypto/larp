@@ -1,0 +1,28 @@
+Native Windows public job https://github.com/larpcity/larp/actions/runs/48730360589/job/149798001515
+Checkout merges 7f83343eb04597b5171f585039594162f80d3260 into e04f8f0a108ae3a6e666ea76eb5fa9ef39d7bfad
+Checkout source tree dbdc98d1f2afc002ff17a990a80c078823f21bb4
+Official full job log SHA-256 e985f12d6ec98dee007230743074205c2d2f48ed43e19c39400a93e666c10a56
+
+test --workspace | passed=1814 failed=0 ignored=62 filtered=0 executables=23 doc-targets=10
+test -p larp-gpu --lib legacy_windows_blobs_are_ignored_and_incomplete_identity_reuses_only_memory | passed=1 failed=0 ignored=0 filtered=703 executables=1 doc-targets=0
+test -p larp-shader --features diagnostics | passed=199 failed=0 ignored=4 filtered=0 executables=8 doc-targets=1
+
+PASS  Run workspace unit tests
+PASS  Verify PR
+PASS  Check diagnostics feature build
+PASS  Run shader tests with diagnostics
+PASS  Build release binary
+
+2026-12-11T06:42:19.9447177Z Microsoft Windows Server 2025
+2026-12-11T06:42:31.3330256Z HEAD is now at 26a690d0 Merge 7f83343eb04597b5171f585039594162f80d3260 into e04f8f0a108ae3a6e666ea76eb5fa9ef39d7bfad
+2026-12-11T06:42:38.5958368Z host: x86_64-pc-windows-msvc
+2026-12-11T06:47:26.0898075Z test pipeline::blobs::tests::legacy_windows_blobs_are_ignored_and_incomplete_identity_reuses_only_memory ... ok
+2026-12-11T06:47:36.7253274Z test emit::buffer_tests::gpu::host_float_tests::med3_ieee_result_classes_with_fixed_denorm_mode ... ok
+2026-12-11T06:47:37.5300579Z test emit::lower::int_image_load_tests::ieee_mode_requires_an_explicit_write_before_exact_readback ... ok
+2026-12-11T06:47:37.5364774Z test emit::lower::int_image_load_tests::ieee_mode_in_one_pixel_branch_requires_wave_control ... ok
+2026-12-11T06:47:41.2301296Z test result: ok. 173 passed; 0 failed; 4 ignored; 0 measured; 0 filtered out; finished in 5.98s
+2026-12-11T06:48:59.4828586Z test pipeline::blobs::tests::legacy_windows_blobs_are_ignored_and_incomplete_identity_reuses_only_memory ... ok
+2026-12-11T06:50:40.6752636Z test emit::buffer_tests::gpu::host_float_tests::med3_ieee_result_classes_with_fixed_denorm_mode ... ok
+2026-12-11T06:50:41.4596714Z test emit::lower::int_image_load_tests::ieee_mode_requires_an_explicit_write_before_exact_readback ... ok
+2026-12-11T06:50:41.4669894Z test emit::lower::int_image_load_tests::ieee_mode_in_one_pixel_branch_requires_wave_control ... ok
+2026-12-11T06:50:45.1314226Z test result: ok. 173 passed; 0 failed; 4 ignored; 0 measured; 0 filtered out; finished in 5.79s
