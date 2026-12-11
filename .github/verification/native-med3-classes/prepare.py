@@ -6,8 +6,8 @@ import subprocess
 import tarfile
 
 REVISIONS = {
-    "baseline": "9e67deae61b30935407fdf248085f8a98af71c78",
-    "candidate": "b3540d2c6ca47d0ff9a4553552cfd0b2defaff64",
+    "baseline": "e04f8f0a108ae3a6e666ea76eb5fa9ef39d7bfad",
+    "candidate": "7f83343eb04597b5171f585039594162f80d3260",
 }
 START = "        #[test]\n        fn med3_ieee_result_classes_with_fixed_denorm_mode() {"
 NEXT = {
@@ -93,7 +93,7 @@ revision = REVISIONS[args.role]
 source = args.source.resolve()
 destination = args.destination.resolve()
 destination.mkdir()
-with subprocess.Popen(["git", "-C", source, "archive", revision], stdout=subprocess.PIPE) as archive:
+with subprocess.Popen(["git", "-C", source, "-c", "core.autocrlf=false", "archive", revision], stdout=subprocess.PIPE) as archive:
     with tarfile.open(fileobj=archive.stdout, mode="r|") as stream:
         stream.extractall(destination, filter="data")
     if archive.wait():

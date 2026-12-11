@@ -53,5 +53,5 @@ Get-ChildItem -Path $env:MED3_CLASSES_DXIL -Filter '*.dxil' | Sort-Object Name |
     Write-Host "MED3_CLASSES_DXV $($_.Name) $($_.Length) $digest"
     Add-Content -LiteralPath $log -Value "MED3_CLASSES_DXV $($_.Name) $($_.Length) $digest"
 }
-python (Join-Path $PSScriptRoot 'verify.py') $log $env:MED3_CLASSES_ROLE $testStatus
+python (Join-Path $PSScriptRoot 'verify.py') $log $env:MED3_CLASSES_ROLE $testStatus --tsv (Join-Path $scratch 'readback.tsv')
 if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }

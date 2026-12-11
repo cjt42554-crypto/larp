@@ -1,4 +1,4 @@
-name: MED3 classes at fixed FP32 denormal mode on native Microsoft WARP
+name: MED3 review tests and fixed-denorm WARP A/B on native Windows
 on:
   push:
     branches: [verification/windows-med3-classes-4612]
@@ -15,9 +15,9 @@ jobs:
       matrix:
         include:
           - role: baseline
-            sha: 9e67deae61b30935407fdf248085f8a98af71c78
+            sha: e04f8f0a108ae3a6e666ea76eb5fa9ef39d7bfad
           - role: candidate
-            sha: b3540d2c6ca47d0ff9a4553552cfd0b2defaff64
+            sha: 7f83343eb04597b5171f585039594162f80d3260
     env:
       CARGO_TERM_COLOR: never
     steps:
@@ -36,3 +36,58 @@ jobs:
           MED3_CLASSES_ROLE: ${{ matrix.role }}
           MED3_CLASSES_SHA: ${{ matrix.sha }}
         run: ./harness/.github/verification/native-med3-classes/run.ps1 source
+
+      - name: Preserve independent WARP readback
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: med3-review-warp-${{ matrix.role }}
+          path: ${{ runner.temp }}/med3-classes/readback.tsv
+          if-no-files-found: error
+          retention-days: 7
+
+  native:
+    name: Native Windows MSVC at the exact PR commit
+    if: github.repository == 'cjt42554-crypto/larp'
+    runs-on: windows-latest
+    timeout-minutes: 35
+    env:
+      CARGO_TERM_COLOR: never
+      MED3_EXACT_SHA: 7f83343eb04597b5171f585039594162f80d3260
+      MED3_EXACT_TREE: dbdc98d1f2afc002ff17a990a80c078823f21bb4
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          ref: ${{ env.MED3_EXACT_SHA }}
+          persist-credentials: false
+      - name: Verify the exact source and the MSVC host
+        shell: pwsh
+        run: |
+          if (![System.OperatingSystem]::IsWindows()) { throw 'Native Windows is required' }
+          $head = git rev-parse HEAD
+          if ($LASTEXITCODE -ne 0 -or $head -ne $env:MED3_EXACT_SHA) { throw 'Unexpected source commit' }
+          $tree = git rev-parse 'HEAD^{tree}'
+          if ($LASTEXITCODE -ne 0 -or $tree -ne $env:MED3_EXACT_TREE) { throw 'Unexpected source tree' }
+          Write-Host "MED3_REVIEW_SOURCE $head $tree"
+          $version = rustc -Vv
+          if ($LASTEXITCODE -ne 0 -or $version -notcontains 'host: x86_64-pc-windows-msvc') {
+            throw 'Native Rust MSVC is required'
+          }
+          $version | Out-Host
+      - name: Verify both requested MODE.IEEE compiler regressions
+        shell: pwsh
+        run: |
+          $PSNativeCommandUseErrorActionPreference = $false
+          foreach ($name in @('ieee_mode_in_one_pixel_branch_requires_wave_control',
+                              'ieee_mode_requires_an_explicit_write_before_exact_readback')) {
+            $test = "emit::lower::int_image_load_tests::$name"
+            $result = cargo test --locked --target x86_64-pc-windows-msvc -p larp-shader --lib $test -- --exact --nocapture 2>&1
+            $status = $LASTEXITCODE
+            $result | Out-Host
+            if ($status -ne 0 -or -not ($result -match "^test $( [Regex]::Escape($test) ) \.\.\. ok$") -or
+                -not ($result -match '^test result: ok\. 1 passed; 0 failed;')) {
+              throw "Did not pass $test"
+            }
+          }
+      - name: Run the full shader library test suite
+        shell: pwsh
+        run: cargo test --locked --target x86_64-pc-windows-msvc -p larp-shader --lib
