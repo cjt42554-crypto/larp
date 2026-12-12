@@ -1,0 +1,360 @@
+--- a/crates/larp-shader/src/emit/bitcode.rs
++++ b/crates/larp-shader/src/emit/bitcode.rs
+@@ -1447,6 +1447,27 @@
+         None
+     }
+
++    #[cfg(test)]
++    pub(super) fn test_int_to_f32_input(&self, value: V) -> Option<V> {
++        let V::Inst(index) = value else { return None };
++        let inst = &self.insts[index as usize];
++        if self.types[inst.ty.0 as usize] == TypeDef::Float
++            && let Op::Cast(Cast::SiToFp | Cast::UiToFp, input) = inst.op
++            && self.types[self.type_of(input).0 as usize] == TypeDef::Int(32)
++        {
++            Some(input)
++        } else {
++            None
++        }
++    }
++
++    #[cfg(test)]
++    pub(super) fn test_fmul_has_finite_inputs(&self, product: V) -> bool {
++        let V::Inst(index) = product else { return false };
++        let Op::Bin(Bin::Mul, a, b) = self.insts[index as usize].op else { return false };
++        self.is_provably_finite_f32(a, 6) && self.is_provably_finite_f32(b, 6)
++    }
++
+     /// Whether `v` (an `f32` value) is provably finite (never `±Inf` or `NaN`).
+     pub fn is_provably_finite_f32(&self, v: V, depth: u32) -> bool {
+         let mut visiting = Vec::new();
+--- a/crates/larp-shader/src/emit/buffer_tests.rs
++++ b/crates/larp-shader/src/emit/buffer_tests.rs
+@@ -529,6 +529,208 @@
+     /// Serializes tests that temporarily modify global `VIEW_LIMIT` / `TITLE_LIMIT`
+     /// against concurrent shader-lowering tests in this module.
+     static VIEW_LIMIT_LOCK: std::sync::RwLock<()> = std::sync::RwLock::new(());
++
++    mod legacy_zero_matrix {
++        //! Isolated bit-exact legacy multiply matrix using GFX10 instructions and raw UAV readback.
++
++        use super::*;
++        use lower::{LegacyMulProbe, TEST_LEGACY_MUL_PROBE};
++
++        const PLUS_ZERO: u32 = 0;
++        const MINUS_ZERO: u32 = 0x8000_0000;
++        const NEG3_I32: u32 = (-3_i32) as u32;
++        const NEG3: u32 = (-3.0_f32).to_bits();
++        const POS3: u32 = 3.0_f32.to_bits();
++        const POS5: u32 = 5.0_f32.to_bits();
++        const NEG6: u32 = (-6.0_f32).to_bits();
++        const POS6: u32 = 6.0_f32.to_bits();
++        const NEG_INF: u32 = f32::NEG_INFINITY.to_bits();
++        const POS_INF: u32 = f32::INFINITY.to_bits();
++        const QNAN: u32 = 0x7fc0_1234;
++
++        const fn mul(op: u32, src0: u16, src1: u8) -> u32 {
++            host_float_tests::vop2(op, 0, src1, src0)
++        }
++
++        struct ProgramCases {
++            name: &'static str,
++            code: &'static [u32],
++            cases: &'static [(u32, u32, u32)],
++        }
++
++        const PROGRAMS: &[ProgramCases] = &[
++            ProgramCases {
++                name: "signed-finite",
++                code: &[vop1(0x005, 3, 257), vop1(0x005, 4, 258), mul(0x07, 259, 4)],
++                cases: &[(NEG3_I32, 0, PLUS_ZERO), (3, 0, PLUS_ZERO), (0, NEG3_I32, PLUS_ZERO), (NEG3_I32, 2, NEG6)],
++            },
++            ProgramCases {
++                name: "signed-finite-and-raw",
++                code: &[vop1(0x005, 3, 257), mul(0x07, 259, 2)],
++                cases: &[
++                    (NEG3_I32, PLUS_ZERO, PLUS_ZERO), (5, MINUS_ZERO, PLUS_ZERO),
++                    (NEG3_I32, MINUS_ZERO, PLUS_ZERO), (0, NEG_INF, PLUS_ZERO),
++                    (0, QNAN, PLUS_ZERO), (5, POS3, 15.0_f32.to_bits()),
++                    (5, POS_INF, POS_INF),
++                ],
++            },
++            ProgramCases {
++                name: "constant-negative",
++                code: &[mul(0x07, 245, 2)],
++                cases: &[
++                    (0, PLUS_ZERO, PLUS_ZERO), (0, MINUS_ZERO, PLUS_ZERO),
++                    (0, POS3, NEG6), (0, NEG3, POS6), (0, NEG_INF, POS_INF),
++                ],
++            },
++            ProgramCases {
++                name: "constant-positive",
++                code: &[mul(0x07, 244, 2)],
++                cases: &[(0, PLUS_ZERO, PLUS_ZERO), (0, MINUS_ZERO, PLUS_ZERO), (0, NEG3, NEG6)],
++            },
++            ProgramCases {
++                name: "raw-dynamic",
++                code: &[mul(0x07, 257, 2)],
++                cases: &[
++                    (NEG3, PLUS_ZERO, PLUS_ZERO), (MINUS_ZERO, POS5, PLUS_ZERO),
++                    (POS5, MINUS_ZERO, PLUS_ZERO), (MINUS_ZERO, MINUS_ZERO, PLUS_ZERO),
++                    (PLUS_ZERO, NEG_INF, PLUS_ZERO), (NEG_INF, MINUS_ZERO, PLUS_ZERO),
++                    (MINUS_ZERO, QNAN, PLUS_ZERO), (QNAN, PLUS_ZERO, PLUS_ZERO),
++                    (NEG3, POS3, (-9.0_f32).to_bits()), (NEG3, NEG_INF, POS_INF),
++                ],
++            },
++        ];
++
++        const REFINEMENT_CASES: &[ProgramCases] = &[
++            ProgramCases {
++                name: "signed-unsigned",
++                code: &[vop1(0x005, 3, 257), vop1(0x006, 4, 258), mul(0x07, 259, 4)],
++                cases: &[(NEG3_I32, 0, PLUS_ZERO), (0, u32::MAX, PLUS_ZERO), (NEG3_I32, 2, NEG6)],
++            },
++            ProgramCases {
++                name: "signed-and-constant",
++                code: &[vop1(0x005, 3, 257), mul(0x07, 245, 3)],
++                cases: &[(0, 0, PLUS_ZERO), (3, 0, NEG6), (NEG3_I32, 0, POS6)],
++            },
++        ];
++
++        fn programs(form: LegacyMulProbe) -> impl Iterator<Item = &'static ProgramCases> {
++            let extra = match form {
++                LegacyMulProbe::FloatSelect | LegacyMulProbe::ConversionCompare | LegacyMulProbe::FiniteMask => REFINEMENT_CASES,
++                _ => &[],
++            };
++            PROGRAMS.iter().chain(extra)
++        }
++
++        fn emit(form: LegacyMulProbe, bits: u32, code: &[u32]) -> HostShader {
++            struct Restore(LegacyMulProbe);
++            impl Drop for Restore {
++                fn drop(&mut self) {
++                    TEST_LEGACY_MUL_PROBE.set(self.0);
++                }
++            }
++            let _restore = Restore(TEST_LEGACY_MUL_PROBE.replace(form));
++            host_float_tests::with_float_bits(bits, || build_valu_cs(code))
++        }
++
++        fn run_matrix(form: LegacyMulProbe) {
++            let _lock = crate::emit::host::GPU_TEST_LOCK.lock().unwrap_or_else(|e| e.into_inner());
++            let Ok(host) = device(false).inspect_err(|err| eprintln!("hardware D3D12 unavailable ({err}); skipped")) else { return };
++            // SAFETY: the LUID belongs to the live device. These calls only retrieve the adapter metadata.
++            let desc = unsafe {
++                let factory: IDXGIFactory4 = CreateDXGIFactory2(Default::default()).expect("D3D12 factory already initialized");
++                let adapter: IDXGIAdapter1 = factory.EnumAdapterByLuid(host.device.GetAdapterLuid()).expect("device adapter");
++                adapter.GetDesc1().expect("adapter descriptor")
++            };
++            if desc.Flags & DXGI_ADAPTER_FLAG_SOFTWARE.0 as u32 != 0 {
++                eprintln!("software D3D12 adapter; skipped");
++                return;
++            }
++            println!("DEVICE {:04x}:{:04x}", desc.VendorId, desc.DeviceId);
++            let mut failures = 0;
++            let mut total = 0;
++            for bits in [0, 2, 7] {
++                for program in programs(form) {
++                    let observations: Vec<_> = program.cases.iter().map(|&(a, b, _)| [a, b, 0, 0]).collect();
++                    let shader = emit(form, bits, program.code);
++                    let got = run(&host, &shader, &observations, None).expect("synthesized compute shader");
++                    assert_eq!(got.len(), program.cases.len());
++                    let mut bad = 0;
++                    for (&(a, b, want), value) in program.cases.iter().zip(got) {
++                        if value != want {
++                            println!("MISMATCH {form:?} {bits} {} {a:08x} {b:08x} got={value:08x} want={want:08x}", program.name);
++                            bad += 1;
++                        }
++                    }
++                    println!("CASES {form:?} {bits} {} checked={} failures={bad} bytes={}", program.name, program.cases.len(), shader.dxil.len());
++                    failures += bad;
++                    total += program.cases.len();
++                }
++            }
++            // Host denormal mode is observed separately. These inputs tell apart a signed
++            // underflow and a zero operand without canonicalizing every zero product.
++            let cases = [
++                [0x0080_0000, 0x8880_0000, 0, 0],
++                [0x0000_0001, NEG3, 0, 0],
++                [0x8000_0001, POS_INF, 0, 0],
++            ];
++            let shader = emit(form, 0, PROGRAMS[4].code);
++            let got = run(&host, &shader, &cases, None).expect("denormal probe");
++            assert_eq!(got.len(), cases.len());
++            for ([a, b, ..], value) in cases.into_iter().zip(got) {
++                println!("DENORMAL {form:?} {a:08x} {b:08x} got={value:08x}");
++            }
++            println!("SUMMARY {form:?} checked={total} failures={failures}");
++            let expected_count = match form {
++                LegacyMulProbe::FloatSelect | LegacyMulProbe::ConversionCompare | LegacyMulProbe::FiniteMask => 105,
++                _ => 87,
++            };
++            assert_eq!(total, expected_count);
++            assert_eq!(failures, 0, "{form:?} changed the expected result bits");
++        }
++
++        #[test]
++        #[ignore = "One explicit run on each physical adapter"]
++        fn baseline() { run_matrix(LegacyMulProbe::FloatSelect); }
++
++        #[test]
++        #[ignore = "One explicit run on each physical adapter"]
++        fn integer_select() { run_matrix(LegacyMulProbe::IntegerSelect); }
++
++        #[test]
++        #[ignore = "One explicit run on each physical adapter"]
++        fn integer_mask() { run_matrix(LegacyMulProbe::IntegerMask); }
++
++        #[test]
++        #[ignore = "One explicit run on each physical adapter"]
++        fn operand_select() { run_matrix(LegacyMulProbe::OperandSelect); }
++
++        #[test]
++        #[ignore = "One explicit run on each physical adapter"]
++        fn refined_conversion_compare() { run_matrix(LegacyMulProbe::ConversionCompare); }
++
++        #[test]
++        #[ignore = "One explicit run on each physical adapter"]
++        fn refined_finite_mask() { run_matrix(LegacyMulProbe::FiniteMask); }
++
++        #[test]
++        #[ignore = "Set LEGACY_ZERO_DXIL_DIR to an existing Wine-readable directory"]
++        fn dump_dxil() {
++            let Some(dir) = std::env::var_os("LEGACY_ZERO_DXIL_DIR") else {
++                eprintln!("DXIL destination absent; skipped");
++                return;
++            };
++            let dir = std::path::PathBuf::from(dir);
++            for form in [LegacyMulProbe::FloatSelect, LegacyMulProbe::ConversionCompare, LegacyMulProbe::FiniteMask] {
++                for bits in [0, 2, 7] {
++                    for program in programs(form) {
++                        let out = dir.join(format!("{form:?}-{bits}-{}.dxil", program.name));
++                        let shader = emit(form, bits, program.code);
++                        std::fs::write(out, shader.dxil).expect("write synthetic DXIL");
++                    }
++                }
++            }
++        }
++    }
+
+     fn device(warp: bool) -> Result<Host, String> {
+         let err = |e: windows::core::Error| e.message().to_string();
+--- a/crates/larp-shader/src/emit/lower.rs
++++ b/crates/larp-shader/src/emit/lower.rs
+@@ -4723,6 +4723,23 @@
+ }
+
+ #[cfg(test)]
++#[derive(Clone, Copy, Debug)]
++pub(super) enum LegacyMulProbe {
++    FloatSelect,
++    IntegerSelect,
++    IntegerMask,
++    OperandSelect,
++    ConversionCompare,
++    FiniteMask,
++}
++
++#[cfg(test)]
++thread_local! {
++    pub(super) static TEST_LEGACY_MUL_PROBE: std::cell::Cell<LegacyMulProbe> =
++        const { std::cell::Cell::new(LegacyMulProbe::FloatSelect) };
++}
++
++#[cfg(test)]
+ thread_local! {
+     static TEST_HOST_FLOAT_BITS: std::cell::Cell<Option<u32>> = const { std::cell::Cell::new(None) };
+ }
+@@ -8476,6 +8493,20 @@
+         if is_zero(a) || is_zero(b) {
+             return self.s.m.f32(0);
+         }
++        // Isolated test seam for the operand-selector shape proposed upstream.
++        #[cfg(test)]
++        if matches!(TEST_LEGACY_MUL_PROBE.get(), LegacyMulProbe::OperandSelect) {
++            let zero = self.s.m.f32(0);
++            let az = self.s.m.cmp(c, pred::OEQ, a, zero);
++            let a2 = if self.s.m.float_k(b).is_some() {
++                a
++            } else {
++                let bz = self.s.m.cmp(c, pred::OEQ, b, zero);
++                self.s.m.select(c, bz, zero, a)
++            };
++            let b2 = self.s.m.select(c, az, zero, b);
++            return self.s.m.bin(c, Bin::Mul, a2, b2);
++        }
+         let m = self.s.m.bin(c, Bin::Mul, a, b);
+         // Both provably finite and non-negative: neither can be Inf/NaN/-0.0, so
+         // plain `fmul` is 100% bit-exact everywhere and unlocks hardware FFMA.
+@@ -8485,6 +8516,20 @@
+             && self.s.m.is_provably_nonneg_f32(b, 6)
+         {
+             return m;
++        }
++        #[cfg(test)]
++        if matches!(TEST_LEGACY_MUL_PROBE.get(), LegacyMulProbe::ConversionCompare)
++            && let (Some(ai), Some(bi)) = (
++                self.s.m.test_int_to_f32_input(a),
++                self.s.m.test_int_to_f32_input(b),
++            )
++        {
++            let zero_bits = self.s.m.i32(0);
++            let az = self.s.m.cmp(c, pred::EQ, ai, zero_bits);
++            let bz = self.s.m.cmp(c, pred::EQ, bi, zero_bits);
++            let z = self.s.m.bin(c, Bin::Or, az, bz);
++            let zero = self.s.m.f32(0);
++            return self.s.m.select(c, z, zero, m);
+         }
+         // A factor that is never zero (a normal constant, or a value proven to lie away
+         // from zero, which no host's compare flushes) needs no compare: with both such,
+@@ -8508,14 +8553,48 @@
+             if let Some(asked) = asked {
+                 let zero = self.s.m.f32(0);
+                 let z = self.s.m.cmp(c, pred::OEQ, asked, zero);
+-                return self.s.m.select(c, z, zero, m);
++                return self.select_legacy_product(z, zero, m);
+             }
+         }
+         let zero = self.s.m.f32(0);
+         let az = self.s.m.cmp(c, pred::OEQ, a, zero);
+         let bz = self.s.m.cmp(c, pred::OEQ, b, zero);
+         let z = self.s.m.bin(c, Bin::Or, az, bz);
+-        self.s.m.select(c, z, zero, m)
++        self.select_legacy_product(z, zero, m)
++    }
++
++    fn select_legacy_product(&mut self, is_zero: V, zero: V, product: V) -> V {
++        let c = self.cur;
++        #[cfg(test)]
++        match TEST_LEGACY_MUL_PROBE.get() {
++            LegacyMulProbe::IntegerMask => return self.mask_legacy_product(is_zero, product),
++            LegacyMulProbe::FiniteMask if self.s.m.test_fmul_has_finite_inputs(product) => {
++                return self.mask_legacy_product(is_zero, product);
++            }
++            LegacyMulProbe::IntegerSelect => {
++                let i32t = self.s.m.int(32);
++                let f32t = self.s.m.type_of(product);
++                let product_bits = self.s.m.cast(c, Cast::Bitcast, product, i32t);
++                let z = self.s.m.i32(0);
++                let bits = self.s.m.select(c, is_zero, z, product_bits);
++                return self.s.m.cast(c, Cast::Bitcast, bits, f32t);
++            }
++            _ => {}
++        }
++        self.s.m.select(c, is_zero, zero, product)
++    }
++
++    #[cfg(test)]
++    fn mask_legacy_product(&mut self, is_zero: V, product: V) -> V {
++        let c = self.cur;
++        let i32t = self.s.m.int(32);
++        let f32t = self.s.m.type_of(product);
++        let product_bits = self.s.m.cast(c, Cast::Bitcast, product, i32t);
++        let f = self.s.m.bool(false);
++        let keep = self.s.m.cmp(c, pred::EQ, is_zero, f);
++        let mask = self.s.m.cast(c, Cast::SExt, keep, i32t);
++        let bits = self.s.m.bin(c, Bin::And, mask, product_bits);
++        self.s.m.cast(c, Cast::Bitcast, bits, f32t)
+     }
+
+     // ---- lane booleans ----

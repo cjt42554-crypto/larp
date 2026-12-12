@@ -1,0 +1,7 @@
+host_profile	run	pairs	stock_median_ms	fix_median_ms	paired_p25_percent	paired_p50_percent	paired_p75_percent
+amd	AB-first	16	194.01905	193.46340	-1.00069	-0.28398	0.26095
+amd	BA-first	16	192.90175	192.61635	-0.70539	-0.00885	0.71183
+amd	both	32	193.55355	193.07865	-0.91402	-0.20888	0.44532
+nvidia	AB-first	16	192.30670	191.51155	-1.05937	-0.71544	-0.12269
+nvidia	BA-first	16	191.73450	190.28835	-0.94967	-0.47750	0.09374
+nvidia	both	32	191.83915	190.70585	-0.99523	-0.57935	0.01082

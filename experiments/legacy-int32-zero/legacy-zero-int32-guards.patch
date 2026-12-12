@@ -1,0 +1,81 @@
+--- a/crates/larp-shader/src/emit/bitcode.rs
++++ b/crates/larp-shader/src/emit/bitcode.rs
+@@ -1447,6 +1447,18 @@
+         None
+     }
+
++    /// The source of a direct 32-bit integer-to-f32 conversion, if present.
++    pub(super) fn int32_to_f32_source(&self, v: V) -> Option<V> {
++        let V::Inst(index) = v else { return None };
++        let inst = &self.insts[index as usize];
++        let Op::Cast(Cast::SiToFp | Cast::UiToFp, input) = inst.op else {
++            return None;
++        };
++        (self.types[inst.ty.0 as usize] == TypeDef::Float
++            && self.types[self.type_of(input).0 as usize] == TypeDef::Int(32))
++            .then_some(input)
++    }
++
+     /// Whether `v` (an `f32` value) is provably finite (never `±Inf` or `NaN`).
+     pub fn is_provably_finite_f32(&self, v: V, depth: u32) -> bool {
+         let mut visiting = Vec::new();
+--- a/crates/larp-shader/src/emit/buffer_tests.rs
++++ b/crates/larp-shader/src/emit/buffer_tests.rs
+@@ -3570,8 +3570,8 @@
+
+     /// `v_mul_legacy_f32` gives +0 whenever a factor is ±0, whatever the sign of the
+     /// other, with every `LARP_HOST_FLOAT` bit: a plain product would give -0 for a
+-    /// negative factor times +0, or a positive one times -0, which a later reciprocal,
+-    /// `sign` or `< 0` tells apart.
++    /// negative factor times +0, or a positive one times -0. Raw integer readback
++    /// distinguishes the two zeros.
+     #[test]
+     fn legacy_mul_of_zero_is_plus_zero_whatever_the_signs() {
+         let (p0, n0) = (0.0f32.to_bits(), (-0.0f32).to_bits());
+@@ -3584,6 +3584,10 @@
+         ];
+         let finite_both_cases = [[neg3, 0, 0, 0], [3, 0, 0, 0], [0, neg3, 0, 0], [neg3, 2, 0, 0]];
+         let finite_both_want = [p0, p0, p0, (-6.0f32).to_bits()];
++        // The other integer conversion has the same zero rule over its unsigned range.
++        let signed_unsigned = [finite_both[0], vop1(0x006, 4, 256 + 2), finite_both[2]];
++        let signed_unsigned_cases = [[neg3, 0, 0, 0], [0, u32::MAX, 0, 0], [neg3, 2, 0, 0]];
++        let signed_unsigned_want = [p0, p0, (-6.0f32).to_bits()];
+         // One factor finite (`v_cvt_f32_i32 v1`), the other the raw bits of `v2`.
+         let finite_one = [
+             vop1(0x005, 3, 256 + 1),
+@@ -3603,6 +3607,12 @@
+         let constant_want = [p0, p0, (-6.0f32).to_bits()];
+         for bits in [0, 2, 7] {
+             for (what, body, cases, want) in [
++                (
++                    "signed * unsigned",
++                    &signed_unsigned[..],
++                    &signed_unsigned_cases[..],
++                    &signed_unsigned_want[..],
++                ),
+                 ("finite * finite", &finite_both[..], &finite_both_cases[..], &finite_both_want[..]),
+                 ("finite * any", &finite_one[..], &finite_one_cases[..], &finite_one_want[..]),
+                 ("-2.0 * any", &constant[..], &constant_cases[..], &constant_want[..]),
+--- a/crates/larp-shader/src/emit/lower.rs
++++ b/crates/larp-shader/src/emit/lower.rs
+@@ -8600,8 +8600,18 @@
+             }
+         }
+         let zero = self.s.m.f32(0);
+-        let az = self.s.m.cmp(c, pred::OEQ, a, zero);
+-        let bz = self.s.m.cmp(c, pred::OEQ, b, zero);
++        // Converting a 32-bit integer to f32 gives zero exactly when the source is zero.
++        // The integer compares avoid the floating zero guard pattern that some
++        // backends fold into a signed-zero multiply.
++        let (lhs, rhs, cmp_zero, eq) = match (
++            self.s.m.int32_to_f32_source(a),
++            self.s.m.int32_to_f32_source(b),
++        ) {
++            (Some(lhs), Some(rhs)) => (lhs, rhs, self.s.m.i32(0), pred::EQ),
++            _ => (a, b, zero, pred::OEQ),
++        };
++        let az = self.s.m.cmp(c, eq, lhs, cmp_zero);
++        let bz = self.s.m.cmp(c, eq, rhs, cmp_zero);
+         let z = self.s.m.bin(c, Bin::Or, az, bz);
+         self.s.m.select(c, z, zero, m)
+     }
