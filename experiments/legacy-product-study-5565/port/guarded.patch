@@ -1,0 +1,228 @@
+diff --git a/crates/larp-gpu/src/shader_cache.rs b/crates/larp-gpu/src/shader_cache.rs
+--- a/crates/larp-gpu/src/shader_cache.rs
++++ b/crates/larp-gpu/src/shader_cache.rs
+@@ -81,4 +81,5 @@
+         hash.update(&[
+             u8::from(larp_shader::emit::host_uses_wave32()),
++            u8::from(larp_shader::emit::legacy_mul_host()),
+             u8::from(larp_shader::emit::bvh_fences_enabled()),
+             u8::from(larp_shader::emit::heap_first_lane_enabled()),
+diff --git a/crates/larp-gpu/src/pipeline/manifest.rs b/crates/larp-gpu/src/pipeline/manifest.rs
+--- a/crates/larp-gpu/src/pipeline/manifest.rs
++++ b/crates/larp-gpu/src/pipeline/manifest.rs
+@@ -520,5 +520,6 @@
+ /// (`view_title_limit`), whether the host runs waves of 32
+ /// (`host_uses_wave32`), the host's float lowering mode
+-/// (`host_float_bits`), whether the host is NVIDIA's (`host_nvidia`),
++/// (`host_float_bits`), the legacy multiply form
++/// (`legacy_mul_host`), whether the host is NVIDIA's (`host_nvidia`),
+ /// every switch a translation reads
+ /// (`larp_shader::SWITCHES`) and the clean-up passes (`shader_opt`). This
+@@ -529,18 +530,19 @@
+ /// An input added to `build` is to be added here.
+ fn translation_settings() -> [u8; 32] {
+-    translation_settings_for(larp_shader::emit::host_float_bits())
+-}
+-
+-/// [`translation_settings`], with the host's float bits given so a test can
+-/// prove they change the identity.
+-fn translation_settings_for(float_bits: u32) -> [u8; 32] {
++    crate::descriptor::host::probe_view_limit();
++    translation_settings_for(
++        larp_shader::emit::host_float_bits(),
++        larp_shader::emit::legacy_mul_host(),
++    )
++}
++
++/// [`translation_settings`] with explicit lowering modes for the identity tests.
++fn translation_settings_for(float_bits: u32, select_operands: bool) -> [u8; 32] {
+     let mut hash = blake3::Hasher::new();
+     hash.update(&larp_shader::emit::loop_limit().to_le_bytes());
+-    // The view heap's limits follow from the host's regions, known once
+-    // they are probed (as the shader cache's identity probes them).
+-    crate::descriptor::host::probe_view_limit();
+     hash.update(&larp_shader::emit::view_heap_limit().to_le_bytes());
+     hash.update(&larp_shader::emit::view_title_limit().to_le_bytes());
+     hash.update(&[u8::from(larp_shader::emit::host_uses_wave32())]);
++    hash.update(&[u8::from(select_operands)]);
+     // `LARP_HOST_FLOAT`: the shader cache hashes it, so a warm entry made
+     // under another mode must not be reused.
+@@ -666,7 +668,13 @@
+         // `shader_cache::build` hashes the same bits; a warm entry made under
+         // one mode must not be reused under another.
+-        assert_ne!(translation_settings_for(0), translation_settings_for(1));
+-        assert_ne!(translation_settings_for(1), translation_settings_for(0b111));
+-        assert_eq!(translation_settings_for(0b101), translation_settings_for(0b101));
++        let identity = |bits| translation_settings_for(bits, false);
++        assert_ne!(identity(0), identity(1));
++        assert_ne!(identity(1), identity(0b111));
++        assert_eq!(identity(0b101), identity(0b101));
++    }
++
++    #[test]
++    fn the_legacy_multiply_form_changes_the_translation_identity() {
++        assert_ne!(translation_settings_for(0, false), translation_settings_for(0, true));
+     }
+
+diff --git a/crates/larp-shader/src/emit/buffer_tests.rs b/crates/larp-shader/src/emit/buffer_tests.rs
+--- a/crates/larp-shader/src/emit/buffer_tests.rs
++++ b/crates/larp-shader/src/emit/buffer_tests.rs
+@@ -1424,4 +1424,67 @@
+
+         #[test]
++        fn legacy_mul_policy_stays_off_in_32_lane_retries() {
++            use crate::emit::lower;
++            let before = lower::TEST_LEGACY_MUL_FORM.replace(Some(true));
++            let check = lower::legacy_mul_selects_operands;
++            let normal = check();
++            let paired = lower::with_lane_pairs(check);
++            let (retry, retry_paired) = lower::with_forced_wave32(|| {
++                (check(), lower::with_lane_pairs(check))
++            });
++            let restored = check();
++            lower::TEST_LEGACY_MUL_FORM.set(before);
++            assert!(normal && restored);
++            assert!(!paired && !retry && !retry_paired);
++        }
++
++        #[test]
++        fn legacy_mul_operand_selects_keep_the_baseline_bits() {
++            struct Restore(Option<bool>);
++            impl Drop for Restore {
++                fn drop(&mut self) {
++                    crate::emit::lower::TEST_LEGACY_MUL_FORM.set(self.0);
++                }
++            }
++            let eval = |selected, body: &[u32], cases: &[[u32; 4]]| {
++                let _restore = Restore(crate::emit::lower::TEST_LEGACY_MUL_FORM.replace(Some(selected)));
++                eval_shader(0, body, cases)
++            };
++            let pairs: Vec<[u32; 4]> = EDGE_F32.iter()
++                .flat_map(|&a| EDGE_F32.iter().map(move |&b| [a, b, 0, 0]))
++                .collect();
++            let singles: Vec<[u32; 4]> = EDGE_F32.iter().map(|&a| [a, 0, 0, 0]).collect();
++            let mut bodies = vec![("dynamic", vec![vop2(0x07, 0, 2, vgpr(1))], &pairs, None)];
++            for (name, k) in [
++                ("2.0", 2.0f32.to_bits()),
++                ("-0.5", (-0.5f32).to_bits()),
++                ("0", 0),
++                ("inf", f32::INFINITY.to_bits()),
++            ] {
++                bodies.push((name, vec![vop2(0x07, 0, 1, 0xFF), k], &singles, Some(k)));
++            }
++            for (name, body, cases, constant) in bodies {
++                let baseline = eval(false, &body, cases);
++                let selected = eval(true, &body, cases);
++                assert_eq!(baseline.len(), selected.len());
++                for ((device, old), (other, new)) in baseline.iter().zip(&selected) {
++                    assert_eq!(device, other);
++                    assert_eq!(old.len(), cases.len());
++                    assert_eq!(new.len(), cases.len());
++                    for (index, (&want, &got)) in old.iter().zip(new).enumerate() {
++                        let [a, b, ..] = cases[index];
++                        if a & 0x7fff_ffff == 0 || constant.unwrap_or(b) & 0x7fff_ffff == 0 {
++                            assert_eq!(got, 0, "{device} {name} case {index}: expected +0");
++                        }
++                        assert!(
++                            bits_match_nan_aware(got, want),
++                            "{device} {name} case {index}: got {got:#010x}, want {want:#010x}"
++                        );
++                    }
++                }
++            }
++        }
++
++        #[test]
+         fn legacy_mul_bit1_matches_baseline_across_edge_cases_and_constants() {
+             let mut pair_cases = Vec::new();
+diff --git a/crates/larp-shader/src/emit/lower.rs b/crates/larp-shader/src/emit/lower.rs
+--- a/crates/larp-shader/src/emit/lower.rs
++++ b/crates/larp-shader/src/emit/lower.rs
+@@ -4843,4 +4843,29 @@
+ }
+
++/// Stable device policy for both translation caches. Per-program fallback
++/// takes place inside the selected device policy.
++pub fn legacy_mul_host() -> bool {
++    host_is_amd() && host_runs_wave64() && super::on_wine()
++}
++
++#[cfg(test)]
++thread_local! {
++    pub(super) static TEST_LEGACY_MUL_FORM: std::cell::Cell<Option<bool>> = const {
++        std::cell::Cell::new(None)
++    };
++}
++
++pub(super) fn legacy_mul_selects_operands() -> bool {
++    // A lane pair lowers as 64 logical lanes, still using a 32-lane host wave.
++    if FORCED_WAVE32.get() || in_lane_pairs() {
++        return false;
++    }
++    #[cfg(test)]
++    if let Some(enabled) = TEST_LEGACY_MUL_FORM.get() {
++        return enabled;
++    }
++    legacy_mul_host()
++}
++
+ /// Whether the host GPU is NVIDIA's; see [`set_host_nvidia`].
+ static HOST_NVIDIA: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+@@ -8585,5 +8610,4 @@
+             return self.s.m.f32(0);
+         }
+-        let m = self.s.m.bin(c, Bin::Mul, a, b);
+         // Both provably finite and non-negative: neither can be Inf/NaN/-0.0, so
+         // plain `fmul` is 100% bit-exact everywhere and unlocks hardware FFMA.
+@@ -8593,5 +8617,5 @@
+             && self.s.m.is_provably_nonneg_f32(b, 6)
+         {
+-            return m;
++            return self.s.m.bin(c, Bin::Mul, a, b);
+         }
+         // A factor that is never zero (a normal constant, or a value proven to lie away
+@@ -8601,5 +8625,5 @@
+         let nonzero_b = self.s.m.is_provably_nonzero_finite_f32(b);
+         if nonzero_a && nonzero_b {
+-            return m;
++            return self.s.m.bin(c, Bin::Mul, a, b);
+         }
+         // NVIDIA host float fast-path (default ON on NVIDIA): with one never-zero
+@@ -8615,4 +8639,5 @@
+             };
+             if let Some(asked) = asked {
++                let m = self.s.m.bin(c, Bin::Mul, a, b);
+                 let zero = self.s.m.f32(0);
+                 let z = self.s.m.cmp(c, pred::OEQ, asked, zero);
+@@ -8620,8 +8645,19 @@
+             }
+         }
++        let plain = (!legacy_mul_selects_operands()).then(|| self.s.m.bin(c, Bin::Mul, a, b));
+         let zero = self.s.m.f32(0);
+         let az = self.s.m.cmp(c, pred::OEQ, a, zero);
+         let bz = self.s.m.cmp(c, pred::OEQ, b, zero);
+         let z = self.s.m.bin(c, Bin::Or, az, bz);
++        let m = plain.unwrap_or_else(|| {
++            // The final select keeps a zero factor positive, including -0 times a literal.
++            let a = if self.s.m.float_k(b).is_some() {
++                a
++            } else {
++                self.s.m.select(c, bz, zero, a)
++            };
++            let b = self.s.m.select(c, az, zero, b);
++            self.s.m.bin(c, Bin::Mul, a, b)
++        });
+         self.s.m.select(c, z, zero, m)
+     }
+diff --git a/crates/larp-shader/src/emit/mod.rs b/crates/larp-shader/src/emit/mod.rs
+--- a/crates/larp-shader/src/emit/mod.rs
++++ b/crates/larp-shader/src/emit/mod.rs
+@@ -133,6 +133,6 @@
+ pub use lower::{
+     bvh_fences_enabled, coherent_views_enabled, heap_first_lane_enabled, host_float_bits,
+-    host_nvidia, host_uses_wave32, ps_keep_waterfall_enabled, set_host_amd, set_host_max_wave,
+-    set_host_nvidia, set_ps_keep_waterfall_default,
++    host_nvidia, host_uses_wave32, legacy_mul_host, ps_keep_waterfall_enabled,
++    set_host_amd, set_host_max_wave, set_host_nvidia, set_ps_keep_waterfall_default,
+ };
+ pub use rect::rect_list_gs;

@@ -1,0 +1,18 @@
+diff --git a/crates/larp-shader/src/emit/lower.rs b/crates/larp-shader/src/emit/lower.rs
+--- a/crates/larp-shader/src/emit/lower.rs
++++ b/crates/larp-shader/src/emit/lower.rs
+@@ -8651,5 +8651,5 @@
+         let z = self.s.m.bin(c, Bin::Or, az, bz);
+         let m = plain.unwrap_or_else(|| {
+-            // The final select keeps a zero factor positive, including -0 times a literal.
++            // Experimental control without the positive-zero check on the selected path.
+             let a = if self.s.m.float_k(b).is_some() {
+                 a
+@@ -8660,4 +8660,7 @@
+             self.s.m.bin(c, Bin::Mul, a, b)
+         });
++        if plain.is_none() {
++            return m;
++        }
+         self.s.m.select(c, z, zero, m)
+     }

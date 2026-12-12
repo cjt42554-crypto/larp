@@ -1,0 +1,10 @@
+rejected one omitted timing row — t1-radeon-base-integer: timing header or row count
+rejected one duplicated timing row — t1-radeon-base-integer: row 3 expected ('mul-16', '0', '4096', '0', '1', 'BA', '100000000'), saw ('mul-16', '0', '4096', '0', '0', 'AB', '100000000')
+rejected flipped first dispatch order — t1-radeon-base-integer: row 2 expected ('mul-16', '0', '4096', '0', '0', 'AB', '100000000'), saw ('mul-16', '0', '4096', '0', '0', 'BA', '100000000')
+rejected reordered group blocks — t1-radeon-base-integer: row 2 expected ('mul-16', '0', '4096', '0', '0', 'AB', '100000000'), saw ('mul-16', '0', '16384', '0', '0', 'AB', '100000000')
+rejected changed queue frequency — t1-radeon-base-integer: row 2 expected ('mul-16', '0', '4096', '0', '0', 'AB', '100000000'), saw ('mul-16', '0', '4096', '0', '0', 'AB', '1')
+rejected one omitted run — mutation: missing=['t1-radeon-base-integer'], extra=[]
+rejected one omitted readback — t1-radeon-base-integer: wrong readback record count
+rejected one changed readback digest — t1-radeon-base-base: readback digest changed for ('mul-16', 0, 4096) (0123456789abcdef versus 10af7bb409bb0325)
+rejected reversed batch order — radeon t1: batch order, coverage or row count
+validated reverse normalization of both roles and dispatch order

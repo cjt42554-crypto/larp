@@ -1,0 +1,9 @@
+base umin
+bits bits
+base hybrid
+base mixbits
+bits umin
+bits hybrid
+bits mixbits
+umin hybrid
+hybrid mixbits

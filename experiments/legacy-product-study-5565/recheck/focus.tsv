@@ -1,0 +1,17 @@
+adapter	repeat	position	arm	result	actual	wanted
+radeon	1	1	mainline	FAILED	80000000	00000000
+radeon	1	2	signed	ok	NA	NA
+radeon	2	1	signed	ok	NA	NA
+radeon	2	2	mainline	FAILED	80000000	00000000
+radeon	3	1	mainline	FAILED	80000000	00000000
+radeon	3	2	signed	ok	NA	NA
+radeon	4	1	signed	ok	NA	NA
+radeon	4	2	mainline	FAILED	80000000	00000000
+nvidia	1	1	mainline	ok	NA	NA
+nvidia	1	2	signed	ok	NA	NA
+nvidia	2	1	signed	ok	NA	NA
+nvidia	2	2	mainline	ok	NA	NA
+nvidia	3	1	mainline	ok	NA	NA
+nvidia	3	2	signed	ok	NA	NA
+nvidia	4	1	signed	ok	NA	NA
+nvidia	4	2	mainline	ok	NA	NA

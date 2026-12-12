@@ -1,0 +1,36 @@
+--- a/crates/larp-shader/src/emit/buffer_tests.rs
++++ b/crates/larp-shader/src/emit/buffer_tests.rs
+@@ -3570,8 +3570,8 @@
+
+     /// `v_mul_legacy_f32` gives +0 whenever a factor is ±0, whatever the sign of the
+     /// other, with every `LARP_HOST_FLOAT` bit: a plain product would give -0 for a
+-    /// negative factor times +0, or a positive one times -0, which a later reciprocal,
+-    /// `sign` or `< 0` tells apart.
++    /// negative factor times +0, or a positive one times -0. Check the raw bits
++    /// since the two zeros compare equal.
+     #[test]
+     fn legacy_mul_of_zero_is_plus_zero_whatever_the_signs() {
+         let (p0, n0) = (0.0f32.to_bits(), (-0.0f32).to_bits());
+@@ -3584,6 +3584,13 @@
+         ];
+         let finite_both_cases = [[neg3, 0, 0, 0], [3, 0, 0, 0], [0, neg3, 0, 0], [neg3, 2, 0, 0]];
+         let finite_both_want = [p0, p0, p0, (-6.0f32).to_bits()];
++        // Exercise the negative sign in both operand orders and retain the largest
++        // negative product after the conversions round to f32.
++        let signed_unsigned = [finite_both[0], vop1(0x006, 4, 256 + 2), finite_both[2]];
++        let unsigned_signed = [vop1(0x006, 3, 256 + 1), finite_both[1], finite_both[2]];
++        let mixed = [[neg3, 0, 0, 0], [0, u32::MAX, 0, 0], [i32::MIN as u32, u32::MAX, 0, 0]];
++        let reversed = mixed.map(|[s, u, _, _]| [u, s, 0, 0]);
++        let mixed_want = [p0, p0, (i32::MIN as f32 * u32::MAX as f32).to_bits()];
+         // One factor finite (`v_cvt_f32_i32 v1`), the other the raw bits of `v2`.
+         let finite_one = [
+             vop1(0x005, 3, 256 + 1),
+@@ -3603,6 +3610,8 @@
+         let constant_want = [p0, p0, (-6.0f32).to_bits()];
+         for bits in [0, 2, 7] {
+             for (what, body, cases, want) in [
++                ("signed * unsigned", &signed_unsigned[..], &mixed[..], &mixed_want[..]),
++                ("unsigned * signed", &unsigned_signed[..], &reversed[..], &mixed_want[..]),
+                 ("finite * finite", &finite_both[..], &finite_both_cases[..], &finite_both_want[..]),
+                 ("finite * any", &finite_one[..], &finite_one_cases[..], &finite_one_want[..]),
+                 ("-2.0 * any", &constant[..], &constant_cases[..], &constant_want[..]),
