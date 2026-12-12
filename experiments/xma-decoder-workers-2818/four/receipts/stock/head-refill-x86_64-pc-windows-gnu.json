@@ -1,0 +1,29 @@
+{
+  "arm": "head",
+  "commit": "5857cebf8d2724876c358f0f852a1095c274a86e",
+  "latency_hooks": false,
+  "refill_hooks": true,
+  "build_target": "x86_64-pc-windows-gnu",
+  "upstream_audio_sha256": "e38568719c383077440730c05faeea280f896a264c02902285630ebe57299ff8",
+  "binary_sha256": "56a3044c66de2786dde05309d3dd08be329320bf48ac46f66f71683680d807dc",
+  "cargo_lock_sha256": "cc49e12caef4a34a4bb84efd31f2e08e7b74da5c2c60c493e39a4545f7cba7e4",
+  "fixture_sha256": "9470c72dc5c29e00b7059e01daaf0f25640f687cdca4214bebb11adf88bc156a",
+  "probe_sha256": {
+    "build.py": "6e6aef1ee4abf0a0390202f50312babee518b0b013d2f1ae4093d3c22138f43a",
+    "probe.rs": "0b1c54a830f968b3afebc2a238100f6ec58e405b11edb0244f52f736e39f17e5",
+    "metrics.rs": "80c046f2182833b7cdb75c98b6b03d1637777ae1ba210d33828cc9be911df541",
+    "timing.rs": "e05176b5560c5b2cd5d0550d11ea0cca859ee9824dfd8e1475ff6eba254e4867"
+  },
+  "rustc": [
+    "rustc 1.100.1 (20ddd0171 2026-11-25)",
+    "binary: rustc",
+    "commit-hash: 20ddd01716a87c0fcf06ae4752d85a4abc15bcdf",
+    "commit-date: 2026-11-25",
+    "host: x86_64-unknown-linux-gnu",
+    "release: 1.100.1",
+    "LLVM version: 23.1.5"
+  ],
+  "overlay_sha256": "98cfcf7eae72894b48a1c6c028b7d7aecfd1f9cdd2bc99d410a81cb8d0372a04",
+  "original_parallel_probe_sha256": "c378fd6a8b7f091de03b63127f557e14e14baba58d34bfd40e53a8ecbe771397",
+  "original_parallel_build_sha256": "59fafcb24eafe2a3f2b29ddefd755b766e3411c30d45b8cce095ccb25f9048a1"
+}

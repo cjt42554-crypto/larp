@@ -1,0 +1,13 @@
+platform	scenario	arm	processes	demand	delivered	missing	slot_underruns	underrun_ticks	dispatch_late_at_least_period
+linux	balanced	base	12	76800	76800	0	0	0	0
+linux	balanced	head	12	76800	76800	0	0	0	0
+linux	even	base	12	76800	76800	0	0	0	0
+linux	even	head	12	76800	76800	0	0	0	0
+linux	odd	base	12	76800	76800	0	0	0	0
+linux	odd	head	12	76800	76800	0	0	0	0
+wine	balanced	base	12	76800	76800	0	0	0	0
+wine	balanced	head	12	76800	76800	0	0	0	0
+wine	even	base	12	76800	76784	16	16	1	1
+wine	even	head	12	76800	76800	0	0	0	0
+wine	odd	base	12	76800	76784	16	16	1	1
+wine	odd	head	12	76800	76800	0	0	0	0
