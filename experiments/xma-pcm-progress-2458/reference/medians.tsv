@@ -1,0 +1,17 @@
+platform	revision	section	channels	scalar_us	avx2_us	speedup	min_speedup	max_speedup
+native	oldsimd	decoder	mono	2.020	1.270	1.600	1.570	1.600
+native	oldsimd	decoder	stereo	3.975	2.405	1.650	1.650	1.660
+native	oldsimd	kernel	mono	0.840	0.090	9.340	9.180	9.410
+native	oldsimd	kernel	stereo	1.720	0.160	11.000	10.950	11.070
+native	simd	decoder	mono	2.055	1.300	1.580	1.580	1.590
+native	simd	decoder	stereo	4.005	2.410	1.660	1.660	1.670
+native	simd	kernel	mono	0.820	0.090	9.630	9.570	9.690
+native	simd	kernel	stereo	1.740	0.160	11.145	11.110	11.240
+windows	oldsimd	decoder	mono	2.740	1.370	1.995	1.970	2.000
+windows	oldsimd	decoder	stereo	5.585	2.650	2.105	2.090	2.110
+windows	oldsimd	kernel	mono	1.415	0.100	14.650	14.510	14.850
+windows	oldsimd	kernel	stereo	2.785	0.190	14.330	13.830	14.490
+windows	simd	decoder	mono	2.770	1.380	1.995	1.980	2.010
+windows	simd	decoder	stereo	5.500	2.575	2.140	2.130	2.140
+windows	simd	kernel	mono	1.430	0.100	14.875	14.670	14.940
+windows	simd	kernel	stereo	2.810	0.200	14.240	13.750	14.370

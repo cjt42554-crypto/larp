@@ -1,0 +1,21 @@
+--- a/crates/larp-hle/src/modules/dsp/convolution.rs
++++ b/crates/larp-hle/src/modules/dsp/convolution.rs
+@@ -1044,15 +1044,15 @@
+     #[test]
+     fn convolution_long_ir_avx2_matches_scalar_on_xma_fixture() {
+-        // Valid 552-bit stereo XMA2 frame (512 samples/ch, 48 kHz; exercises
++        // Valid 546-bit stereo XMA2 frame (512 samples/ch, 48 kHz; exercises
+         // tile header, scale factors, vec4 + run-level coeffs, stereo transform,
+         // IMDCT, and overlap-add). Decoded repeatedly to build a multi-block
+         // 48 kHz audio fixture without shipping any external game assets.
+         const XMA2_STEREO_FRAME: [u8; 69] = [
+-            4, 81, 0, 1, 226, 2, 0, 0, 255, 255, 254, 127, 255, 255, 65, 80, 84, 21, 5, 65, 80,
++            4, 69, 0, 1, 226, 2, 0, 0, 255, 255, 254, 127, 255, 255, 65, 80, 84, 21, 5, 65, 80,
+             84, 21, 5, 65, 80, 84, 21, 5, 65, 80, 84, 21, 5, 18, 73, 36, 146, 73, 36, 171, 65,
+             80, 84, 21, 5, 65, 80, 84, 21, 5, 65, 80, 84, 21, 5, 65, 80, 84, 21, 5, 18, 73, 36,
+             146, 73, 36, 171, 0,
+         ];
+-        const XMA2_FRAME_BITS: usize = 552;
++        const XMA2_FRAME_BITS: usize = 546;
+
+         let mut xma_dec = larp_formats::xma::Decoder::new(2, 48_000);

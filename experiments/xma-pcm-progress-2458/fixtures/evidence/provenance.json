@@ -1,0 +1,17 @@
+{
+  "compiler": "rustc 1.100.1 (20ddd0171 2026-11-25)",
+  "pins": {
+    "previous-2818": "1252390bd11706b438cdfa082de5df5ddd66d4a0",
+    "current-2818": "3c34ea6766d01a0a26b62dc8885d373018df0b37",
+    "buffered-4649": "f21a0d60205695cc03ee99715e7e8bba13082cec",
+    "buffered-exact": "86471f994acbd0e5bdb2e668bf298663e8b0edc8"
+  },
+  "source_sha256": {
+    "previous-2818": "0695460c448ce763b34e387b7bfce8b8cf852ed970d37f26f614c304a6c6d699",
+    "current-2818": "f8a87f6f64953e94cae9aa24aae842abbe771db9815e2710c8b3fd1668bd57db",
+    "buffered-4649": "ff81ac93b566c16ea738c7f0d5650cb22b00dca3317ef49addf6e96d300df26f",
+    "buffered-exact": "6a9b1f2b6d2bd7bfbde8adfbd4d97000bba6f43d920267eda0b565a20e36d1f5"
+  },
+  "shared_tables_sha256": "ac46f6c89b1ecf954e96e17a1531c8909a70da255c683defdeb98289f016e511",
+  "separate_buffered_dsp_fixture_sha256": "bd61be2043dda7ee1764525b0e6bce5cf6e874c7c84246aeba03de25787ba030"
+}

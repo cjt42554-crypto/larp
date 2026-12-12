@@ -1,0 +1,89 @@
+diff --git a/crates/larp-hle/src/modules/audio.rs b/crates/larp-hle/src/modules/audio.rs
+--- a/crates/larp-hle/src/modules/audio.rs
++++ b/crates/larp-hle/src/modules/audio.rs
+@@ -1488,4 +1488,8 @@
+
+ fn wake_decoder_slot(slot_index: u32) {
++    #[cfg(test)]
++    if xma_worker_tests::capture_read_wake(slot_index) {
++        return;
++    }
+     wake_decoder_impl(Some(slot_index as usize));
+ }
+@@ -1598,4 +1602,76 @@
+             assert_eq!(covered, (0..17).collect::<Vec<_>>());
+         }
++    }
++
++    std::thread_local! {
++        static READ_WAKE: std::cell::RefCell<Option<WorkerWake>> = const {
++            std::cell::RefCell::new(None)
++        };
++    }
++
++    pub(super) fn capture_read_wake(slot: u32) -> bool {
++        READ_WAKE.with(|capture| {
++            let capture = capture.borrow();
++            let Some(wake) = capture.as_ref() else {
++                return false;
++            };
++            // Observe real routing with neither synthetic owner marked PARKED.
++            let thread = std::thread::current();
++            wake.wake_target(&[(0, thread.clone()), (1, thread)], Some(slot as usize));
++            true
++        })
++    }
++
++    #[test]
++    fn advance_read_dispatches_only_valid_slot_wakes() {
++        use super::{Slot, Xma, lock};
++
++        let mut initial = [0_u32; 16];
++        initial[0] = 4 << 22;
++        initial[9] = 3;
++        let mut words = [initial; 4];
++        let xma = Xma {
++            array: words.as_mut_ptr() as usize,
++            slots: words.iter().map(|_| Slot::default()).collect(),
++        };
++
++        struct ClearCapture;
++        impl Drop for ClearCapture {
++            fn drop(&mut self) {
++                READ_WAKE.with(|capture| *capture.borrow_mut() = None);
++            }
++        }
++        let _clear = ClearCapture;
++        READ_WAKE.with(|capture| *capture.borrow_mut() = Some(WorkerWake::new()));
++        let dirty = || {
++            READ_WAKE.with(|capture| {
++                let capture = capture.borrow();
++                let wake = capture.as_ref().unwrap();
++                [wake.take_dirty(0), wake.take_dirty(1)]
++            })
++        };
++
++        Xma::EMPTY.advance_read(0, 1);
++        assert_eq!(dirty(), [false, false], "unallocated context array");
++        for invalid in [4, u32::MAX] {
++            xma.advance_read(invalid, 1);
++            assert_eq!(dirty(), [false, false], "invalid slot {invalid}");
++        }
++        assert_eq!(words, [initial; 4]);
++
++        xma.advance_read(0, 1);
++        assert_eq!(dirty(), [true, false]);
++        xma.advance_read(3, 1);
++        assert_eq!(dirty(), [false, true]);
++        xma.advance_read(3, 0);
++        assert_eq!(dirty(), [false, true], "zero count still has a valid slot");
++
++        for slot in [0, 3] {
++            assert_eq!(words[slot][9], 0, "read offset wraps at slot {slot}");
++            assert_eq!(words[slot][1], 1 << 31, "ring writable at slot {slot}");
++            assert_eq!(lock(&xma.slots[slot].ring).blocks, 1);
++        }
++        assert_eq!(words[1..3], [initial; 2]);
++        assert_eq!(lock(&xma.slots[3].ring).takes, 2);
+     }
+ }

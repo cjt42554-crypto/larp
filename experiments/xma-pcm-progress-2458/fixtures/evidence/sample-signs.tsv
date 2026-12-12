@@ -1,0 +1,9 @@
+arm	stage	draws	negative	zero	positive	min	max
+previous-2818	parity-window-and-coefficients	1868	0	0	1868	0.001641546	1.249993920
+previous-2818	parity-pcm-before-edge-overrides	1118	0	0	1118	0.000907800	1.248723388
+previous-2818	benchmark-draws	1024	0	0	1024	0.001681578	0.898643792
+previous-2818	benchmark-after-overlap	1024	119	0	905	-0.465398520	1.148807287
+current-2818	parity-window-and-coefficients	1868	962	0	906	-1.249759078	1.248988986
+current-2818	parity-pcm-before-edge-overrides	1118	567	0	551	-1.244624615	1.247792006
+current-2818	benchmark-draws	1024	527	0	497	-0.899826527	0.895452857
+current-2818	benchmark-after-overlap	1024	531	0	493	-1.231142521	1.222162247

@@ -1,0 +1,5 @@
+arm	mxcsr	first_left	first_right	ninth_left	ninth_right	mismatching_pairs
+previous-2818	0x00001f80	641	-641	641	-641	0
+current-2818	0x00001f80	641	-641	641	-641	0
+buffered-4649	0x00001f80	640	-640	641	-641	8
+buffered-exact	0x00001f80	641	-641	641	-641	0

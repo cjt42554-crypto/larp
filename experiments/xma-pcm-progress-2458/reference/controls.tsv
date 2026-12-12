@@ -1,0 +1,4 @@
+revision	exit	test
+invalid	101	audio::xma_worker_tests::advance_read_dispatches_only_valid_slot_wakes
+stalled	0	audio::tests::serial_and_two_worker_partitions_produce_identical_output
+detected	101	audio::tests::serial_and_two_worker_partitions_produce_identical_output
