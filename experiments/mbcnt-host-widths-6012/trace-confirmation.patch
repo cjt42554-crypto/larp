@@ -1,0 +1,14 @@
+--- a/crates/larp-shader/src/emit/buffer_tests.rs
++++ b/crates/larp-shader/src/emit/buffer_tests.rs
+@@ -2891,4 +2891,5 @@
+             let got = run(&host, &lo_shader, &[[0, 0, 0, 0]], None).expect("hardware mbcnt_lo");
+             assert_eq!(got[0], 5, "hardware v_mbcnt_lo(-1, 5) on lane 0 must be 5");
++            eprintln!("MBCNT_LO {}", got[0]);
+
+             let hi_body = [0xD766_0000u32, 193 | ((128 + 7) << 9)];
+@@ -2896,4 +2897,5 @@
+             let got = run(&host, &hi_shader, &[[0, 0, 0, 0]], None).expect("hardware mbcnt_hi");
+             assert_eq!(got[0], 7, "hardware v_mbcnt_hi(-1, 7) on lane 0 must be 7");
++            eprintln!("MBCNT_HI {}", got[0]);
+         }
+     }

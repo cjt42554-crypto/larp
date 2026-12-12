@@ -1,0 +1,13 @@
+--- a/crates/larp-shader/src/emit/buffer_tests.rs
++++ b/crates/larp-shader/src/emit/buffer_tests.rs
+@@ -3046,7 +3046,9 @@
+                 }
+                 dump(host_width, guest_width, &shader.dxil);
+                 for selected in [3u32, 19] {
+-                    let got = run_words(&host, &shader, [selected, 0, 0, 0], 64 * 4)
++                    // Negative control moves the comparison into the upper half.
++                    // Keep the original expected low ballot and the same DXIL.
++                    let got = run_words(&host, &shader, [selected + 32, 0, 0, 0], 64 * 4)
+                         .expect("guest mbcnt lane readback");
+                     assert_eq!(got.len(), 64 * 4);
+                     for (i, values) in got.chunks_exact(4).enumerate() {
