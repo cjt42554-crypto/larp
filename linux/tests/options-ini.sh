@@ -168,6 +168,10 @@ printf 'frame_rate = 60\nstream_budget = 2500\n' > "$PKG/options.ini"
 # because it is the throwaway package's own path. run.sh reads options.ini from
 # the package root, which is why options.ini is written there.
 launch_argv() {
+  # Consecutive cases can expect the same value. Only accept this launch's files.
+  local rc=0
+  : > "$WORK/argv.txt"
+  : > "$WORK/argv.txt.frame_rate"
   # LARP_PRELOAD_THREADS is set for the same reason --print-env needs it.
   # shellcheck disable=SC2016  # $PKG and $@ are the inner shell's.
   env PATH="$STUBS:$PATH" STUBS="$STUBS" PKG="$PKG" LARP_ARGV_FILE="$WORK/argv.txt" \
@@ -175,7 +179,13 @@ launch_argv() {
     LARP_LINUX_CACHE="$WORK/cache" WINEPREFIX="$WORK/pfx" PROTONPATH="$PKG/proton" \
     LARP_GAME_EXE="$PKG/game.exe" LARP_PRELOAD_THREADS=1 \
     bash -c 'cd "$PKG" && bash linux/run.sh --no-tail "$PKG/game.exe" -- "$@"' _ "$@" \
-    > "$WORK/launch.out" 2>&1
+    > "$WORK/launch.out" 2>&1 || rc=$?
+  if (( rc != 0 )) || [[ ! -s "$WORK/argv.txt" || ! -s "$WORK/argv.txt.frame_rate" ]]; then
+    # A command substitution or pipeline cannot set FAILED in the parent shell.
+    printf 'launch_argv: status %d, expected fresh argv and frame rate records\n' "$rc" >&2
+    : > "$WORK/launch.failed"
+    return 1
+  fi
   sed -E 's|^.*/game\.exe$|<game>|' "$WORK/argv.txt"
 }
 # options.ini alone: the budget reaches the title once, right after --execute.
@@ -288,6 +298,10 @@ launch_argv --console series-s > /dev/null
 assert_eq "options.ini's frame_rate" "40" "$(launched_frame_rate)"
 LARP_FRAME_RATE=30 launch_argv --console series-s > /dev/null
 assert_eq "LARP_FRAME_RATE wins over options.ini" "30" "$(launched_frame_rate)"
+
+if [[ -e "$WORK/launch.failed" ]]; then
+  fail "every launch succeeded and reached the stub"
+fi
 
 if [[ "$FAILED" -eq 0 ]]; then
   printf 'All options.ini tests passed.\n'
