@@ -372,13 +372,10 @@ larp_has_stream_budget() {
   return 1
 }
 
-# A key from the package's options.ini: `key = value` lines, `;` or `#` starts a
-# comment, keys in any case, and a key named twice takes its last value: the
-# rules bin/launch.ps1 reads the file by for the Windows launchers. The file has
-# no sections, and launch.ps1 refuses one, so a key under a `[section]` header
-# (one pasted from a settings export's `[menu]`, say) is not this file's key and
-# is skipped. Prints nothing when the file or the key is not there; spaces
-# around the `=` are not part of the value.
+# Reads a key from the package's options.ini. Keys are case-insensitive and
+# the last definition before the first `[section]` header wins. Lines after
+# that header are ignored. A `;` or `#` begins a comment. Whitespace is removed
+# before matching. Prints nothing if the file or key is absent.
 larp_options_ini() {
   local repo_root="$1" key="${2,,}" line value="" found="" in_section=""
   [[ -f "$repo_root/options.ini" ]] || return 0
@@ -396,7 +393,6 @@ larp_options_ini() {
     fi
   done < "$repo_root/options.ini"
   [[ -z "$found" ]] || printf '%s\n' "$value"
-
 }
 
 larp_find_proton() {
