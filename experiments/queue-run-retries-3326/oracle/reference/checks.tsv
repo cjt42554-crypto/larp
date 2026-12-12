@@ -1,0 +1,6 @@
+check	result	count
+tests	passed	50
+production_regression_arms	passed	4
+bitmap_cases	matched	512
+bitmap_checkpoints	matched	2560
+arm_mutation_pairs	rejected	8

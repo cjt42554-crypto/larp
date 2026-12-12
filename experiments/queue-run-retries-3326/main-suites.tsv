@@ -1,0 +1,7 @@
+arm	suite	passed	failed	ignored	adapter_id	executable_sha256
+tip	sendprep	3	0	0	no-gpu	04d3cb991cf2ac4d07204a0fed24351ff5566230e278e75be6f8f168732726ea
+tip	suspend	1	0	0	1002:13c0	04d3cb991cf2ac4d07204a0fed24351ff5566230e278e75be6f8f168732726ea
+tip	suspend	1	0	0	10de:2d59	04d3cb991cf2ac4d07204a0fed24351ff5566230e278e75be6f8f168732726ea
+stack	sendprep	7	0	0	no-gpu	9a96ca34a11bd692e198a0ec8626bf31d025df1e55c0eb795cee2fe15dbd2b4c
+stack	suspend	1	0	0	1002:13c0	9a96ca34a11bd692e198a0ec8626bf31d025df1e55c0eb795cee2fe15dbd2b4c
+stack	suspend	1	0	0	10de:2d59	9a96ca34a11bd692e198a0ec8626bf31d025df1e55c0eb795cee2fe15dbd2b4c

@@ -1,0 +1,5 @@
+arm	boundary_vectors	split_cases	candidate_decisions	skipped_prefix_takes	checked_suffix_write_queries
+baseline	4096	371	14217	0	348270
+envelope	4096	371	14217	0	348270
+deferred	4096	371	14217	3954	227048
+combined	4096	371	14217	3954	227048

@@ -1,0 +1,60 @@
+--- a/crates/larp-gpu/src/host/sendprep.rs
++++ b/crates/larp-gpu/src/host/sendprep.rs
+@@ -156,9 +156,14 @@
+                 true
+             });
+         }
+-        // Only suffix title writes query prefix reads. Since the suffix
+-        // only shrinks, a read skipped here cannot be needed on a retry.
+-        let need_reads = rest.iter().any(|s| !s.title_writes.is_empty());
++        // The envelope contains every suffix title write and can only
++        // shrink, so a read outside it cannot be needed on a retry.
++        let (lo, hi) = rest
++            .iter()
++            .flat_map(|s| &s.title_writes)
++            .filter(|&&(a, b)| a < b)
++            .fold((usize::MAX, 0), |(lo, hi), &(a, b)| (lo.min(a), hi.max(b)));
++        let need_reads = lo < hi;
+         for s in sums {
+             for &(owner, a, b) in &s.writes {
+                 if a < b {
+@@ -167,7 +172,9 @@
+                 }
+             }
+             if need_reads {
+-                self.read.extend(s.reads.iter().filter_map(|&(_, a, b, _)| (a < b).then_some((a, b))));
++                self.read.extend(s.reads.iter().filter_map(|&(_, a, b, _)| {
++                    (a < b && a < hi && lo < b).then_some((a, b))
++                }));
+             }
+             for &copy in &s.non_carded_refreshes {
+                 if !self.non_carded_refreshes.contains(&copy) {
+@@ -398,6 +405,28 @@
+     }
+
+     #[test]
++    fn prefix_skips_reads_outside_all_remaining_title_writes() {
++        let mut sums = [Summary::default(), Summary::default(), Summary::default()];
++        sums[1].title_writes.push((10, 12));
++        sums[2].title_writes.extend([(4, 6), (0, 0), (15, 14)]);
++        sums[0].reads.extend([(0, 2, 4, K_COPY), (0, 12, 15, K_COPY)]);
++        let mut prefix = super::Prefix::default();
++        prefix.take(&sums[..1], &sums[1..]);
++        assert!(prefix.read.is_empty());
++        assert!(super::is_cut_safe(&prefix, &sums[1..]));
++
++        // A read in the gap between writes is safe. A partial overlap
++        // or a read spanning both writes must still prevent the cut.
++        for (from, to, safe) in [(6, 10, true), (3, 5, false), (11, 13, false), (3, 13, false)] {
++            sums[0].reads.push((0, from, to, K_COPY));
++            let mut prefix = super::Prefix::default();
++            prefix.take(&sums[..1], &sums[1..]);
++            assert_eq!(super::is_cut_safe(&prefix, &sums[1..]), safe, "{from}..{to}");
++            let _ = sums[0].reads.pop();
++        }
++    }
++
++    #[test]
+     fn retries_check_reads_from_both_sides_of_the_previous_cut() {
+         // The first candidate is before list 4. Its Run forces a retry.
+         // The next check needs both the old prefix and the new list.

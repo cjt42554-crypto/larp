@@ -1,0 +1,36 @@
+--- a/crates/larp-gpu/src/host/sendprep.rs
++++ b/crates/larp-gpu/src/host/sendprep.rs
+@@ -202,11 +202,8 @@
+             .any(|&(owner, a, b)| owner == copy && a < to && b > from)
+ }
+
+-/// Returns `true` if `rest` is closed against `p` (safe to cut before `rest`).
++/// Returns `true` if the Run-free suffix `rest` is closed against `p` (safe to cut before `rest`).
+ fn is_cut_safe(p: &Prefix, rest: &[Summary]) -> bool {
+-    if rest.iter().any(|s| s.run) {
+-        return false;
+-    }
+     if !p.non_carded_refreshes.is_empty()
+         && rest
+             .iter()
+@@ -288,9 +285,17 @@
+         }
+         // The prefix is only queried at attempted cuts.
+         let rest = &sums[j..];
+-        prefix.take(&sums[prefix_end..j], rest);
+-        prefix_end = j;
+-        if is_cut_safe(&prefix, rest) {
++        // A Run in the suffix already rules out this cut. Count the
++        // attempt but defer the prefix work. A later attempt must
++        // include all the lists we skipped, including the Run itself.
++        let safe = if rest.iter().any(|s| s.run) {
++            false
++        } else {
++            prefix.take(&sums[prefix_end..j], rest);
++            prefix_end = j;
++            is_cut_safe(&prefix, rest)
++        };
++        if safe {
+             bounds.push(j);
+             while t < targets.len() && weight >= targets[t] {
+                 t += 1;
