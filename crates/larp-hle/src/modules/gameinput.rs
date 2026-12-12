@@ -29,6 +29,8 @@ mod haptics;
 mod taps;
 mod playstation;
 mod ps5_trigger;
+#[cfg(feature = "diagnostics")]
+mod rumble_probe;
 mod script;
 mod sdl;
 mod stats;
@@ -1072,6 +1074,8 @@ impl Hub {
                 (lock(&self.rumbler))(slot, (wanted >> 16) as u16, wanted as u16);
             }
         }
+        #[cfg(feature = "diagnostics")]
+        rumble_probe::flush();
     }
 
     fn state(&self) -> MutexGuard<'_, State> {
@@ -1716,6 +1720,8 @@ extern "system" fn set_rumble(this: *const Device, params: *const [f32; 4]) {
     let wanted = RUMBLE_SET | u64::from(speed(low)) << 16 | u64::from(speed(high));
     device.hub().rumble[device.index].store(wanted, Ordering::Relaxed);
     stats::rumble(asked.elapsed());
+    #[cfg(feature = "diagnostics")]
+    rumble_probe::queued((wanted >> 16) as u16, wanted as u16);
 }
 
 const RUMBLE_SET: u64 = 1 << 32;

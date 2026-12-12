@@ -1806,6 +1806,10 @@ mod host {
                     outgoing_triggers,
                     lightbar,
                 );
+                #[cfg(feature = "diagnostics")]
+                if kind == Sony::DualSense {
+                    super::super::rumble_probe::native(bluetooth, wanted.0, wanted.1, &report);
+                }
                 if !write(handle, wrote, &report) && !write_failed && !RELEASING.load(Ordering::Acquire)
                 {
                     write_failed = true;

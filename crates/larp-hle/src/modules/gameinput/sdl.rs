@@ -560,6 +560,8 @@ impl Thread<'_> {
                 continue;
             };
             let stop = speeds == (0, 0);
+            #[cfg(feature = "diagnostics")]
+            super::rumble_probe::sdl(low, high);
             // SAFETY: an open gamepad.
             let sent = unsafe {
                 (self.api.rumble_gamepad)(
