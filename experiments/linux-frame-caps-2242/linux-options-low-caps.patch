@@ -1,0 +1,61 @@
+diff --git a/docs/linux.md b/docs/linux.md
+index a46ad588..afbfe972 100644
+--- a/docs/linux.md
++++ b/docs/linux.md
+@@ -72,5 +72,7 @@ Install **Proton - Experimental** through Steam (or set `PROTONPATH=/path/to/pro
+    Full output is written to `play.log` inside your data directory and streamed to the terminal (`--no-tail` disables streaming; `--dry-run` skips `--execute`).
+
+-   The launch also reads the package's `options.ini` as `bin/launch.ps1` does on Windows: `frame_rate` (30, 40 or 60) sets the frame cap and `stream_budget` (MB, as `2000`, or `default`) becomes `--stream-budget`; `LARP_FRAME_RATE` and your own `--stream-budget` win over the file.
++   The launcher reads the package's `options.ini`. It uses `LARP_FRAME_RATE` when it is non-empty. Otherwise, it uses the file's `frame_rate` (15, 20, 25, 30, 40 or 60 FPS) and falls back to 60 FPS if that value is missing or invalid.
++
++   A numeric `stream_budget` in MB (for example, `2000`) becomes `--stream-budget`. Use `default` for the title's own budget. A `--stream-budget` argument takes precedence over the file.
+
+ ---
+diff --git a/linux/run.sh b/linux/run.sh
+index ec3fa3e6..92134dfb 100755
+--- a/linux/run.sh
++++ b/linux/run.sh
+@@ -212,7 +212,7 @@ OPTIONS_FRAME_RATE="$(larp_options_ini "$REPO_ROOT" frame_rate)"
+ if [[ -n "$OPTIONS_FRAME_RATE" && -z "${LARP_FRAME_RATE:-}" ]]; then
+   case "$OPTIONS_FRAME_RATE" in
+-    30|40|60) LARP_FRAME_RATE="$OPTIONS_FRAME_RATE" ;;
++    15|20|25|30|40|60) LARP_FRAME_RATE="$OPTIONS_FRAME_RATE" ;;
+     *)
+-      printf 'warning: %s: frame_rate is 30, 40 or 60, not "%s"; using 60.\n' \
++      printf 'warning: %s: unsupported frame_rate "%s". Expected 15, 20, 25, 30, 40 or 60. Using 60.\n' \
+         "$REPO_ROOT/options.ini" "$OPTIONS_FRAME_RATE" >&2
+       ;;
+diff --git a/linux/tests/options-ini.sh b/linux/tests/options-ini.sh
+index 6a539577..97aa3aa8 100755
+--- a/linux/tests/options-ini.sh
++++ b/linux/tests/options-ini.sh
+@@ -119,4 +119,5 @@ cp "$TESTS_DIR/../run.sh" "$PKG/linux/run.sh"
+ cp "$COMMON_SH" "$PKG/linux/common.sh"
+ touch "$PKG/bin/larp.exe" "$PKG/proton/proton" "$PKG/game.exe"
++unset LARP_FRAME_RATE
+
+ # LARP_PRELOAD_THREADS is set because --print-env prints it unconditionally and
+@@ -238,5 +239,5 @@ assert_eq "malformed stream_budget: no budget passed" "0" "$(printf '%s\n' "$arg
+ assert_eq "malformed frame_rate: 60" "60" "$(launched_frame_rate)"
+ assert_eq "malformed values are warned about" "2" \
+-  "$(grep -cE 'frame_rate is 30, 40 or 60, not "45"|stream_budget is default or a number of MB .*not "lots"' "$WORK/launch.out")"
++  "$(grep -cE 'frame_rate .*"45".*[Uu]sing 60|stream_budget is default or a number of MB .*not "lots"' "$WORK/launch.out")"
+ printf 'stream_budget = 0\n' > "$PKG/options.ini"
+ assert_eq "a budget of 0 is malformed: none passed" "0" "$(launch_argv --console series-s | grep -c -- '--stream-budget')"
+@@ -250,7 +251,13 @@ assert_eq "no options.ini: 60" "60" "$(launched_frame_rate)"
+
+ # Precedence for the frame rate: the environment, then options.ini, then 60.
+-printf 'frame_rate = 40\n' > "$PKG/options.ini"
+-launch_argv --console series-s > /dev/null
+-assert_eq "options.ini's frame_rate" "40" "$(launched_frame_rate)"
++for rate in 15 20 25 30 40 60; do
++  printf 'frame_rate = %s\n' "$rate" > "$PKG/options.ini"
++  launch_argv --console series-s > /dev/null
++  assert_eq "options.ini: frame_rate = $rate" "$rate" "$(launched_frame_rate)"
++done
++
++printf 'frame_rate = 25\n' > "$PKG/options.ini"
++LARP_FRAME_RATE='' launch_argv --console series-s > /dev/null
++assert_eq "empty LARP_FRAME_RATE falls through to options.ini" "25" "$(launched_frame_rate)"
+ LARP_FRAME_RATE=30 launch_argv --console series-s > /dev/null
+ assert_eq "LARP_FRAME_RATE wins over options.ini" "30" "$(launched_frame_rate)"
