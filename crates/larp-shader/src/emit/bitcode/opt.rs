@@ -898,21 +898,16 @@ impl Module {
         )
     }
 
-    /// Whether `v` is a nonzero, normal, finite `f32` constant of either sign
-    /// (`f32::MIN_POSITIVE <= |k| <= f32::MAX`).
-    fn is_nonzero_normal_f32_const(&self, v: V) -> bool {
-        matches!(
-            v,
-            V::Const(c) if matches!(
-                self.consts[c as usize].1,
-                Const::Float(bits) if (0x0080_0000..0x7f80_0000).contains(&(bits & 0x7fff_ffff))
-            )
-        )
-    }
-
     /// Whether `v` is the exact `+0.0f32` constant (`0x0000_0000`, never `-0.0`).
     fn is_pos_zero_f32_const(&self, v: V) -> bool {
         matches!(v, V::Const(c) if matches!(self.consts[c as usize].1, Const::Float(0)))
+    }
+
+    /// Exponent of a power of two that bounds the magnitude of a finite f32.
+    fn upper_f32_magnitude_exp(k: f32) -> f32 {
+        let bits = k.abs().max(1.0e-30).to_bits();
+        let exp = ((bits >> 23) & 0xff) as i32 - 127;
+        (exp + i32::from(bits & 0x007f_ffff != 0)) as f32
     }
 
     /// Computes conservative, sound [`FloatNonNeg`] properties of an `f32` SSA
@@ -923,7 +918,7 @@ impl Module {
                 let f = f32::from_bits(bits);
                 let sign0 = (bits >> 31) == 0;
                 if f.is_finite() {
-                    let e = f.abs().max(1e-30).log2().ceil();
+                    let e = Self::upper_f32_magnitude_exp(f);
                     return FloatNonNeg {
                         bound: Some(e),
                         nonneg_zero: sign0,
@@ -1025,19 +1020,26 @@ impl Module {
                         || (same && pa.bound.is_some_and(|e| e <= 0.0)),
                 }
             }
-            // In LLVM/DXIL bitcode, opcode 3 (`Bin::UDiv`) encodes `fdiv` on float types.
-            Op::Bin(Bin::UDiv, a, b) => {
-                if self.is_nonzero_normal_f32_const(*b)
-                    && let Some(kb) = self.f32_const(*b)
-                {
+            // In LLVM/DXIL bitcode, opcode 4 (`Bin::SDiv`) encodes `fdiv` on float types.
+            Op::Bin(Bin::SDiv, a, b) => {
+                if let Some(kb) = self.f32_const(*b).filter(|k| k.is_normal()) {
                     let pa = info(*a);
-                    // `is_nonzero_normal_f32_const` guarantees `|kb| >= f32::MIN_POSITIVE`
-                    // (2^-126), so `log2().floor()` is exact in `[-126.0, 127.0]`.
-                    let ek = kb.abs().log2().floor();
+                    // For a normal divisor its exponent is the exact floor of log2(|kb|).
+                    // Computing log2 in f32 can round up just below a power of two.
+                    let ek = ((kb.to_bits() >> 23) & 0xff) as f32 - 127.0;
+                    let unsigned = matches!(a, V::Inst(i) if matches!(
+                        self.insts[*i as usize].op, Op::Cast(Cast::UiToFp, _)
+                    ));
+                    let literal = self
+                        .f32_const(*a)
+                        .is_some_and(|k| k.to_bits() == 0 || (k.is_finite() && k >= 1.0));
+                    // A zero-or-at-least-one numerator and this divisor limit
+                    // keep nonzero results well above the subnormal boundary.
+                    let nonneg_zero = kb > 0.0 && kb <= 1.0e30 && (unsigned || literal);
                     return FloatNonNeg {
                         bound: pa.bound.and_then(|ea| held(ea - ek)),
-                        nonneg_zero: pa.nonneg_zero && kb > 0.0,
-                        unit_interval: pa.unit_interval && kb >= 1.0,
+                        nonneg_zero,
+                        unit_interval: false,
                     };
                 }
                 FloatNonNeg::default()
@@ -1169,8 +1171,8 @@ impl Module {
                                     iargs[1..].iter().find(|&&x| self.f32_const(x).is_some())
                                 && let Some(ki) = self.f32_const(inner_k).filter(|k| k.is_finite())
                             {
-                                let eo = ko.abs().max(1e-30).log2().ceil();
-                                let ei = ki.abs().max(1e-30).log2().ceil();
+                                let eo = Self::upper_f32_magnitude_exp(ko);
+                                let ei = Self::upper_f32_magnitude_exp(ki);
                                 bound = Some(eo.max(ei));
                                 clamp_unit = self.is_pos_normal_f32_const(outer_k)
                                     && self.is_pos_normal_f32_const(inner_k)
@@ -10466,11 +10468,13 @@ mod legacy_mul_fold_tests {
                     let sq = s.m.bin(b, Bin::Mul, xf, xf);
                     emit_legacy_mul(&mut s, b, sq, two)
                 }
-                // 8: (saturate(x) / 255.0) * saturate(y)
+                // 8: (float(x) / 255.0) * float(y), with x and y unsigned.
                 8 => {
+                    let x = s.m.cast(b, Cast::UiToFp, xi, f32t);
+                    let y = s.m.cast(b, Cast::UiToFp, yi, f32t);
                     let k255 = s.m.f32(255.0f32.to_bits());
-                    let q = s.m.bin(b, Bin::UDiv, sat_x, k255);
-                    emit_legacy_mul(&mut s, b, q, sat_y)
+                    let q = s.m.bin(b, Bin::SDiv, x, k255);
+                    emit_legacy_mul(&mut s, b, q, y)
                 }
                 // 9: squaring `mleg(xf, xf)` (e.g. equal factors after CSE)
                 9 => emit_legacy_mul(&mut s, b, xf, xf),
@@ -10489,6 +10493,46 @@ mod legacy_mul_fold_tests {
         for kind in 0..=10u8 {
             assert_eq!(run_case(kind), 0, "positive case {kind} must fold away select");
         }
+    }
+
+    #[test]
+    fn fdiv_guard_respects_zero_and_exponent_edges() {
+        for (divisor, selects) in [
+            (255.0, 0),
+            (1.0e-35, 1),
+            (0.0, 1),
+            (-0.0, 1),
+            (-255.0, 1),
+            (f32::MAX, 1),
+        ] {
+            let mut s = Shader::new(false);
+            let b = s.entry;
+            let f32t = s.t.f32;
+            let (xi, yi) = load_two_u32s(&mut s, b);
+            let x = s.m.cast(b, Cast::UiToFp, xi, f32t);
+            let y = s.m.cast(b, Cast::UiToFp, yi, f32t);
+            let k = s.m.f32(divisor.to_bits());
+            let q = s.m.bin(b, Bin::SDiv, x, k);
+            let out = emit_legacy_mul(&mut s, b, q, y);
+            sink_f32(&mut s, b, out);
+            s.m.terminate(b, Term::Ret);
+            s.m.optimise(FOLD | DEAD);
+            assert_eq!(count_selects(&s.m), selects, "divisor {divisor:?}");
+        }
+
+        let mut s = Shader::new(false);
+        let divisor = f32::from_bits(16.0f32.to_bits() - 1);
+        let one = s.m.f32(1.0f32.to_bits());
+        let k = s.m.f32(divisor.to_bits());
+        let q = s.m.bin(s.entry, Bin::SDiv, one, k);
+        let props = s.m.float_nonneg_info(q, 8);
+        assert!(1.0 / divisor > 1.0 / 16.0);
+        assert_eq!(props.bound, Some(-3.0));
+        assert!(props.nonneg_zero);
+
+        let above = s.m.f32(16.0f32.to_bits() + 1);
+        let q = s.m.bin(s.entry, Bin::SDiv, above, one);
+        assert_eq!(s.m.float_nonneg_info(q, 8).bound, Some(5.0));
     }
 
     #[test]
@@ -10545,13 +10589,13 @@ mod legacy_mul_fold_tests {
                 7 => {
                     let ui = s.m.cast(b, Cast::UiToFp, xi, f32t);
                     let tiny = s.m.f32(1e-35f32.to_bits());
-                    let q = s.m.bin(b, Bin::UDiv, ui, tiny);
+                    let q = s.m.bin(b, Bin::SDiv, ui, tiny);
                     emit_legacy_mul(&mut s, b, q, sat_x)
                 }
                 // 8: FDiv sat_x / f32::MIN_POSITIVE hits bound 0 - (-126) = 126 (must stay unbounded)
                 8 => {
                     let min_pos = s.m.f32(f32::MIN_POSITIVE.to_bits());
-                    let q = s.m.bin(b, Bin::UDiv, sat_x, min_pos);
+                    let q = s.m.bin(b, Bin::SDiv, sat_x, min_pos);
                     emit_legacy_mul(&mut s, b, q, sat_x)
                 }
                 // 9: FAbs(x) * saturate(y): FAbs(x) can be +Inf, and +Inf * +0.0 = NaN
