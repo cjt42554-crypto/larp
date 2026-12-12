@@ -2812,7 +2812,12 @@ mod tests {
         let _serial = lock(&CONTEXT_TESTS);
         const SLOTS: usize = 6;
         const ROUNDS: usize = 60;
+        const RING_BLOCKS: usize = 4;
+        const RING_BYTES: usize = RING_BLOCKS * BLOCK_BYTES;
         let stream = silent_stream();
+        let sample = |slot: usize, index: usize| {
+            (((slot as i32 + 1) * 977 + (index as i32) * 31) & 0x7fff) as i16
+        };
 
         let make_state = || -> (Xma, Vec<u32>, Vec<(*mut std::ffi::c_void, *mut std::ffi::c_void, u32)>) {
             let mut words = vec![0u32; SLOTS * 16];
@@ -2829,10 +2834,9 @@ mod tests {
                     output.cast::<u8>().write_bytes(0, 0x4000);
                 }
                 let mut voice = queued_voice(0);
-                // Seed distinct, deterministic non-zero PCM per slot and block so
-                // any frame/slot reordering or dropped sample is caught.
-                voice.pcm = (0..(ROUNDS + 4) * SAMPLES_PER_BLOCK)
-                    .map(|k| (((i as i32 + 1) * 977 + (k as i32) * 31) & 0x7fff) as i16)
+                // Seed deterministic PCM per slot and block for the absolute check below.
+                voice.pcm = (0..(ROUNDS + RING_BLOCKS) * SAMPLES_PER_BLOCK)
+                    .map(|index| sample(i, index))
                     .collect();
                 voice.ended = false;
                 slots.push(Slot {
@@ -2842,7 +2846,7 @@ mod tests {
                 });
                 bufs.push((input, output, output_apu));
                 let ctx = Context(unsafe { words.as_mut_ptr().add(i * 16) });
-                ctx.set(0, 2 | 20 << 12 | 1 << 20 | 4 << 22);
+                ctx.set(0, 2 | 20 << 12 | 1 << 20 | (RING_BLOCKS as u32) << 22);
                 ctx.set(1, 1 << 31 | 3 << 27);
                 ctx.set(2, 32);
                 ctx.set(3, 32);
@@ -2869,7 +2873,7 @@ mod tests {
         let (in0, out0) = (step_in.clone(), step_out.clone());
         let w0 = std::thread::spawn(move || {
             let mut b0 = Vec::new();
-            for _ in 0..ROUNDS {
+            for _ in 0..=ROUNDS {
                 in0.wait();
                 p0.pump_partition(&mut b0, 0, 2);
                 out0.wait();
@@ -2879,17 +2883,20 @@ mod tests {
         let (in1, out1) = (step_in.clone(), step_out.clone());
         let w1 = std::thread::spawn(move || {
             let mut b1 = Vec::new();
-            for _ in 0..ROUNDS {
+            for _ in 0..=ROUNDS {
                 in1.wait();
                 p1.pump_partition(&mut b1, 1, 2);
                 out1.wait();
             }
         });
         let mut mismatch = None;
-        for round in 0..ROUNDS {
-            for slot in 0..SLOTS as u32 {
-                assert!(serial_xma.advance_read_no_wake(slot, 1));
-                assert!(par_xma.advance_read_no_wake(slot, 1));
+        // First fill the empty rings on both paths. Each later read frees one block.
+        for round in 0..=ROUNDS {
+            if round > 0 {
+                for slot in 0..SLOTS as u32 {
+                    assert!(serial_xma.advance_read_no_wake(slot, 1));
+                    assert!(par_xma.advance_read_no_wake(slot, 1));
+                }
             }
             serial_xma.pump_partition(&mut busy, 0, 1);
             step_in.wait();
@@ -2901,11 +2908,18 @@ mod tests {
                 // write again until the next step_in rendezvous.
                 let (serial, parallel) = unsafe {
                     (
-                        std::slice::from_raw_parts(serial_bufs[i].1.cast::<u8>(), 4 * 256),
-                        std::slice::from_raw_parts(par_bufs[i].1.cast::<u8>(), 4 * 256),
+                        std::slice::from_raw_parts(serial_bufs[i].1.cast::<u8>(), RING_BYTES),
+                        std::slice::from_raw_parts(par_bufs[i].1.cast::<u8>(), RING_BYTES),
                     )
                 };
-                if serial != parallel {
+                // Compare in consumption order, starting at the oldest block. Two
+                // workers can agree with the serial output even if both stop writing.
+                let head = round % RING_BLOCKS * BLOCK_BYTES;
+                let ordered = serial[head..].iter().chain(&serial[..head]).copied();
+                let first = round * SAMPLES_PER_BLOCK;
+                let expected = (first..first + RING_BLOCKS * SAMPLES_PER_BLOCK)
+                    .flat_map(|index| sample(i, index).to_le_bytes());
+                if serial != parallel || !ordered.eq(expected) {
                     mismatch.get_or_insert((round, i));
                 }
             }
@@ -2918,6 +2932,7 @@ mod tests {
         for i in 0..SLOTS {
             let s_blocks = lock(&serial_xma.slots[i].ring).blocks;
             let p_blocks = lock(&par_xma.slots[i].ring).blocks;
+            assert_eq!(s_blocks, ROUNDS, "slot {i} read count");
             assert_eq!(p_blocks, s_blocks, "slot {i} block count mismatch");
             // SAFETY: both output buffers are 0x4000 bytes.
             let s_pcm = unsafe { std::slice::from_raw_parts(serial_bufs[i].1.cast::<u8>(), 0x4000) };
