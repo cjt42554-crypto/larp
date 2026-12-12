@@ -1,0 +1,4 @@
+batch	candidate_count	launches	nonoverlapping_readback_windows	readback_files	readback_dispatches	readback_words	mismatched_words	recorded_pairs	valid_pairs	rejected_pairs	physical_dxil_dumps
+options	5	105	90	630	1950	21626280	0	15360	15359	1	30
+rounds	6	126	108	756	2340	25951536	0	18432	18427	5	36
+confirm	3	63	54	378	1170	12975768	0	9216	9213	3	18

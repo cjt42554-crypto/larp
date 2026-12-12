@@ -1,0 +1,10 @@
+batch	variant	device	stage	fixture	pass	pair	order	clock_hz	baseline_duration_ticks	candidate_duration_ticks	inter_dispatch_gap_ticks	reason
+options	wave-scoped	nvidia-1000000	reverse	long-g1	1	8	BA	1000000000	0	5568	0	second_duration_nonpositive
+rounds	rolling	nvidia-1000000	forward	long-g1	0	8	AB	1000000000	1568	0	0	second_duration_nonpositive
+rounds	rolling-first	nvidia-1000000	forward	long-g1	1	10	BA	1000000000	0	864	2368	second_duration_nonpositive
+rounds	rolling-full	nvidia-1000000	reverse	long-g1	1	46	BA	1000000000	0	3040	0	second_duration_nonpositive
+rounds	rolling-full	nvidia-1000000	reverse	long-g1	1	48	BA	1000000000	736	0	0	first_duration_nonpositive
+rounds	rolling-full	nvidia-1000000	reverse	short-g1	0	28	AB	1000000000	416	0	2624	second_duration_nonpositive
+confirm	ping-join	nvidia-1000000	forward	short-g1	0	0	AB	1000000000	2816	0	0	second_duration_nonpositive
+confirm	ping-join	nvidia-1000000	reverse	short-g1	1	58	BA	1000000000	416	0	0	first_duration_nonpositive
+confirm	rolling	nvidia-1000000	forward	short-g8	1	27	AB	1000000000	0	2464	0	first_duration_nonpositive

@@ -1,0 +1,89 @@
+--- a/shaders/replace/0aa7934094794dbf.compute.hlsl
++++ b/shaders/replace/0aa7934094794dbf.compute.hlsl
+@@ -39,7 +39,7 @@
+ static const uint SharedWords = 4 * GroupSize;
+ static const uint ValidWord = 1u << 16;
+ groupshared uint sharedWork[SharedWords];
+-groupshared uint sharedMaxOperations;
++groupshared uint sharedMaxOperations[2];
+
+ uint readWork(globallycoherent RWBuffer<uint> workspace, uint base, uint index) {
+     if (index < SharedWords) {
+@@ -115,14 +115,17 @@
+     uint pc = start + 1;
+     uint workBase = entry.y * 8;
+     for (uint round = 0; round < header.w; ++round) {
++        // An empty round can still be reading the other counter. The
++        // intervening round's entry barrier retired all users of this one.
++        uint side = round & 1;
++        if (thread == 0) sharedMaxOperations[side] = 0;
+         AllMemoryBarrierWithGroupSync();
+         uint operations = 0;
+         if (round < streamRounds) operations = program[table + pc++];
+-        if (thread == 0) sharedMaxOperations = 0;
+-        AllMemoryBarrierWithGroupSync();
+-        InterlockedMax(sharedMaxOperations, operations);
+-        AllMemoryBarrierWithGroupSync();
+-        for (uint i = 0; i < sharedMaxOperations; ++i) {
++        InterlockedMax(sharedMaxOperations[side], operations);
++        GroupMemoryBarrierWithGroupSync();
++        uint slots = sharedMaxOperations[side];
++        for (uint i = 0; i < slots; ++i) {
+             uint opcode = 0;
+             uint first = 0;
+             uint second = 0;
+@@ -176,9 +179,11 @@
+                 }
+             }
+             if (active) pc = (pc | 3u) + arity * count;
+-            // Every lane reaches this barrier, including lanes past the end of their stream.
+-            // The next operation slot may read values written by another lane here.
+-            AllMemoryBarrierWithGroupSync();
++            // Before the next operand read, even an empty next round has
++            // a full entry barrier after resetting its separate counter.
++            // Keep the fence between slots and at the end of the last round.
++            if (i + 1 < slots || round + 1 == header.w)
++                AllMemoryBarrierWithGroupSync();
+         }
+     }
+ }
+--- a/crates/larp-gpu/src/shader_replace.rs
++++ b/crates/larp-gpu/src/shader_replace.rs
+@@ -632,12 +632,19 @@
+ fn formula_operation_synchronizes_each_same_round_operation() {
+     let source =
+         include_str!("../../../shaders/replace/0aa7934094794dbf.compute.hlsl").replace("\r\n", "\n");
+-    assert!(source.contains("InterlockedMax(sharedMaxOperations, operations)"));
+-    assert!(source.contains("for (uint i = 0; i < sharedMaxOperations; ++i)"));
+-    let loop_body = source
+-        .split_once("for (uint i = 0; i < sharedMaxOperations; ++i)")
+-        .expect("uniform operation loop")
+-        .1;
++    assert!(source.contains("groupshared uint sharedMaxOperations[2];"));
++    let (counts, loop_body) = source
++        .split_once("for (uint i = 0; i < slots; ++i)")
++        .expect("uniform operation loop");
++    let (_, counts) = counts.split_once("uint side = round & 1;").expect("alternate counts");
++    let reset = counts.find("sharedMaxOperations[side] = 0;").expect("count reset");
++    let entry = counts.find("AllMemoryBarrierWithGroupSync();").expect("round entry");
++    let maximum = counts
++        .find("InterlockedMax(sharedMaxOperations[side], operations);")
++        .expect("all lanes contribute their operation count");
++    let publish = counts.find("GroupMemoryBarrierWithGroupSync();").expect("publish the count");
++    let limit = counts.find("uint slots = sharedMaxOperations[side];").expect("uniform count");
++    assert!(reset < entry && entry < maximum && maximum < publish && publish < limit);
+     let operand_read = loop_body
+         .find("xWord = readWork(workspace, workBase, first);")
+         .expect("operand read is staged");
+@@ -651,6 +658,11 @@
+         operand_read < barrier && barrier < shared_write,
+         "every lane must finish same-slot operand reads before any lane writes"
+     );
++    let tail = &loop_body[shared_write..];
++    let (_, after_test) = tail
++        .split_once("if (i + 1 < slots || round + 1 == header.w)")
++        .expect("only the final slot of a nonterminal round can share the next entry fence");
++    assert!(after_test.trim_start().starts_with("AllMemoryBarrierWithGroupSync();"));
+ }
+
+ #[cfg(test)]
