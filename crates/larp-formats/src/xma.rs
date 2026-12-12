@@ -3125,6 +3125,18 @@ mod tests {
         }
     }
 
+    #[test]
+    fn stereo_pcm_rounds_ties_across_the_vector_tail() {
+        let midpoint = f32::from_bits(0x3ca0_2000); // 640.5 in PCM units.
+        let left = [midpoint; 17];
+        let right = [-midpoint; 17];
+        for pairs in [9, 7, 8, 10, 15, 16, 17] {
+            let mut out = Vec::new();
+            append_i16_stereo(&left[..pairs], &right[..pairs], &mut out);
+            assert_eq!(out, [641_i16, -641].repeat(pairs), "stereo pair count {pairs}");
+        }
+    }
+
     /// Verifies AVX2 `window_overlap` and PCM `i16` conversion parity against
     /// their scalar paths, reporting peak and RMS error across subframe sizes
     /// and decoded XMA2 stereo frame output.
