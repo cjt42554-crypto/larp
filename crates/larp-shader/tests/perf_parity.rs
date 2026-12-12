@@ -177,7 +177,7 @@ fn build_pixel(wave64: bool) -> (NativeProgram, Vec<u8>) {
     osg1.extend_from_slice(&0u32.to_le_bytes()); // stream
     osg1.extend_from_slice(&40u32.to_le_bytes()); // name_at
     osg1.extend_from_slice(&0u32.to_le_bytes()); // index
-    osg1.extend_from_slice(&66u32.to_le_bytes()); // kind = SV_Target
+    osg1.extend_from_slice(&64u32.to_le_bytes()); // kind = SV_Target
     osg1.extend_from_slice(&3u32.to_le_bytes()); // comp = float
     osg1.extend_from_slice(&0u32.to_le_bytes()); // register
     osg1.extend_from_slice(&0xFu32.to_le_bytes()); // mask
@@ -302,8 +302,8 @@ fn wave32_and_wave64_dxil_parity() {
         ("cs_w64_early_out_h32", 2644, "33149e78cf7142aa5ab7bf8961321d87123560681d966618eb02675e3ae5aa39"),
         ("cs_w32_large", 4752, "6677ed8828430997ca45a68c662c7a79cb5d93d21b1c8e4661b3542468e83bff"),
         ("cs_w64_large_h32", 3528, "6058178501c058a24a2899316386285d14c13273503990b5e88f2b8856dd624a"),
-        ("ps_w32_lane", 1490, "cf05ef3807229852d1c12e720467ebf4c373add6c2691b7430f4629733faf84d"),
-        ("ps_w64_lane", 1498, "b150d01cc63218a0db163038fd252741129f49c991ec751ff7f482e2f9f6064b"),
+        ("ps_w32_lane", 1718, "bbf01fdd7833ec638ee8e3abbd2481b0fd573873c949f74dfd244d0560099387"),
+        ("ps_w64_lane", 1814, "ee0a68d7586842546f9fb0b702328305f95dbb13cfc8815128c5f2100904bce4"),
     ];
     let mut failures = Vec::new();
     for ((name, host_wave, native, osg1), &(exp_name, exp_len, exp_hash)) in
