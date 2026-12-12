@@ -434,7 +434,7 @@ mod tests {
                 !read_done.load(Ordering::SeqCst),
                 "the read returned while the list was locked"
             );
-            writer.unlock().unwrap();
+            drop(writer);
             assert_eq!(
                 reader.join().unwrap(),
                 (0..=LINES).map(w).collect::<Vec<_>>()
