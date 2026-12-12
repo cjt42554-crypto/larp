@@ -1,0 +1,13 @@
+revision	window	initial_option	alt_up_option	plain_enter_option	pad_a_option	late_poll_prompt	refocus_prompt	simultaneous_a_prompt
+01a5913403c77f5f86823079791e963f92998daf	title	reset	reset	reset	reset	confirmed	already-confirmed	confirmed
+01a5913403c77f5f86823079791e963f92998daf	presenter	reset	reset	reset	reset	confirmed	already-confirmed	confirmed
+729e24ee4269c150f6ce47afa50681c5b5a286a6	title	reset	reset	reset	reset	confirmed	already-confirmed	confirmed
+729e24ee4269c150f6ce47afa50681c5b5a286a6	presenter	reset	reset	reset	reset	confirmed	already-confirmed	confirmed
+da861bfdd9c27579009b07df0b4fc4d1ff83c078	title	reset	reset	reset	reset	confirmed	already-confirmed	confirmed
+da861bfdd9c27579009b07df0b4fc4d1ff83c078	presenter	reset	reset	reset	reset	confirmed	already-confirmed	confirmed
+d732de1885540596384e8f10ed0019e8e736c63c	title	kept	kept	reset	reset	pending	pending	confirmed
+d732de1885540596384e8f10ed0019e8e736c63c	presenter	kept	kept	reset	reset	pending	pending	confirmed
+c4376d31e5f6ace66fb9428edb3ef5560babb16f	title	reset	reset	reset	reset	confirmed	already-confirmed	confirmed
+c4376d31e5f6ace66fb9428edb3ef5560babb16f	presenter	kept	kept	reset	reset	pending	confirmed	confirmed
+1933a3829c3e1f8e9e9c2be132915173f9e91173	title	kept	kept	reset	reset	pending	pending	confirmed
+1933a3829c3e1f8e9e9c2be132915173f9e91173	presenter	kept	kept	reset	reset	pending	pending	confirmed
