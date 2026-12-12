@@ -1,0 +1,49 @@
+diff --git a/crates/larp-shader/src/emit/buffer_tests.rs b/crates/larp-shader/src/emit/buffer_tests.rs
+--- a/crates/larp-shader/src/emit/buffer_tests.rs
++++ b/crates/larp-shader/src/emit/buffer_tests.rs
+@@ -2890,6 +2890,45 @@
+     }
+
+     #[test]
++    #[ignore = "requires a hardware D3D12 device with wave32"]
++    fn mbcnt_wave32_readback_matches_each_lane() {
++        const LANES: usize = 32;
++        let _one = super::super::host::GPU_TEST_LOCK
++            .lock()
++            .unwrap_or_else(|e| e.into_inner());
++        let host = match device(false) {
++            Ok(host) => host,
++            Err(e) => {
++                eprintln!("skipping mbcnt GPU readback: {e}");
++                return;
++            }
++        };
++
++        // Compute the byte offset from the thread ID before mbcnt overwrites v0.
++        let readback_shader = |opcode, addend: u32| {
++            let [store, fields] = mubuf(0x1C, 0, 5, 8, false, 0);
++            build_two_view_cs(&[
++                host_float_tests::vop2(0x1A, 5, 0, 128 + 2), // v_lshlrev_b32 v5, 2, v0
++                opcode,
++                193 | ((128 + addend) << 9),
++                store | (1 << 12), // offen: use v5 as the byte offset
++                fields,
++            ])
++        };
++        let lo = run_words(&host, &readback_shader(0xD765_0000, 5), [0; 4], LANES)
++            .expect("hardware mbcnt_lo");
++        let hi = run_words(&host, &readback_shader(0xD766_0000, 7), [0; 4], LANES)
++            .expect("hardware mbcnt_hi");
++        assert_eq!(
++            lo,
++            (0..LANES as u32).map(|lane| lane + 5).collect::<Vec<_>>(),
++            "wave32 v_mbcnt_lo(-1, 5)"
++        );
++        assert_eq!(hi, [7; LANES], "wave32 v_mbcnt_hi(-1, 7)");
++        eprintln!("mbcnt readback matched all {LANES} lanes for both operations");
++    }
++
++    #[test]
+     fn a7_quad_live_uses_quad_op_across_x_and_y() {
+         // Pixel shader with `s_and_b32` + `s_cbranch_scc0` + `s_wqm_b32` that triggers `Atom::QuadLive`:
+         let words: &[u32] = &[

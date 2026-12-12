@@ -1,0 +1,12 @@
+diff --git a/crates/larp-shader/src/emit/buffer_tests.rs b/crates/larp-shader/src/emit/buffer_tests.rs
+--- a/crates/larp-shader/src/emit/buffer_tests.rs
++++ b/crates/larp-shader/src/emit/buffer_tests.rs
+@@ -2911,7 +2911,7 @@
+                 host_float_tests::vop2(0x1A, 5, 0, 128 + 2), // v_lshlrev_b32 v5, 2, v0
+                 opcode,
+                 193 | ((128 + addend) << 9),
+-                store | (1 << 12), // offen: use v5 as the byte offset
++                store, // All lanes store at byte zero with offen clear.
+                 fields,
+             ])
+         };
