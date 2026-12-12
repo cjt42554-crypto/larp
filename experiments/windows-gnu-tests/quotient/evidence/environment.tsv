@@ -1,0 +1,11 @@
+field	value
+revision	96932eb17574d36b61036d4cfffe489a0fe99c12
+system	Linux 7.0.0-48-generic x86_64
+processor	AMD Ryzen 9 9955HX 16-Core Processor
+rustc	rustc 1.100.1 (20ddd0171 2026-11-25)
+target	x86_64-pc-windows-gnu
+runner	GE-Proton11-16
+extracted CPU test before (native)	test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+extracted CPU test before (wine)	test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+extracted CPU test after (native)	test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+extracted CPU test after (wine)	test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s

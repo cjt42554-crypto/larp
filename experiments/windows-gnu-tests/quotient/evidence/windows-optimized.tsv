@@ -1,0 +1,20 @@
+w3_a3 hi=3e124925 lo=b1db6db7 p_lo=b2a49249 exact=3edb6db7 ratio=3edb6db7 mul_add=3edb6db6 f64=3edb6db7 unfused=3edb6db7
+width	cases	oracle_vs_ratio	f64_vs_oracle	mul_add_vs_oracle	unfused_vs_oracle	mul_add_vs_unfused
+1	1	0	0	0	0	0
+2	3	0	0	0	0	0
+3	7	0	0	3	1	2
+4	15	0	0	7	4	3
+5	31	0	0	4	4	0
+6	63	0	0	31	26	5
+7	127	0	0	8	8	0
+8	255	0	0	127	120	7
+9	511	0	0	48	48	0
+10	1023	0	0	24	24	0
+11	2047	0	0	9	9	0
+12	4095	0	0	2060	2036	24
+13	8191	0	0	1024	1024	0
+14	16383	0	0	3840	1024	2816
+15	32767	0	0	4096	768	3328
+16	65535	0	0	4160	512	3648
+totals	131054	0	0	15441	5608	9833
+max_exact_fma_significand_bits=56

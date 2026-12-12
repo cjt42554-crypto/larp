@@ -1,0 +1,6 @@
+source	75d6c439d1cd11e3d6c8bf1c65a15d0207298c8f	sha256=99c9f3eb401aceae5eb4e569e760eaa19cba6a575250851efd634f46ae21596d
+compiler	rustc 1.100.1 (20ddd0171 2026-11-25)
+runtime	linux
+list_tests	base	passed=12	failed=0
+list_tests	candidate	passed=12	failed=0
+two_process	writer_locked	unlock_os_error=0	reader_count=201

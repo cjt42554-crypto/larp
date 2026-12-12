@@ -1,0 +1,10 @@
+platform	toolchain	check	stage	result
+GE-Proton11-16 Wine 11.0 Staging Xvfb	rustc 1.100.1	list_tests	base	11 passed, unlock test failed with Win32 error 33
+GE-Proton11-16 Wine 11.0 Staging Xvfb	rustc 1.100.1	list_tests	candidate	12 passed
+GE-Proton11-16 Wine 11.0 Staging Xvfb	rustc 1.100.1	repeat_unlock_test	base	8 of 8 failed with Win32 error 33
+GE-Proton11-16 Wine 11.0 Staging Xvfb	rustc 1.100.1	repeat_unlock_test	candidate	8 of 8 passed
+GE-Proton11-16 Wine 11.0 Staging Xvfb	rustc 1.100.1	raw_unlock	read_write_without_reader	first=0 second=33
+GE-Proton11-16 Wine 11.0 Staging Xvfb	rustc 1.100.1	raw_unlock	read_write_with_reader	first=0 second=33
+GE-Proton11-16 Wine 11.0 Staging Xvfb	rustc 1.100.1	raw_unlock	read_append_without_reader	first=0 second=33
+GE-Proton11-16 Wine 11.0 Staging Xvfb	rustc 1.100.1	raw_unlock	read_append_with_reader	first=0 second=33
+GE-Proton11-16 Wine 11.0 Staging Xvfb	rustc 1.100.1	two_process	base	writer_locked unlock_os_error=33 reader_count=201
