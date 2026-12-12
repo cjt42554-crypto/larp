@@ -944,16 +944,19 @@ impl Xma {
 
     /// Fill the enabled contexts belonging to `worker_id` out of `workers`
     /// (`index % workers == worker_id`), releasing each voice's lock between
-    /// blocks so concurrent workers never contend on the same slot.
-    fn pump_partition(&self, busy: &mut Vec<u32>, worker_id: usize, workers: usize) {
+    /// blocks so concurrent workers never contend on the same slot. Returns
+    /// whether the initial scan found a slot that can observe new context words
+    /// without a command, including a drained slot awaiting guest input.
+    fn pump_partition(&self, busy: &mut Vec<u32>, worker_id: usize, workers: usize) -> bool {
         if self.array == 0 {
-            return;
+            return false;
         }
         let start = Instant::now();
         busy.clear();
         busy.extend((worker_id..self.slots.len()).step_by(workers).filter_map(|i| {
             (self.slots[i].state.load(Ordering::Acquire) != SLOT_INACTIVE).then_some(i as u32)
         }));
+        let has_enabled_context = !busy.is_empty();
         let mut active = 0;
         let mut first = true;
         while !busy.is_empty() {
@@ -993,6 +996,7 @@ impl Xma {
         if took.as_millis() >= 4 {
             tracing::debug!(active, ms = took.as_millis(), "slow XMA decoding pass");
         }
+        has_enabled_context
     }
 }
 
@@ -1318,13 +1322,15 @@ impl WorkerWake {
         self.dirty[worker_id].swap(false, Ordering::SeqCst)
     }
 
-    fn park_if_clean(&self, worker_id: usize, timeout: std::time::Duration) {
+    fn park_if_clean(&self, worker_id: usize, park: impl FnOnce()) {
         if self.dirty[worker_id].load(Ordering::Acquire) {
             return;
         }
+        // Match the notifier's SeqCst dirty store and parked load. The
+        // worker either observes dirty or registers in time for unpark.
         self.parked[worker_id].store(true, Ordering::SeqCst);
         if !self.dirty[worker_id].load(Ordering::SeqCst) {
-            std::thread::park_timeout(timeout);
+            park();
         }
         self.parked[worker_id].store(false, Ordering::Release);
     }
@@ -1347,6 +1353,14 @@ impl WorkerWake {
             }
         }
     }
+}
+
+fn decoder_poll_timeout(worker_id: usize, has_enabled_context: bool) -> Option<std::time::Duration> {
+    // Diagnostics worker zero reports enabled voices from every partition.
+    // Other workers need a timer only for slots that can receive direct guest
+    // writes. A new enable publishes the slot and wakes its worker.
+    (has_enabled_context || (cfg!(feature = "diagnostics") && worker_id == 0))
+        .then_some(std::time::Duration::from_millis(2))
 }
 
 fn wake_decoder_impl(slot_index: Option<usize>) {
@@ -1380,9 +1394,14 @@ fn wake_decoder_impl(slot_index: Option<usize>) {
                         if worker_id == 0 {
                             voice_log(&xma());
                         }
-                        xma().pump_partition(&mut busy, worker_id, workers);
+                        let has_enabled_context = xma().pump_partition(&mut busy, worker_id, workers);
                         // A 256-byte output block lasts 2.7 ms at 48 kHz mono.
-                        WAKE.park_if_clean(worker_id, std::time::Duration::from_millis(2));
+                        WAKE.park_if_clean(worker_id, || {
+                            match decoder_poll_timeout(worker_id, has_enabled_context) {
+                                Some(timeout) => std::thread::park_timeout(timeout),
+                                None => std::thread::park(),
+                            }
+                        });
                     }
                 });
             decoder_thread(res).ok_or_else(|| std::io::Error::other("XMA decoder thread did not start"))
@@ -1408,10 +1427,84 @@ fn wake_decoder_slot(slot_index: u32) {
 
 #[cfg(test)]
 mod xma_worker_tests {
-    use super::{WorkerWake, spawn_xma_workers_with, xma_worker_slots};
+    use super::{
+        SLOT_ACTIVE, SLOT_DRAINED, SLOT_INACTIVE, Slot, WorkerWake, Xma, decoder_poll_timeout,
+        spawn_xma_workers_with, xma_worker_slots,
+    };
     use std::sync::Arc;
     use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
     use std::time::{Duration, Instant};
+
+    #[test]
+    fn worker_poll_tracks_enabled_slots_including_drained_slots() {
+        let mut contexts = [[0_u32; 16]; 2];
+        let xma = Xma {
+            array: contexts.as_mut_ptr() as usize,
+            slots: vec![Slot::default(), Slot::default()],
+        };
+        let mut busy = Vec::new();
+        let mut timeout = |worker, workers| {
+            decoder_poll_timeout(worker, xma.pump_partition(&mut busy, worker, workers))
+        };
+        let periodic = Some(Duration::from_millis(2));
+        let idle_worker_zero = if cfg!(feature = "diagnostics") { periodic } else { None };
+        assert_eq!(timeout(0, 2), idle_worker_zero);
+        assert_eq!(timeout(1, 2), None);
+        for state in [SLOT_DRAINED, SLOT_ACTIVE] {
+            xma.slots[1].state.store(state, Ordering::Release);
+            assert_eq!(timeout(0, 2), idle_worker_zero);
+            assert_eq!(timeout(1, 2), periodic);
+            assert_eq!(timeout(0, 1), periodic);
+        }
+        xma.slots[1].state.store(SLOT_INACTIVE, Ordering::Release);
+        assert_eq!(timeout(1, 2), None);
+        assert!(!Xma::EMPTY.pump_partition(&mut busy, 0, 2));
+    }
+
+    #[test]
+    fn indefinite_park_keeps_wakes_before_registration_and_before_park() {
+        let wake = Arc::new(WorkerWake::new());
+        wake.wake_target(&[(0, std::thread::current())], Some(0));
+        wake.park_if_clean(0, || panic!("a dirty worker must not park"));
+        assert!(wake.take_dirty(0));
+
+        // Block after the clean check until the notifier has issued unpark.
+        // Atomic handshakes leave the worker's park token for the real park.
+        let watchdog = Duration::from_secs(5);
+        let wait_for = move |flag: &AtomicBool| {
+            let deadline = Instant::now() + watchdog;
+            while !flag.load(Ordering::Acquire) {
+                assert!(Instant::now() < deadline, "handshake timed out");
+                std::thread::yield_now();
+            }
+        };
+        let clean_checked = Arc::new(AtomicBool::new(false));
+        let may_park = Arc::new(AtomicBool::new(false));
+        let (done, result) = std::sync::mpsc::channel();
+        let worker = {
+            let (wake, clean_checked, may_park) = (wake.clone(), clean_checked.clone(), may_park.clone());
+            std::thread::spawn(move || {
+                wake.park_if_clean(0, || {
+                    clean_checked.store(true, Ordering::Release);
+                    wait_for(&may_park);
+                    std::thread::park();
+                });
+                done.send(wake.take_dirty(0)).unwrap();
+            })
+        };
+        wait_for(&clean_checked);
+        let thread = worker.thread().clone();
+        wake.wake_target(&[(0, thread.clone())], Some(0));
+        let registered_wake = !wake.parked[0].load(Ordering::SeqCst);
+        may_park.store(true, Ordering::Release);
+        let observed = result.recv_timeout(watchdog);
+        if observed.is_err() {
+            thread.unpark();
+        }
+        worker.join().unwrap();
+        assert!(registered_wake, "notifier did not claim the parked worker");
+        assert_eq!(observed, Ok(true), "worker missed its wake without a timer");
+    }
 
     #[test]
     fn targeted_wake_unparks_owning_worker_without_lost_notification() {
@@ -1427,7 +1520,7 @@ mod xma_worker_tests {
             let c = wakes.clone();
             let h = std::thread::spawn(move || {
                 while !s.load(Ordering::Acquire) {
-                    w.park_if_clean(worker_id, Duration::from_secs(5));
+                    w.park_if_clean(worker_id, || std::thread::park_timeout(Duration::from_secs(5)));
                     if s.load(Ordering::Acquire) {
                         break;
                     }
