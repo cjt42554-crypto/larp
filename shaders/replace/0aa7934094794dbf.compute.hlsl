@@ -39,7 +39,7 @@ static const uint GroupSize = 1024;
 static const uint SharedWords = 4 * GroupSize;
 static const uint ValidWord = 1u << 16;
 groupshared uint sharedWork[SharedWords];
-groupshared uint sharedMaxOperations;
+groupshared uint sharedMaxOperations[2];
 
 uint readWork(globallycoherent RWBuffer<uint> workspace, uint base, uint index) {
     if (index < SharedWords) {
@@ -115,14 +115,17 @@ void main(uint3 group : SV_GroupID, uint thread : SV_GroupIndex) {
     uint pc = start + 1;
     uint workBase = entry.y * 8;
     for (uint round = 0; round < header.w; ++round) {
+        // An empty round can still be reading the other counter. The
+        // intervening round's entry barrier retired all users of this one.
+        uint side = round & 1;
+        if (thread == 0) sharedMaxOperations[side] = 0;
         AllMemoryBarrierWithGroupSync();
         uint operations = 0;
         if (round < streamRounds) operations = program[table + pc++];
-        if (thread == 0) sharedMaxOperations = 0;
-        AllMemoryBarrierWithGroupSync();
-        InterlockedMax(sharedMaxOperations, operations);
-        AllMemoryBarrierWithGroupSync();
-        for (uint i = 0; i < sharedMaxOperations; ++i) {
+        InterlockedMax(sharedMaxOperations[side], operations);
+        GroupMemoryBarrierWithGroupSync();
+        uint slots = sharedMaxOperations[side];
+        for (uint i = 0; i < slots; ++i) {
             uint opcode = 0;
             uint first = 0;
             uint second = 0;
@@ -176,9 +179,11 @@ void main(uint3 group : SV_GroupID, uint thread : SV_GroupIndex) {
                 }
             }
             if (active) pc = (pc | 3u) + arity * count;
-            // Every lane reaches this barrier, including lanes past the end of their stream.
-            // The next operation slot may read values written by another lane here.
-            AllMemoryBarrierWithGroupSync();
+            // Before the next operand read, even an empty next round has
+            // a full entry barrier after resetting its separate counter.
+            // Keep the fence between slots and at the end of the last round.
+            if (i + 1 < slots || round + 1 == header.w)
+                AllMemoryBarrierWithGroupSync();
         }
     }
 }

@@ -632,12 +632,19 @@ fn nothing_usable(usable: usize, names: &[String]) -> Option<String> {
 fn formula_operation_synchronizes_each_same_round_operation() {
     let source =
         include_str!("../../../shaders/replace/0aa7934094794dbf.compute.hlsl").replace("\r\n", "\n");
-    assert!(source.contains("InterlockedMax(sharedMaxOperations, operations)"));
-    assert!(source.contains("for (uint i = 0; i < sharedMaxOperations; ++i)"));
-    let loop_body = source
-        .split_once("for (uint i = 0; i < sharedMaxOperations; ++i)")
-        .expect("uniform operation loop")
-        .1;
+    assert!(source.contains("groupshared uint sharedMaxOperations[2];"));
+    let (counts, loop_body) = source
+        .split_once("for (uint i = 0; i < slots; ++i)")
+        .expect("uniform operation loop");
+    let (_, counts) = counts.split_once("uint side = round & 1;").expect("alternate counts");
+    let reset = counts.find("sharedMaxOperations[side] = 0;").expect("count reset");
+    let entry = counts.find("AllMemoryBarrierWithGroupSync();").expect("round entry");
+    let maximum = counts
+        .find("InterlockedMax(sharedMaxOperations[side], operations);")
+        .expect("all lanes contribute their operation count");
+    let publish = counts.find("GroupMemoryBarrierWithGroupSync();").expect("publish the count");
+    let limit = counts.find("uint slots = sharedMaxOperations[side];").expect("uniform count");
+    assert!(reset < entry && entry < maximum && maximum < publish && publish < limit);
     let operand_read = loop_body
         .find("xWord = readWork(workspace, workBase, first);")
         .expect("operand read is staged");
@@ -651,6 +658,11 @@ fn formula_operation_synchronizes_each_same_round_operation() {
         operand_read < barrier && barrier < shared_write,
         "every lane must finish same-slot operand reads before any lane writes"
     );
+    let tail = &loop_body[shared_write..];
+    let (_, after_test) = tail
+        .split_once("if (i + 1 < slots || round + 1 == header.w)")
+        .expect("only the final slot of a nonterminal round can share the next entry fence");
+    assert!(after_test.trim_start().starts_with("AllMemoryBarrierWithGroupSync();"));
 }
 
 #[cfg(test)]
