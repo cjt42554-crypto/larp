@@ -2328,11 +2328,16 @@ mod widen_tests {
     }
 
     fn build_fixture(body: &[u32], threads: u32, wave64: bool) -> Built {
+        // buffer_store_dword v0, off, s[8:11], 0
+        let store = [0x38 << 26 | 0x1C << 18, 0x80 << 24 | (8 >> 2) << 16];
+        build_with_store(body, threads, wave64, store)
+    }
+
+    fn build_with_store(body: &[u32], threads: u32, wave64: bool, store: [u32; 2]) -> Built {
         let mut words = vec![s_mov_b32(5, 0x80)];
         words.extend_from_slice(&s_load_dwordx4(8, 4));
         words.extend_from_slice(body);
-        // buffer_store_dword v0, off, s[8:11], 0
-        words.extend([0x38 << 26 | 0x1C << 18, 0x80 << 24 | (8 >> 2) << 16]);
+        words.extend(store);
         words.push(S_ENDPGM);
         let native = NativeProgram {
             stage: HwStage::Cs,
@@ -2378,6 +2383,76 @@ mod widen_tests {
             .expect("resource::track");
         let io = io::raise(&p, &native).expect("io::raise");
         Built { native, p, st, res, io }
+    }
+
+    /// A scalar reconstructed for the whole guest wave must also be right in
+    /// lanes where the floating-point register kept its previous value.
+    #[cfg(windows)]
+    #[test]
+    fn guarded_float_sources_and_accumulators_keep_the_first_active_lane() {
+        use super::buffer_tests::gpu::{device, run_words};
+
+        let Ok(host) = device(false) else {
+            eprintln!("no hardware device for first-lane readback");
+            return;
+        };
+        let c = empty_container();
+        for (op, after) in [
+            (0x5606_0b04, 0x7e06_020c), // v_fmac_f32 v3, v4, v5 then v3 = s12
+            (0x0606_0704, 0x7e06_020c), // v_add_f32 v3, v4, v3 then v3 = s12
+            (0x0606_0704, 0x3a06_060c), // v3 XOR s12 also observes the guarded register
+        ] {
+            let body = [
+                0xbf8c_c07f, // s_waitcnt lgkmcnt(0)
+                s_mov_b32(14, 128),
+                s_mov_b32(12, 3),
+                0x7e06_0280,
+                0x7e08_0200,
+                0x7e0a_0201, // v3 = 0, v4 = s0, v5 = s1
+                0x7d84_0002, // v_cmp_eq_u32 vcc, s2, v0
+                0xbe86_246a,
+                0xbf88_0005, // s_and_saveexec_b64 s[6:7], vcc then skip if empty
+                0xd760_000e,
+                0x0001_3f00, // v_readlane_b32 s14, v0, 31 requires a whole-wave branch
+                0x0606_0b04,
+                op,          // v_add_f32 v3, v4, v5 then read v3 as a float
+                0x7e18_0503, // v_readfirstlane_b32 s12, v3
+                0x88fe_067e,
+                after, // restore EXEC, then use the broadcast
+                0x4a06_060e,
+                0x340a_0082, // add s14 to v3, set v5 = 4*v0
+            ];
+            let b = build_with_store(&body, 64, true, [0xe070_1000, 0x8002_0305]);
+            let (shader, width) = with_host_wave32(true, || {
+                super::lower::with_made(|| {
+                    super::widen(
+                        &c,
+                        super::by_hash::hash(&c),
+                        &b.native,
+                        &b.p,
+                        false,
+                        Some((&b.st, &b.io, &b.res)),
+                    )
+                })
+            })
+            .unwrap();
+            assert_eq!(super::WIDENED.get(), 1);
+            assert_eq!(width, Some(32));
+            for active in [0, 31, 32, 63, 64] {
+                let roots = [1.0f32.to_bits(), 1.0f32.to_bits(), active, 17];
+                let output = run_words(&host, &shader, roots, 64).unwrap();
+                for (lane, word) in output.into_iter().enumerate() {
+                    let expected = if active == 64 {
+                        17
+                    } else if after == 0x3a06_060c && lane == active as usize {
+                        31
+                    } else {
+                        3.0f32.to_bits() + 31
+                    };
+                    assert_eq!(word, expected, "op {op:08x}, active {active}, lane {lane}");
+                }
+            }
+        }
     }
 
     fn validate_dxil(dxil: &[u8]) {
