@@ -980,9 +980,9 @@ impl Xma {
 
     /// Moves the title's read block on, which frees output space, without
     /// touching the process-global decoder worker pool.
-    fn advance_read_no_wake(&self, index: u32, blocks: u32) {
+    fn advance_read_no_wake(&self, index: u32, blocks: u32) -> bool {
         let Some(context) = self.context(index) else {
-            return;
+            return false;
         };
         // Only short context snapshots/updates share this lock. The
         // decoder never holds it over decoding or copying output samples.
@@ -997,12 +997,14 @@ impl Xma {
         taken.blocks += blocks as usize;
         taken.takes += 1;
         taken.partial_takes += u32::from(blocks < size);
+        true
     }
 
     /// Moves the title's read block on, which frees output space.
     fn advance_read(&self, index: u32, blocks: u32) {
-        self.advance_read_no_wake(index, blocks);
-        wake_decoder_slot(index);
+        if self.advance_read_no_wake(index, blocks) {
+            wake_decoder_slot(index);
+        }
     }
 
     /// Fill enabled contexts one block per round, releasing the voice's
@@ -2858,14 +2860,8 @@ mod tests {
         let (serial_xma, _serial_words, serial_bufs) = make_state();
         let (par_xma, _par_words, par_bufs) = make_state();
 
+        assert!(!serial_xma.advance_read_no_wake(SLOTS as u32, 1));
         let mut busy = Vec::new();
-        for _ in 0..ROUNDS {
-            for slot in 0..SLOTS as u32 {
-                serial_xma.advance_read_no_wake(slot, 1);
-            }
-            serial_xma.pump_partition(&mut busy, 0, 1);
-        }
-
         let par_xma = std::sync::Arc::new(par_xma);
         let step_in = std::sync::Arc::new(std::sync::Barrier::new(3));
         let step_out = std::sync::Arc::new(std::sync::Barrier::new(3));
@@ -2889,15 +2885,34 @@ mod tests {
                 out1.wait();
             }
         });
-        for _ in 0..ROUNDS {
+        let mut mismatch = None;
+        for round in 0..ROUNDS {
             for slot in 0..SLOTS as u32 {
-                par_xma.advance_read_no_wake(slot, 1);
+                assert!(serial_xma.advance_read_no_wake(slot, 1));
+                assert!(par_xma.advance_read_no_wake(slot, 1));
             }
+            serial_xma.pump_partition(&mut busy, 0, 1);
             step_in.wait();
             step_out.wait();
+            // The ring wraps every four blocks. Check before the next overwrite,
+            // but defer failure until both workers have left their barriers.
+            for i in 0..SLOTS {
+                // SAFETY: both buffers hold four 256-byte blocks. Workers cannot
+                // write again until the next step_in rendezvous.
+                let (serial, parallel) = unsafe {
+                    (
+                        std::slice::from_raw_parts(serial_bufs[i].1.cast::<u8>(), 4 * 256),
+                        std::slice::from_raw_parts(par_bufs[i].1.cast::<u8>(), 4 * 256),
+                    )
+                };
+                if serial != parallel {
+                    mismatch.get_or_insert((round, i));
+                }
+            }
         }
         w0.join().unwrap();
         w1.join().unwrap();
+        assert_eq!(mismatch, None, "first PCM mismatch (round, slot)");
 
         let mut prev_pcm: Option<Vec<u8>> = None;
         for i in 0..SLOTS {
