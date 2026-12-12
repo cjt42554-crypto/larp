@@ -1,0 +1,7 @@
+gpu	run	device	run_marker	compared_cases	verified_markers	guard_controls_per_variant	base_guard_errors	candidate_guard_errors	base_plain_errors	candidate_plain_errors	marker_errors	raw_ab_word_differences	ab_errors	nan_payload_differences	nan_encoding_differences	result
+radeon	1	AMD Ryzen 9 9955HX 16-Core Processor (RADV RAPHAEL_MENDOCINO) (radv 26.2.4)	24bd3910	45	90	10	2	0	0	0	0	2	2	0	0	FAIL
+radeon	2	AMD Ryzen 9 9955HX 16-Core Processor (RADV RAPHAEL_MENDOCINO) (radv 26.2.4)	2fcf1afc	45	90	10	2	0	0	0	0	2	2	0	0	FAIL
+radeon	3	AMD Ryzen 9 9955HX 16-Core Processor (RADV RAPHAEL_MENDOCINO) (radv 26.2.4)	39895ae4	45	90	10	2	0	0	0	0	2	2	0	0	FAIL
+nvidia	1	NVIDIA GeForce RTX 5060 Laptop GPU (NVIDIA 620.73.4)	06c1fbf4	45	90	10	0	0	0	0	0	0	0	0	0	PASS
+nvidia	2	NVIDIA GeForce RTX 5060 Laptop GPU (NVIDIA 620.73.4)	107ff778	45	90	10	0	0	0	0	0	0	0	0	0	PASS
+nvidia	3	NVIDIA GeForce RTX 5060 Laptop GPU (NVIDIA 620.73.4)	19a82a90	45	90	10	0	0	0	0	0	0	0	0	0	PASS
