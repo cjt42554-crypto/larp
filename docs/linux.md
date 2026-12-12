@@ -71,7 +71,9 @@ Install **Proton - Experimental** through Steam (or set `PROTONPATH=/path/to/pro
 
    Full output is written to `play.log` inside your data directory and streamed to the terminal (`--no-tail` disables streaming; `--dry-run` skips `--execute`).
 
-   The launch also reads the package's `options.ini` as `bin/launch.ps1` does on Windows: `frame_rate` (30, 40 or 60) sets the frame cap and `stream_budget` (MB, as `2000`, or `default`) becomes `--stream-budget`; `LARP_FRAME_RATE` and your own `--stream-budget` win over the file.
+   The launcher reads the package's `options.ini`. It uses `LARP_FRAME_RATE` when it is non-empty. Otherwise, it uses the file's `frame_rate` (15, 20, 25, 30, 40 or 60 FPS) and falls back to 60 FPS if that value is missing or invalid.
+
+   A numeric `stream_budget` in MB (for example, `2000`) becomes `--stream-budget`. Use `default` for the title's own budget. A `--stream-budget` argument takes precedence over the file.
 
 ---
 

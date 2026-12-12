@@ -118,6 +118,7 @@ mkdir -p "$PKG/linux" "$PKG/bin" "$PKG/proton"
 cp "$TESTS_DIR/../run.sh" "$PKG/linux/run.sh"
 cp "$COMMON_SH" "$PKG/linux/common.sh"
 touch "$PKG/bin/larp.exe" "$PKG/proton/proton" "$PKG/game.exe"
+unset LARP_FRAME_RATE
 
 # LARP_PRELOAD_THREADS is set because --print-env prints it unconditionally and
 # `set -u` in run.sh would otherwise trip over it until PR #2245 binds it.
@@ -237,7 +238,7 @@ argv="$(launch_argv --console series-s)"
 assert_eq "malformed stream_budget: no budget passed" "0" "$(printf '%s\n' "$argv" | grep -c -- '--stream-budget')"
 assert_eq "malformed frame_rate: 60" "60" "$(launched_frame_rate)"
 assert_eq "malformed values are warned about" "2" \
-  "$(grep -cE 'frame_rate is 30, 40 or 60, not "45"|stream_budget is default or a number of MB .*not "lots"' "$WORK/launch.out")"
+  "$(grep -cE 'frame_rate .*"45".*[Uu]sing 60|stream_budget is default or a number of MB .*not "lots"' "$WORK/launch.out")"
 printf 'stream_budget = 0\n' > "$PKG/options.ini"
 assert_eq "a budget of 0 is malformed: none passed" "0" "$(launch_argv --console series-s | grep -c -- '--stream-budget')"
 
@@ -249,9 +250,15 @@ assert_eq "no options.ini: no budget passed" "0" "$(launch_argv --console series
 assert_eq "no options.ini: 60" "60" "$(launched_frame_rate)"
 
 # Precedence for the frame rate: the environment, then options.ini, then 60.
-printf 'frame_rate = 40\n' > "$PKG/options.ini"
-launch_argv --console series-s > /dev/null
-assert_eq "options.ini's frame_rate" "40" "$(launched_frame_rate)"
+for rate in 15 20 25 30 40 60; do
+  printf 'frame_rate = %s\n' "$rate" > "$PKG/options.ini"
+  launch_argv --console series-s > /dev/null
+  assert_eq "options.ini: frame_rate = $rate" "$rate" "$(launched_frame_rate)"
+done
+
+printf 'frame_rate = 25\n' > "$PKG/options.ini"
+LARP_FRAME_RATE='' launch_argv --console series-s > /dev/null
+assert_eq "empty LARP_FRAME_RATE falls through to options.ini" "25" "$(launched_frame_rate)"
 LARP_FRAME_RATE=30 launch_argv --console series-s > /dev/null
 assert_eq "LARP_FRAME_RATE wins over options.ini" "30" "$(launched_frame_rate)"
 

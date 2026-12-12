@@ -211,9 +211,9 @@ fi
 OPTIONS_FRAME_RATE="$(larp_options_ini "$REPO_ROOT" frame_rate)"
 if [[ -n "$OPTIONS_FRAME_RATE" && -z "${LARP_FRAME_RATE:-}" ]]; then
   case "$OPTIONS_FRAME_RATE" in
-    30|40|60) LARP_FRAME_RATE="$OPTIONS_FRAME_RATE" ;;
+    15|20|25|30|40|60) LARP_FRAME_RATE="$OPTIONS_FRAME_RATE" ;;
     *)
-      printf 'warning: %s: frame_rate is 30, 40 or 60, not "%s"; using 60.\n' \
+      printf 'warning: %s: unsupported frame_rate "%s". Expected 15, 20, 25, 30, 40 or 60. Using 60.\n' \
         "$REPO_ROOT/options.ini" "$OPTIONS_FRAME_RATE" >&2
       ;;
   esac
