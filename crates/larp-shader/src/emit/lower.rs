@@ -3730,7 +3730,8 @@ pub(super) fn lane_uniform(p: &Program, st: &Structured, all: &[bool]) -> HashSe
                         && !name.starts_with("v_mbcnt")
                         && !name.starts_with("v_cmpx")
                         && !name.starts_with("v_div_fmas")
-                        && !name.contains("lane") =>
+                        && !name.contains("lane")
+                        && !numeric_select(inst, st) =>
                 {
                     let reads_dst = matches!(
                         name,
@@ -4687,18 +4688,37 @@ fn holds_only_with(st: &Structured, b: Bool, a: Atom, memo: &mut HashMap<(Bool, 
     r
 }
 
-/// Masks held as numbers or constant lane sets in guards or lane branches: the lane tests its
-/// own bit by its console lane.
-fn lane_constant_masks(st: &Structured) -> bool {
+/// The mask a select reads, including an SGPR holding ordinary numeric data.
+fn select_mask(inst: &Inst) -> Option<Value> {
+    let Fields::Valu(v) = &inst.fields else { return None };
+    let &Operand::Scalar { code, .. } = v.src.get(2)? else { return None };
+    if code == NULL || inst.name() != "v_cndmask_b32" {
+        return None;
+    }
+    inst.read(Reg::S(code))
+}
+
+/// The number may be the same in every lane, yet each lane tests a different bit.
+pub(super) fn numeric_select(inst: &Inst, st: &Structured) -> bool {
+    select_mask(inst).is_some_and(|m| !st.masks.contains_key(&m))
+}
+
+/// Guards, branches and selects test their own bit of numeric masks by console lane.
+fn lane_constant_masks(p: &Program, st: &Structured) -> bool {
     let whens = st.exits.iter().filter_map(|e| match *e {
         LaneExit::Branch { when, .. } => Some(when),
         _ => None,
     });
     let mut work: Vec<Bool> = st.guards.iter().flatten().flatten().copied().chain(whens).collect();
-    // Through lane-mask joins too: an edge that brings a number or a constant lane set needs
-    // the lane's own bit of it.
-    // shortcut: masks only selects read (`v_cndmask_b32`, carries in) are not followed; such
-    // a program still stops with "a constant lane mask" or "an opaque lane mask".
+    // A select may be the only use of the mask. A numeric SGPR is read directly
+    // by the select. A tracked condition may itself depend on a numeric mask.
+    for value in p.blocks.iter().flat_map(|b| &b.insts).filter_map(select_mask) {
+        match st.masks.get(&value) {
+            Some(&condition) => work.push(condition),
+            None => return true,
+        }
+    }
+    // Through lane-mask joins too: an edge may bring a number or a constant lane set.
     let (mut seen, mut joins) = (HashSet::new(), HashSet::new());
     while let Some(g) = work.pop() {
         if !seen.insert(g) {
@@ -5469,6 +5489,7 @@ impl<'a> Lower<'a> {
             // Code reading other lanes needs the console's wave size and
             // lane order; so do lane masks read as numbers, and LDS shared
             // within one wave, where the console compiler leaves out barriers.
+            let masks = std::cell::LazyCell::new(|| lane_constant_masks(p, x.st));
             console_lanes = insts().any(|i| {
                 let n = i.name();
                 implicit_derivatives(n)
@@ -5478,7 +5499,7 @@ impl<'a> Lower<'a> {
                     || matches!(n, "v_readlane_b32" | "v_writelane_b32")
                     || matches!(&i.fields, Fields::Valu(v) if v.dpp.is_some())
                     || reads_mask_as_data(x.st, i)
-            }) || lane_constant_masks(x.st)
+            }) || *masks
                 // (a branch the wave takes together asks the wave)
                 || !x.st.wide.is_empty();
             let mut wave = if x.native.wave64 { 64 } else { 32 };
@@ -5500,7 +5521,7 @@ impl<'a> Lower<'a> {
                         || matches!(n, "v_readlane_b32" | "v_writelane_b32")
                         || n.starts_with("ds_permute")
                         || reads_mask_as_data(x.st, i)
-                }) || lane_constant_masks(x.st)
+                }) || *masks
                     || !x.st.wide.is_empty();
                 if !crosses && (s.lds_dwords == 0 || group <= 32) {
                     wave = 32;

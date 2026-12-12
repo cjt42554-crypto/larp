@@ -197,7 +197,7 @@ impl Alike {
                 work.extend(from.into_iter().filter(|&x| !self.holds(x, d)));
                 continue;
             }
-            if alike_nowhere(inst) {
+            if alike_nowhere(inst, st) {
                 continue;
             }
             match (&inst.fields, inst.name()) {
@@ -559,14 +559,14 @@ fn rule(
                 "v_readlane_b32" => return (a.all[b], false),
                 _ => {}
             }
-            if alike_nowhere(inst) {
+            if alike_nowhere(inst, st) {
                 return (false, false);
             }
             let ops = operands();
             (ops && guard(), ops)
         }
         // a load at an address alike in every lane reads one value
-        Fields::Buffer { .. } | Fields::Image { .. } if !alike_nowhere(inst) => {
+        Fields::Buffer { .. } | Fields::Image { .. } if !alike_nowhere(inst, st) => {
             (operands() && guard(), false)
         }
         _ => (false, false),
@@ -575,10 +575,10 @@ fn rule(
 
 /// Whether [`rule`] takes what `inst` writes as alike nowhere, whatever else is alike and
 /// wherever the wave stands: the DPP and SDWA forms, `v_mbcnt`, `v_cmpx`, the lane operations
-/// but the first-lane and lane reads, a VALU that names EXEC as a source (a lane mask read lane
-/// by lane), and the memory instructions but buffer and image loads (LDS loads, stores and
-/// atomics). [`Alike::makers`] neither marks nor follows such a value.
-fn alike_nowhere(inst: &Inst) -> bool {
+/// but the first-lane and lane reads, a select on a numeric mask, a VALU that names EXEC as a
+/// source (a lane mask read lane by lane), and the memory instructions but buffer and image
+/// loads (LDS loads, stores and atomics). [`Alike::makers`] neither marks nor follows such a value.
+fn alike_nowhere(inst: &Inst, st: &Structured) -> bool {
     let name = inst.name();
     match &inst.fields {
         Fields::Sop { .. } | Fields::Smem { .. } => false,
@@ -592,6 +592,7 @@ fn alike_nowhere(inst: &Inst) -> bool {
                     || name.starts_with("v_mbcnt")
                     || name.starts_with("v_cmpx")
                     || name.contains("lane")
+                    || super::lower::numeric_select(inst, st)
                     || reads_exec)
         }
         Fields::Buffer { .. } => !name.starts_with("buffer_load_"),
