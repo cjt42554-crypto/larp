@@ -1,0 +1,17 @@
+version	intervention	hits	status	passing_checks	failed_checks	failures
+head	clean	0	0	42	0	-
+fresh	clean	0	0	42	0	-
+head	early_23	1	0	42	0	-
+fresh	early_23	1	1	41	2	an empty LARP_FRAME_RATE does not win over options.ini | every launch succeeded and reached the stub
+head	silent_0	1	0	42	0	-
+fresh	silent_0	1	1	41	2	an empty LARP_FRAME_RATE does not win over options.ini | every launch succeeded and reached the stub
+head	partial_rate	1	0	42	0	-
+fresh	partial_rate	1	1	41	2	an empty LARP_FRAME_RATE does not win over options.ini | every launch succeeded and reached the stub
+head	partial_argv	1	0	42	0	-
+fresh	partial_argv	1	1	42	1	every launch succeeded and reached the stub
+head	after_record_25	1	0	42	0	-
+fresh	after_record_25	1	1	42	1	every launch succeeded and reached the stub
+head	zero_budget_exit	1	0	42	0	-
+fresh	zero_budget_exit	1	1	42	1	every launch succeeded and reached the stub
+head	wrong_value	1	1	41	1	an empty LARP_FRAME_RATE does not win over options.ini
+fresh	wrong_value	1	1	41	1	an empty LARP_FRAME_RATE does not win over options.ini

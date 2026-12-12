@@ -1,0 +1,7 @@
+FAIL: malformed values are warned about
+FAIL: argv: one over the ceiling passes no budget
+FAIL: one over the ceiling is warned about
+FAIL: options.ini's frame_rate 15
+FAIL: options.ini's frame_rate 20
+FAIL: options.ini's frame_rate 25
+FAIL: an empty LARP_FRAME_RATE does not win over options.ini
