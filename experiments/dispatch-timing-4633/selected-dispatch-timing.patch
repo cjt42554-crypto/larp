@@ -1,0 +1,814 @@
+diff --git a/apps/larp/Cargo.toml b/apps/larp/Cargo.toml
+--- a/apps/larp/Cargo.toml
++++ b/apps/larp/Cargo.toml
+@@ -37,6 +37,8 @@
+     "larp-loader/diagnostics",
+     "larp-shader/diagnostics",
+ ]
++# Opt in to the fixed-shader GPU timestamp experiment.
++selected-dispatch-timing = ["diagnostics", "larp-gpu/selected-dispatch-timing"]
+ # A Tracy profiler client (`larp-tracy`): zones, frame marks, plots and
+ # thread names for `tracy-profiler` or `tracy-capture` to read. Off in the
+ # release and diag builds.
+diff --git a/crates/larp-gpu/Cargo.toml b/crates/larp-gpu/Cargo.toml
+--- a/crates/larp-gpu/Cargo.toml
++++ b/crates/larp-gpu/Cargo.toml
+@@ -43,6 +43,8 @@
+ [features]
+ # Debugging switches (frame capture, the host debug layer, per-draw data).
+ diagnostics = []
++# Source-only diagnosis of individual dispatch timings on a fixed shader.
++selected-dispatch-timing = ["diagnostics"]
+ # NVIDIA's Aftermath (`aftermath.rs`): off in every build unless asked for.
+ aftermath = []
+
+diff --git a/crates/larp-gpu/src/cardzones.rs b/crates/larp-gpu/src/cardzones.rs
+--- a/crates/larp-gpu/src/cardzones.rs
++++ b/crates/larp-gpu/src/cardzones.rs
+@@ -109,6 +109,9 @@
+ use windows::Win32::Graphics::Dxgi::Common::DXGI_SAMPLE_DESC;
+ use windows::core::Interface;
+
++#[cfg(feature = "selected-dispatch-timing")]
++pub(crate) mod selected_dispatch;
++
+ /// The mark at the start of a list ([`own`]): what the title records before
+ /// its first draw or dispatch there (clears, copies, barriers).
+ pub(crate) const START: &str = "list start, before a draw or dispatch";
+@@ -197,6 +200,8 @@
+ #[derive(Default)]
+ struct Marks {
+     stamps: Option<Stamps>,
++    #[cfg(feature = "selected-dispatch-timing")]
++    selected: selected_dispatch::List,
+     /// Mark `i` is at timestamp `i`.
+     marks: Vec<Mark>,
+     /// Whether this recording takes timestamps: a profiler was connected
+@@ -228,11 +233,13 @@
+
+     /// For a list taken into use again.
+     pub(crate) fn reset(&self) {
+-        if !on() {
++        if !on() && !cfg!(feature = "selected-dispatch-timing") {
+             return;
+         }
+         self.key.store(0, Ordering::Relaxed);
+         let mut m = self.marks();
++        #[cfg(feature = "selected-dispatch-timing")]
++        m.selected.reset();
+         m.marks.clear();
+         (m.on, m.closed, m.probed) = (false, 0, false);
+     }
+@@ -248,7 +255,10 @@
+ /// for each mark the list may take, the close's, and the one a close that
+ /// measures its read-back takes.
+ fn stamps(count: u32) -> Option<Stamps> {
+-    let device = &crate::host::host()?.device;
++    stamps_on(&crate::host::host()?.device, count)
++}
++
++fn stamps_on(device: &windows::Win32::Graphics::Direct3D12::ID3D12Device, count: u32) -> Option<Stamps> {
+     let mut heap: Option<ID3D12QueryHeap> = None;
+     let mut back: Option<ID3D12Resource> = None;
+     let readback = D3D12_HEAP_PROPERTIES { Type: D3D12_HEAP_TYPE_READBACK, ..Default::default() };
+@@ -336,6 +346,8 @@
+ /// At the close of `list`, behind everything recorded into it: the last
+ /// timestamp, and all of them into the list's buffer.
+ pub(crate) fn close(list: &HostList) {
++    #[cfg(feature = "selected-dispatch-timing")]
++    selected_dispatch::close(&list.list, &list.zones);
+     if !on() {
+         return;
+     }
+@@ -997,6 +1009,8 @@
+ /// summed over all pipelines by the program of their last stage, the
+ /// heaviest thirty.
+ pub(crate) fn report() {
++    #[cfg(feature = "selected-dispatch-timing")]
++    selected_dispatch::report();
+     if !times() {
+         return;
+     }
+diff --git a/crates/larp-gpu/src/cardzones/selected_dispatch.rs b/crates/larp-gpu/src/cardzones/selected_dispatch.rs
+new file mode 100644
+--- /dev/null
++++ b/crates/larp-gpu/src/cardzones/selected_dispatch.rs
+@@ -0,0 +1,215 @@
++//! Individually bracket a selected host dispatch and read the pair when its flight lands.
++
++mod batch;
++
++use super::{OnList, Stamps, stamps};
++use batch::{Batch, Ledger, QUERIES, Queue, WindowText};
++use std::num::NonZeroU64;
++use std::sync::{LazyLock, Mutex, MutexGuard, OnceLock};
++use windows::Win32::Graphics::Direct3D12::{D3D12_QUERY_TYPE_TIMESTAMP, ID3D12GraphicsCommandList};
++
++/// The guest identity that selects the direct host calls timed by this build.
++pub(crate) const PROGRAM: &str = "0aa7934094794dbf";
++
++static LEDGER: LazyLock<Mutex<Ledger>> = LazyLock::new(|| Mutex::new(Ledger::default()));
++
++fn ledger() -> MutexGuard<'static, Ledger> {
++    LEDGER.lock().unwrap_or_else(|e| e.into_inner())
++}
++
++/// Per command-list recording, kept alive by the same flight as the list.
++#[derive(Default)]
++pub(super) struct List {
++    stamps: Option<Stamps>,
++    allocation_tried: bool,
++    batch: Batch,
++}
++
++impl List {
++    /// Drop unresolved pairs while retaining the allocation for this list's next use.
++    pub(super) fn reset(&mut self) {
++        // List state may take the ledger lock. The reporter never acquires list state.
++        if let Some((recording, was_closed)) = self.batch.reset() {
++            ledger().abandon(recording, was_closed);
++        }
++        self.allocation_tried = self.stamps.is_some();
++    }
++}
++
++impl Drop for List {
++    fn drop(&mut self) {
++        self.reset();
++    }
++}
++
++/// Runs one direct dispatch, with two timestamps when this list has room.
++pub(crate) fn record(
++    list: &ID3D12GraphicsCommandList,
++    zones: &OnList,
++    groups: [u32; 3],
++    dispatch: impl FnOnce(),
++) {
++    if crate::host::late() {
++        record_with_allocation(list, zones, groups, || stamps(QUERIES), dispatch);
++    } else {
++        dispatch();
++    }
++}
++
++fn record_with_allocation(
++    list: &ID3D12GraphicsCommandList,
++    zones: &OnList,
++    groups: [u32; 3],
++    allocate: impl FnOnce() -> Option<Stamps>,
++    dispatch: impl FnOnce(),
++) {
++    let pair = {
++        let mut m = zones.marks();
++        if m.selected.batch.open() && !m.selected.allocation_tried {
++            m.selected.allocation_tried = true;
++            // Only the list's recording thread can reach its dispatch or close.
++            // Device calls are outside both the marks and the ledger locks.
++            drop(m);
++            let buffer = allocate();
++            m = zones.marks();
++            m.selected.stamps = buffer;
++        }
++        let state = &mut m.selected;
++        let allocated = state.stamps.is_some();
++        state.batch.reserve(groups, allocated).and_then(|first| {
++            state
++                .stamps
++                .as_ref()
++                .map(|buffer| (buffer.heap.clone(), first))
++        })
++    };
++    if let Some((heap, first)) = pair {
++        batch::bracket(
++            first,
++            |index| {
++                // SAFETY: the open list owns this heap until its flight lands.
++                // Both indices are within its heap, reserved together.
++                unsafe { list.EndQuery(&heap, D3D12_QUERY_TYPE_TIMESTAMP, index) };
++            },
++            dispatch,
++        );
++    } else {
++        dispatch();
++    }
++}
++
++/// On close, resolve the complete pairs using the list's normal retirement.
++pub(crate) fn close(list: &ID3D12GraphicsCommandList, zones: &OnList) {
++    let (recording, heap_and_buffer) = {
++        let mut m = zones.marks();
++        let state = &mut m.selected;
++        let Some(recording) = state.batch.seal() else {
++            return;
++        };
++        let storage = state
++            .stamps
++            .as_ref()
++            .map(|s| (s.heap.clone(), s.back.clone()));
++        (recording, storage)
++    };
++    if let Some((heap, buffer)) = heap_and_buffer.filter(|_| recording.pairs != 0) {
++        // SAFETY: this open list wrote both queries for each reserved pair.
++        // Its mapped buffer is at least the size of the query heap in u64 words.
++        unsafe {
++            list.ResolveQueryData(
++                &heap,
++                D3D12_QUERY_TYPE_TIMESTAMP,
++                0,
++                recording.pairs * 2,
++                &buffer,
++                0,
++            )
++        };
++    }
++    ledger().close(recording);
++}
++
++fn queue_frequency(queue: usize) -> Option<NonZeroU64> {
++    static CLOCKS: [OnceLock<NonZeroU64>; 2] = [const { OnceLock::new() }; 2];
++    let clock = CLOCKS.get(queue)?;
++    if let Some(hz) = clock.get() {
++        return Some(*hz);
++    }
++    let hz = crate::host::host_if_initialized()?.queue_timestamp_frequency(queue)?;
++    let hz = NonZeroU64::new(hz)?;
++    let _ = clock.set(hz);
++    Some(hz)
++}
++
++/// Collect pairs after the host queue's completion fence covered this flight.
++/// Ask for later references only on the first landing of a recorded batch.
++pub(crate) fn landed(queue: usize, zones: &OnList, extra_executions: impl FnOnce() -> usize) {
++    if !zones.marks().selected.batch.can_land() {
++        return;
++    }
++    let kind = match queue {
++        crate::queues::GRAPHICS => Queue::Graphics,
++        crate::queues::COMPUTE => Queue::Compute,
++        _ => return,
++    };
++    let extra = extra_executions();
++    let hz = if extra == 0 {
++        queue_frequency(queue)
++    } else {
++        None
++    };
++    landed_with_clock(kind, zones, hz, extra);
++}
++
++fn landed_with_clock(
++    queue: Queue,
++    zones: &OnList,
++    hz: Option<NonZeroU64>,
++    extra_executions: usize,
++) {
++    let mut m = zones.marks();
++    let state = &mut m.selected;
++    let Some(recording) = state.batch.land() else {
++        return;
++    };
++    if extra_executions != 0 {
++        // Publish both the abandoned pairs and repeat count in one ledger update.
++        // A report must never see timings from an overwritten query buffer.
++        ledger().discard_repeated(recording, extra_executions);
++        return;
++    }
++    let groups = &state.batch.groups;
++    let needed = groups.len() * 2;
++    let ticks = state
++        .stamps
++        .as_ref()
++        .filter(|s| needed <= s.count as usize)
++        .map_or(&[][..], |s| {
++            // SAFETY: the list is closed and its owning flight's fence
++            // has completed its query resolves. The list still owns
++            // the mapped buffer, with enough space for every pair.
++            unsafe { std::slice::from_raw_parts(s.at, needed) }
++        });
++    ledger().land(queue, groups, ticks, hz);
++}
++
++/// Emit elapsed pairs and cumulative coverage independently of the ordinary GPU zones.
++pub(super) fn report() {
++    if !crate::host::late() {
++        return;
++    }
++    let (window, totals, rows) = {
++        let mut run = ledger();
++        run.windows += 1;
++        (run.windows, run.totals, std::mem::take(&mut run.rows))
++    };
++    tracing::info!(
++        "{}",
++        WindowText {
++            program: PROGRAM,
++            window,
++            totals,
++            rows: &rows
++        }
++    );
++}
+diff --git a/crates/larp-gpu/src/cardzones/selected_dispatch/batch.rs b/crates/larp-gpu/src/cardzones/selected_dispatch/batch.rs
+new file mode 100644
+--- /dev/null
++++ b/crates/larp-gpu/src/cardzones/selected_dispatch/batch.rs
+@@ -0,0 +1,422 @@
++//! Timestamp pairs and accounting for one selected host call per pair.
++
++use std::{fmt, num::NonZeroU64};
++
++pub(super) const PAIRS: u32 = 128;
++pub(super) const QUERIES: u32 = 2 * PAIRS;
++const REPORT_ROWS: usize = 16_384;
++
++/// Emit both reserved endpoints around one command.
++pub(super) fn bracket(first: u32, mut stamp: impl FnMut(u32), dispatch: impl FnOnce()) {
++    stamp(first);
++    dispatch();
++    stamp(first + 1);
++}
++
++#[derive(Clone, Copy, Debug, Eq, PartialEq)]
++pub(super) enum Queue {
++    Graphics,
++    Compute,
++}
++
++impl Queue {
++    pub(super) fn name(self) -> &'static str {
++        match self {
++            Self::Graphics => "graphics",
++            Self::Compute => "compute",
++        }
++    }
++}
++
++#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
++pub(super) struct Recorded {
++    pub(super) pairs: u32,
++    allocation_lost: u64,
++    capacity_lost: u64,
++}
++
++impl Recorded {
++    fn calls(self) -> u64 {
++        u64::from(self.pairs) + self.allocation_lost + self.capacity_lost
++    }
++}
++
++#[derive(PartialEq, Eq, Default)]
++enum Phase {
++    #[default]
++    Open,
++    Closed,
++    Landed,
++}
++
++#[derive(Default)]
++pub(super) struct Batch {
++    pub(super) groups: Vec<[u32; 3]>,
++    recorded: Recorded,
++    phase: Phase,
++}
++
++impl Batch {
++    pub(super) fn open(&self) -> bool {
++        self.phase == Phase::Open
++    }
++
++    pub(super) fn reserve(&mut self, groups: [u32; 3], allocated: bool) -> Option<u32> {
++        if !self.open() {
++            return None;
++        }
++        if !allocated {
++            self.recorded.allocation_lost += 1;
++            return None;
++        }
++        let pair = self.recorded.pairs;
++        if pair == PAIRS {
++            self.recorded.capacity_lost += 1;
++            return None;
++        }
++        if self.groups.capacity() < PAIRS as usize {
++            self.groups.reserve_exact(PAIRS as usize);
++        }
++        self.groups.push(groups);
++        self.recorded.pairs += 1;
++        Some(pair * 2)
++    }
++
++    pub(super) fn seal(&mut self) -> Option<Recorded> {
++        if !self.open() || self.recorded == Recorded::default() {
++            return None;
++        }
++        self.phase = Phase::Closed;
++        Some(self.recorded)
++    }
++
++    pub(super) fn can_land(&self) -> bool {
++        self.phase == Phase::Closed
++    }
++
++    pub(super) fn land(&mut self) -> Option<Recorded> {
++        if !self.can_land() {
++            return None;
++        }
++        self.phase = Phase::Landed;
++        Some(self.recorded)
++    }
++
++    pub(super) fn reset(&mut self) -> Option<(Recorded, bool)> {
++        let recorded = std::mem::take(&mut self.recorded);
++        let phase = std::mem::take(&mut self.phase);
++        self.groups.clear();
++        (phase != Phase::Landed && recorded != Recorded::default())
++            .then_some((recorded, phase == Phase::Closed))
++    }
++}
++
++#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
++pub(super) struct Totals {
++    pub(super) observed: u64,
++    pub(super) allocation_lost: u64,
++    pub(super) capacity_lost: u64,
++    pub(super) pending: u64,
++    pub(super) abandoned: u64,
++    pub(super) clock_lost: u64,
++    pub(super) invalid: u64,
++    pub(super) export_lost: u64,
++    pub(super) exported: u64,
++    pub(super) repeats: u64,
++}
++
++#[derive(Clone, Copy, Debug, Eq, PartialEq)]
++pub(super) struct Row {
++    pub(super) queue: Queue,
++    pub(super) groups: [u32; 3],
++    pub(super) hz: NonZeroU64,
++    pub(super) begin: u64,
++    pub(super) end: u64,
++}
++
++#[derive(Default)]
++pub(super) struct Ledger {
++    pub(super) totals: Totals,
++    pub(super) rows: Vec<Row>,
++    pub(super) windows: u64,
++}
++
++/// Numeric report shared by the runtime and the offline format witness.
++pub(super) struct WindowText<'a> {
++    pub(super) program: &'a str,
++    pub(super) window: u64,
++    pub(super) totals: Totals,
++    pub(super) rows: &'a [Row],
++}
++
++impl fmt::Display for WindowText<'_> {
++    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
++        let Totals {
++            observed,
++            allocation_lost,
++            capacity_lost,
++            pending,
++            abandoned,
++            clock_lost,
++            invalid,
++            export_lost,
++            exported,
++            repeats,
++        } = self.totals;
++        write!(
++            f,
++            "selected dispatch timing: v1 program={} window={} observed={observed} allocation_lost={allocation_lost} \
++             capacity_lost={capacity_lost} pending={pending} abandoned={abandoned} clock_lost={clock_lost} \
++             invalid={invalid} export_lost={export_lost} exported={exported} repeats={repeats} rows=",
++            self.program, self.window
++        )?;
++        if self.rows.is_empty() {
++            return f.write_str("-");
++        }
++        for (i, row) in self.rows.iter().enumerate() {
++            if i > 0 {
++                f.write_str(";")?;
++            }
++            let [x, y, z] = row.groups;
++            write!(
++                f,
++                "{},{x},{y},{z},{},{},{}",
++                row.queue.name(),
++                row.hz,
++                row.begin,
++                row.end
++            )?;
++        }
++        Ok(())
++    }
++}
++
++impl Ledger {
++    fn record(&mut self, recording: Recorded) {
++        self.totals.observed += recording.calls();
++        self.totals.allocation_lost += recording.allocation_lost;
++        self.totals.capacity_lost += recording.capacity_lost;
++    }
++
++    pub(super) fn close(&mut self, recording: Recorded) {
++        self.record(recording);
++        self.totals.pending += u64::from(recording.pairs);
++    }
++
++    pub(super) fn abandon(&mut self, recording: Recorded, was_closed: bool) {
++        let count = u64::from(recording.pairs);
++        if was_closed {
++            self.totals.pending -= count;
++        } else {
++            self.record(recording);
++        }
++        self.totals.abandoned += count;
++    }
++
++    /// The shared buffer can hold any replay's timestamps. Keep none of them.
++    pub(super) fn discard_repeated(&mut self, recording: Recorded, extra_executions: usize) {
++        self.totals.repeats += recording.calls().saturating_mul(extra_executions as u64);
++        self.abandon(recording, true);
++    }
++
++    pub(super) fn land(
++        &mut self,
++        queue: Queue,
++        groups: &[[u32; 3]],
++        ticks: &[u64],
++        hz: Option<NonZeroU64>,
++    ) {
++        self.totals.pending -= groups.len() as u64;
++        let Some(hz) = hz else {
++            self.totals.clock_lost += groups.len() as u64;
++            return;
++        };
++        if ticks.len() != 2 * groups.len() {
++            self.totals.invalid += groups.len() as u64;
++            return;
++        }
++        for (&groups, pair) in groups.iter().zip(ticks.chunks_exact(2)) {
++            let (begin, end) = (pair[0], pair[1]);
++            if end < begin {
++                self.totals.invalid += 1;
++            } else if self.rows.len() == REPORT_ROWS {
++                self.totals.export_lost += 1;
++            } else {
++                self.rows.push(Row {
++                    queue,
++                    groups,
++                    hz,
++                    begin,
++                    end,
++                });
++                self.totals.exported += 1;
++            }
++        }
++    }
++}
++
++#[cfg(test)]
++mod tests {
++    use super::*;
++
++    fn accounted(s: Totals) -> u64 {
++        s.allocation_lost
++            + s.capacity_lost
++            + s.pending
++            + s.abandoned
++            + s.clock_lost
++            + s.invalid
++            + s.export_lost
++            + s.exported
++    }
++
++    #[test]
++    fn one_complete_pair_per_call_and_no_half_pair_when_full() {
++        let mut batch = Batch::default();
++        let mut ledger = Ledger::default();
++        for i in 0..PAIRS {
++            assert_eq!(batch.reserve([i + 1, 2, 3], true), Some(i * 2));
++        }
++        assert_eq!(batch.reserve([30, 40, 50], true), None);
++        ledger.close(batch.seal().expect("input has timestamps"));
++        assert!(batch.seal().is_none());
++        assert_eq!(ledger.totals.pending, u64::from(PAIRS));
++        assert!(batch.land().is_some());
++        let ticks: Vec<u64> = (0..u64::from(PAIRS))
++            .flat_map(|i| [i * 13 + 1, i * 13 + 10])
++            .collect();
++        ledger.land(Queue::Compute, &batch.groups, &ticks, NonZeroU64::new(1000));
++        assert_eq!(ledger.rows.len(), PAIRS as usize);
++        assert_eq!(
++            ledger.rows[9],
++            Row {
++                queue: Queue::Compute,
++                groups: [10, 2, 3],
++                hz: NonZeroU64::new(1000).unwrap(),
++                begin: 118,
++                end: 127,
++            }
++        );
++        assert!(batch.land().is_none());
++        assert!(batch.reset().is_none());
++        assert_eq!(batch.reserve([17, 2, 3], true), Some(0));
++        assert_eq!(ledger.totals.capacity_lost, 1);
++        assert_eq!(ledger.totals.pending, 0);
++        assert_eq!(accounted(ledger.totals), ledger.totals.observed);
++    }
++
++    #[test]
++    fn unsubmitted_and_never_landed_pairs_stay_distinct_from_invalid_readbacks() {
++        let mut ledger = Ledger::default();
++        let mut batch = Batch::default();
++        assert_eq!(batch.reserve([1, 2, 3], false), None);
++        assert_eq!(batch.reserve([1, 2, 3], true), Some(0));
++        let (counts, closed) = batch.reset().expect("canceled before close");
++        assert!(!closed);
++        ledger.abandon(counts, closed);
++        assert_eq!(ledger.totals.allocation_lost, 1);
++        assert_eq!(ledger.totals.pending, 0);
++        assert_eq!(ledger.totals.abandoned, 1);
++
++        batch.reserve([2, 2, 3], true);
++        ledger.close(batch.seal().unwrap());
++        assert_eq!(ledger.totals.pending, 1);
++        let (counts, closed) = batch.reset().expect("canceled after close");
++        assert!(closed);
++        ledger.abandon(counts, closed);
++        assert_eq!(ledger.totals.pending, 0);
++        assert_eq!(ledger.totals.abandoned, 2);
++        assert!(batch.land().is_none());
++
++        batch.reserve([4, 5, 6], true);
++        batch.reserve([6, 5, 4], true);
++        ledger.close(batch.seal().unwrap());
++        assert!(batch.land().is_some());
++        ledger.land(
++            Queue::Graphics,
++            &batch.groups,
++            &[5, 3, 12, 12],
++            NonZeroU64::new(1),
++        );
++        assert_eq!(ledger.totals.invalid, 1);
++        assert_eq!(ledger.rows[0].groups, [6, 5, 4]);
++        assert_eq!(ledger.rows[0].end, ledger.rows[0].begin);
++        assert_eq!(accounted(ledger.totals), ledger.totals.observed);
++    }
++
++    #[test]
++    fn absent_frequency_and_short_readback_are_counted() {
++        let mut ledger = Ledger::default();
++        for hz in [None, NonZeroU64::new(900)] {
++            ledger.close(Recorded {
++                pairs: 1,
++                ..Recorded::default()
++            });
++            ledger.land(Queue::Compute, &[[1, 1, 1]], &[100], hz);
++        }
++        assert_eq!(ledger.totals.clock_lost, 1);
++        assert_eq!(ledger.totals.invalid, 1);
++        assert_eq!(accounted(ledger.totals), ledger.totals.observed);
++    }
++
++    #[test]
++    fn repeated_recording_is_fully_abandoned_before_any_rows_are_exposed() {
++        let mut batch = Batch::default();
++        let mut ledger = Ledger::default();
++        batch.reserve([1, 1, 1], false);
++        batch.reserve([2, 1, 1], true);
++        batch.reserve([3, 1, 1], true);
++        ledger.close(batch.seal().unwrap());
++        assert_eq!(ledger.totals.pending, 2);
++
++        let copy = batch
++            .land()
++            .expect("the first landing claims the closed batch");
++        // Three original calls and two more executions of the recording.
++        ledger.discard_repeated(copy, 2);
++        assert_eq!(ledger.totals.observed, 3);
++        assert_eq!(ledger.totals.allocation_lost, 1);
++        assert_eq!(ledger.totals.pending, 0);
++        assert_eq!(ledger.totals.abandoned, 2);
++        assert_eq!(ledger.totals.repeats, 6);
++        assert_eq!(ledger.totals.exported, 0);
++        assert!(ledger.rows.is_empty());
++        assert!(!batch.can_land());
++        assert!(batch.land().is_none());
++        assert_eq!(accounted(ledger.totals), ledger.totals.observed);
++
++        // Reusing the same host-list recording state can have ordinary
++        // timings again after reset without inheriting the replay count.
++        assert!(batch.reset().is_none());
++        assert_eq!(batch.reserve([9, 1, 1], true), Some(0));
++        ledger.close(batch.seal().unwrap());
++        assert!(batch.land().is_some());
++        ledger.land(
++            Queue::Graphics,
++            &batch.groups,
++            &[10, 12],
++            NonZeroU64::new(1_000),
++        );
++        assert_eq!(ledger.rows.len(), 1);
++        assert_eq!(ledger.rows[0].groups, [9, 1, 1]);
++        assert_eq!(ledger.totals.repeats, 6);
++        assert_eq!(ledger.totals.abandoned, 2);
++        assert_eq!(accounted(ledger.totals), ledger.totals.observed);
++    }
++
++    #[test]
++    fn bracket_takes_distinct_stamps_around_each_real_call() {
++        let calls = std::cell::RefCell::new(Vec::new());
++        for first in [0, QUERIES - 2] {
++            bracket(
++                first,
++                |index| calls.borrow_mut().push(Some(index)),
++                || calls.borrow_mut().push(None),
++            );
++        }
++        assert_eq!(
++            calls.into_inner(),
++            [Some(0), None, Some(1), Some(254), None, Some(255)]
++        );
++    }
++}
+diff --git a/crates/larp-gpu/src/draw.rs b/crates/larp-gpu/src/draw.rs
+--- a/crates/larp-gpu/src/draw.rs
++++ b/crates/larp-gpu/src/draw.rs
+@@ -4569,6 +4569,20 @@
+         list.note_program(|| self.program_text("dispatch"));
+         #[cfg(feature = "diagnostics")]
+         let recorded = self.record_before(list, true, || format!("dispatch {x}x{y}x{z}"));
++        #[cfg(feature = "selected-dispatch-timing")]
++        let selected = p.stages.first().is_some_and(|s| s.shader.hash == crate::cardzones::selected_dispatch::PROGRAM);
++        let dispatch = |x| {
++            let run = || {
++                // SAFETY: the pipeline and resources are set on this open list.
++                unsafe { list.list.Dispatch(x, y, z) }
++            };
++            #[cfg(feature = "selected-dispatch-timing")]
++            if selected {
++                crate::cardzones::selected_dispatch::record(&list.list, &list.zones, [x, y, z], run);
++                return;
++            }
++            run();
++        };
+         match group_base(p) {
+             Some((param, dword)) if x > crate::indirect::PART => {
+                 // More than the host runs in one dimension: in parts.
+@@ -4578,15 +4592,14 @@
+                     let mut base = 0;
+                     while base < x {
+                         list.list.SetComputeRoot32BitConstant(param, base, dword);
+-                        list.list.Dispatch((x - base).min(crate::indirect::PART), y, z);
++                        dispatch((x - base).min(crate::indirect::PART));
+                         base += crate::indirect::PART;
+                     }
+                     list.list.SetComputeRoot32BitConstant(param, 0, dword);
+                 }
+                 self.sent.forget(true, param);
+             }
+-            // SAFETY: an open list with everything set.
+-            _ => unsafe { list.list.Dispatch(x, y, z) },
++            _ => dispatch(x),
+         }
+         #[cfg(feature = "diagnostics")]
+         crate::passrec::after(list, recorded);
+diff --git a/crates/larp-gpu/src/host.rs b/crates/larp-gpu/src/host.rs
+--- a/crates/larp-gpu/src/host.rs
++++ b/crates/larp-gpu/src/host.rs
+@@ -10388,8 +10388,13 @@
+                     last = flight.number;
+                     for (run, &i) in flight.order.iter().enumerate() {
+                         crate::cardzones::layers_landed(&mut flight.layers, run, flight.sent_at);
+-                        read_backs(flight.lists[i].host());
+-                        crate::cardzones::landed(flight.queue, flight.lists[i].host(), flight.sent_at);
++                        let list = flight.lists[i].host();
++                        read_backs(list);
++                        #[cfg(feature = "selected-dispatch-timing")]
++                        crate::cardzones::selected_dispatch::landed(flight.queue, &list.zones, || {
++                            flight.order[run + 1..].iter().filter(|&&later| later == i).count()
++                        });
++                        crate::cardzones::landed(flight.queue, list, flight.sent_at);
+                     }
+                     crate::cardzones::layers_landed(&mut flight.layers, usize::MAX, flight.sent_at);
+                     if let Some(card) = flight.card {
+@@ -10627,6 +10632,14 @@
+             self.queues[queue].GetClockCalibration(&mut card, &mut ours).ok()?;
+             Some((card, self.queues[queue].GetTimestampFrequency().ok()?))
+         }
++    }
++
++    /// The frequency alone, for elapsed durations on one host queue.
++    #[cfg(feature = "selected-dispatch-timing")]
++    pub(crate) fn queue_timestamp_frequency(&self, queue: usize) -> Option<u64> {
++        let queue = self.queues.get(queue)?;
++        // SAFETY: a plain query of our queue.
++        unsafe { queue.GetTimestampFrequency().ok() }
+     }
+
+     /// Records a PIX `SetMarker` onto the host command queue for `kind`.
