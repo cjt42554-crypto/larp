@@ -1,0 +1,74 @@
+diff --git a/crates/larp-shader/src/emit/bitcode/opt.rs b/crates/larp-shader/src/emit/bitcode/opt.rs
+--- a/crates/larp-shader/src/emit/bitcode/opt.rs
++++ b/crates/larp-shader/src/emit/bitcode/opt.rs
+@@ -10620,4 +10620,70 @@
+             "FMin(FAbs(a), FAbs(b)) == 0 guard must keep select (including 0x0000_0001 * f32::MAX)"
+         );
+     }
++
++    #[test]
++    #[ignore = "writes synthetic DXIL files for inspection with dxc -dumpbin"]
++    fn fdiv_encoding_witness() {
++        let path = std::path::PathBuf::from(
++            std::env::var_os("FOLD_1967_WITNESS_DIR").expect("directory for synthetic DXIL"),
++        );
++        let boundary = std::hint::black_box(f32::from_bits(16.0f32.to_bits() - 1));
++        let positive_zero = std::hint::black_box(0.0f32);
++        let tiny = std::hint::black_box(1.0e-35f32);
++        let overflow = (u32::MAX as f32) / tiny;
++        let zero_div_zero = positive_zero / positive_zero;
++        let negative_zero = positive_zero / -255.0;
++        let reciprocal = 1.0 / boundary;
++        assert!(overflow.is_infinite() && overflow.is_sign_positive());
++        assert!(zero_div_zero.is_nan());
++        assert_eq!(negative_zero.to_bits(), 0x8000_0000);
++        assert!(reciprocal > 1.0 / 16.0);
++        eprintln!("cpu overflow={overflow} zero_div_zero={zero_div_zero} negative_zero={:08x}", negative_zero.to_bits());
++        eprintln!("cpu boundary={:08x} log2_floor={} reciprocal={:08x}",
++            boundary.to_bits(), boundary.log2().floor(), reciprocal.to_bits());
++        let above = std::hint::black_box(f32::from_bits(16.0f32.to_bits() + 1));
++        let mut constant = Shader::new(false);
++        let v = constant.m.f32(above.to_bits());
++        let bound = constant.m.float_nonneg_info(v, 8).bound;
++        eprintln!("cpu numerator={:08x} log2_ceil={} bound={bound:?}", above.to_bits(), above.log2().ceil());
++
++        for (op, opcode) in [(Bin::UDiv, "udiv"), (Bin::SDiv, "sdiv")] {
++            for (name, divisor) in [
++                ("normal", 255.0f32),
++                ("overflow", tiny),
++                ("plus-zero", 0.0),
++                ("minus-zero", -0.0),
++                ("negative", -255.0),
++                ("boundary", boundary),
++            ] {
++                let mut s = Shader::new(false);
++                s.threads = Some([1, 1, 1]);
++                let b = s.entry;
++                let f32t = s.t.f32;
++                let (x, y) = load_two_u32s(&mut s, b);
++                let a = if name == "boundary" {
++                    s.m.f32(1.0f32.to_bits())
++                } else {
++                    s.m.cast(b, Cast::UiToFp, x, f32t)
++                };
++                let rhs = s.m.cast(b, Cast::UiToFp, y, f32t);
++                let div = s.m.f32(divisor.to_bits());
++                let q = s.m.bin(b, op, a, div);
++                if name == "boundary" {
++                    let bound = s.m.float_nonneg_info(q, 8).bound;
++                    eprintln!("{opcode}-{name} bound={bound:?}");
++                }
++                let out = emit_legacy_mul(&mut s, b, q, rhs);
++                sink_f32(&mut s, b, out);
++                s.m.terminate(b, Term::Ret);
++                s.m.optimise(FOLD | DEAD);
++                let selects = count_selects(&s.m);
++                let expected = usize::from(op != Bin::UDiv || !matches!(name, "normal" | "boundary"));
++                eprintln!("{opcode}-{name} selects={selects}");
++                assert_eq!(selects, expected, "{opcode}-{name}");
++                std::fs::write(path.join(format!("{opcode}-{name}.dxil")), s.finish())
++                    .expect("write the synthetic shader");
++            }
++        }
++    }
+ }
