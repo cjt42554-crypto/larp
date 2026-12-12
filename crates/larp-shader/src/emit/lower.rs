@@ -8602,6 +8602,17 @@ impl<'a> Lower<'a> {
         if nonzero_a && nonzero_b {
             return m;
         }
+        // Two direct i32/u32 conversions yield a finite product of magnitude
+        // zero or at least one. Only -0 needs correction. Check its bits so a
+        // driver cannot fold the two float guards into a sign-preserving multiply.
+        if self.s.m.is_int32_to_f32(a) && self.s.m.is_int32_to_f32(b) {
+            let bits = self.as_int(m);
+            let negative_zero = self.s.m.i32((-0.0f32).to_bits());
+            let needs_zero = self.s.m.cmp(c, pred::EQ, bits, negative_zero);
+            let positive_zero = self.s.m.i32(0);
+            let value = self.s.m.select(c, needs_zero, positive_zero, bits);
+            return self.as_float(value);
+        }
         // NVIDIA host float fast-path (default ON on NVIDIA): with one never-zero
         // factor, only the other one's compare is left. Finite factors are not enough
         // to drop a compare: `-3 * 0` is -0 where the legacy product is +0.
