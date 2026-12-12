@@ -767,3 +767,29 @@ fn arithmetic_can_be_the_only_reader_of_a_numeric_lane_bit() {
         }
     }
 }
+
+/// A computable first lane needs no shared memory. A non-replayable read
+/// publishes its result after the one writing thread rejoins its group.
+#[test]
+fn straight_reads_project_or_publish_on_a_split_wave() {
+    if super::shader_opt() & super::bitcode::opt::FIRST == 0 {
+        return;
+    }
+    let projected = first_lane(vop2(0x25, 3, 0, 141), true); // v_add_nc_u32 v3, 13, v0
+    let published = first_lane(vop1(0x38, 3, 256), true); // v_bfrev_b32 v3, v0
+    let control = selected_lanes(
+        &[
+            vop1(0x38, 3, 256),
+            vop1(2, 12, 259),  // v_readfirstlane_b32 s12, v3
+            s_mov_b32(14, 12), // scalar user keeps the general path
+            vop1(1, 3, 14),
+        ],
+        true,
+    );
+    let calls =
+        |shader: &HostShader, name: &str| ops(&shader.dxil).iter().any(|s| s.starts_with(name));
+    assert!(!calls(&projected, "dx.op.barrier"));
+    assert!(calls(&published, "dx.op.barrier"));
+    assert!(!calls(&published, "dx.op.waveReadLaneFirst"));
+    assert!(calls(&control, "dx.op.waveReadLaneFirst"));
+}

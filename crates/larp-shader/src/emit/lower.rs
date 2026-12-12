@@ -27,6 +27,10 @@ pub(super) mod intersect;
 /// Host ray queries in place of structure walks (`emit::sites`), a child module likewise.
 #[path = "rayquery.rs"]
 pub(super) mod rayquery;
+/// Broadcasts in a single block of complete compute waves.
+#[path = "lower/first.rs"]
+mod first;
+use first::FirstReads;
 /// Typed buffer accesses that move 16-bit halves, a child module likewise.
 #[path = "halves.rs"]
 mod halves;
@@ -1728,6 +1732,8 @@ struct Lower<'a> {
     /// With `exchange`: VGPR values every lane holds alike ([`lane_uniform`]); a first-lane
     /// read of one needs nothing from the other host wave.
     uniform: HashSet<Value>,
+    /// A full group whose only cross-lane operations read the first lane.
+    first_reads: Option<Box<FirstReads>>,
     /// Memoized [`Self::joined_alike_at`] results by `(Source, block)` so shared DAG nodes are O(1).
     joined_alike_memo: std::cell::RefCell<HashMap<(*const Source, usize), bool>>,
     /// Set by [`Self::split_join`] when at least one widenable descriptor join was recorded via
@@ -6372,6 +6378,7 @@ impl<'a> Lower<'a> {
             s.coherent_views = true;
         }
         let mut console_lanes = false;
+        let mut first_reads = None;
         let mut linear_uniform = None;
         // LDS accesses get a group barrier each (a console wave split in two host waves)
         let mut split_lds = false;
@@ -6429,14 +6436,15 @@ impl<'a> Lower<'a> {
             // lane order; so do lane masks read as numbers, and LDS shared
             // within one wave, where the console compiler leaves out barriers.
             let masks = std::cell::LazyCell::new(|| lane_constant_masks(p, x.st, *straight));
+            let mut has_first = false;
             console_lanes = insts().any(|i| {
                 let n = i.name();
+                has_first |= n == "v_readfirstlane_b32";
                 implicit_derivatives(n)
                     || n.starts_with("ds_swizzle")
                     || n.contains("permute")
                     || n.starts_with("v_mbcnt")
                     || matches!(n, "v_readlane_b32" | "v_writelane_b32")
-                    || (n == "v_readfirstlane_b32" && varying_first(i))
                     || matches!(&i.fields, Fields::Valu(v) if v.dpp.is_some())
                     || mask_word_read(x.st, i, *straight)
             }) || *masks
@@ -6445,6 +6453,22 @@ impl<'a> Lower<'a> {
             let mut wave = if x.native.wave64 { 64 } else { 32 };
             let group = cs.threads.iter().product::<u32>();
             let one_wave = group <= wave;
+            if !console_lanes
+                && has_first
+                && insts().any(|i| i.name() == "v_readfirstlane_b32" && varying_first(i))
+            {
+                if wave == 64
+                    && host_uses_wave32()
+                    && (64..=1024).contains(&group)
+                    && super::shader_opt() & super::bitcode::opt::FIRST != 0
+                    && fixed.left.is_empty()
+                    && FirstReads::supports(p, &fixed.readers)
+                {
+                    first_reads = Some(Box::new(FirstReads::new(&mut s, group)));
+                } else {
+                    console_lanes = true;
+                }
+            }
             // A host whose waves are at most 32 lanes (NVIDIA) refuses `WaveSize(64)`. A console
             // wave64 program whose cross-lane code stays inside 32-lane halves – DPP rows,
             // `ds_swizzle`, `v_permlane16` / `v_permlanex16`, which the ISA confines there – runs
@@ -6600,7 +6624,10 @@ impl<'a> Lower<'a> {
                     s.lds_dwords += extra;
                 }
             }
-            if console_lanes || one_wave && s.lds_dwords > 0 {
+            if first_reads.is_some() {
+                s.wave_size = Some(32);
+                s.lds_dwords = 2 * (group / 64);
+            } else if console_lanes || one_wave && s.lds_dwords > 0 {
                 s.wave_size = Some(wave);
             }
         }
@@ -6750,6 +6777,7 @@ impl<'a> Lower<'a> {
             local: exchange.is_some() && LOCAL_WAVES.get(),
             local_ok: false,
             local_any: LOCAL_ANY.get(),
+            first_reads,
             uniform: match &exchange {
                 Some((_, false, all)) if !LOCAL_WAVES.get() => {
                     linear_uniform.unwrap_or_else(|| lane_uniform(p, x.st, all))
@@ -7779,6 +7807,16 @@ impl<'a> Lower<'a> {
                 },
                 Reg::ModeIeee => Val::Missing("initial HW_REG_MODE.IEEE"),
             };
+            if let (Some(first), Val::I32(value)) = (&self.first_reads, val) {
+                let projected = match io_inputs.get(&v) {
+                    Some(&Input::ThreadIdInGroup(c)) => Some(self.thread_component(first.head, c)),
+                    Some(Input::GroupId(_)) => Some(value),
+                    _ => None,
+                };
+                if let (Some(state), Some(head)) = (&mut self.first_reads, projected) {
+                    state.values.insert(value, head);
+                }
+            }
             self.vals.insert(v, val);
         }
         Ok(())
@@ -8089,7 +8127,11 @@ impl<'a> Lower<'a> {
                 dword,
             },
         );
-        Val::I32(self.user_at(index))
+        let value = self.user_at(index);
+        if let Some(first) = &mut self.first_reads {
+            first.values.insert(value, value);
+        }
+        Val::I32(value)
     }
 
     /// The user-data index that is dword 0 of the host's user data: 0, or
@@ -10813,35 +10855,18 @@ impl<'a> Lower<'a> {
         if !self.console_lanes && !self.s.flat_group() {
             return self.compute_id("threadIdInGroup.i32", 95, c);
         }
-        let [x, y, _] = self.s.threads.expect("compute");
         let e = self.s.entry;
         let i32t = self.s.t.i32;
         if !self.console_lanes {
             // The group is declared as one row (`Shader::host_threads`): the
             // thread's place in the console's group is its flat index's.
             let f = self.s.op(e, "flattenedThreadIdInGroup.i32", Attr::ReadNone, i32t, 96, &[]);
-            let (xk, yk, xy) = (self.s.m.i32(x), self.s.m.i32(y), self.s.m.i32(x * y));
-            return Val::I32(match c {
-                0 => self.s.m.bin(e, Bin::URem, f, xk),
-                1 => {
-                    let t = self.s.m.bin(e, Bin::UDiv, f, xk);
-                    self.s.m.bin(e, Bin::URem, t, yk)
-                }
-                _ => self.s.m.bin(e, Bin::UDiv, f, xy),
-            });
+            return Val::I32(self.thread_component(f, c));
         }
         if self.halves.is_some() {
             let f = self.console_thread();
             self.s.flags |= flags::WAVE_OPS;
-            let (xk, yk, xy) = (self.s.m.i32(x), self.s.m.i32(y), self.s.m.i32(x * y));
-            return Val::I32(match c {
-                0 => self.s.m.bin(e, Bin::URem, f, xk),
-                1 => {
-                    let t = self.s.m.bin(e, Bin::UDiv, f, xk);
-                    self.s.m.bin(e, Bin::URem, t, yk)
-                }
-                _ => self.s.m.bin(e, Bin::UDiv, f, xy),
-            });
+            return Val::I32(self.thread_component(f, c));
         }
         let flat = self.s.op(
             e,
@@ -10865,15 +10890,22 @@ impl<'a> Lower<'a> {
         let lane = self.lane_index();
         let f = self.s.m.bin(e, Bin::Add, base, lane);
         self.s.flags |= flags::WAVE_OPS;
+        Val::I32(self.thread_component(f, c))
+    }
+
+    /// Convert a flat guest index to the corresponding thread coordinate.
+    fn thread_component(&mut self, f: V, c: u8) -> V {
+        let e = self.s.entry;
+        let [x, y, _] = self.s.threads.expect("compute");
         let (xk, yk, xy) = (self.s.m.i32(x), self.s.m.i32(y), self.s.m.i32(x * y));
-        Val::I32(match c {
+        match c {
             0 => self.s.m.bin(e, Bin::URem, f, xk),
             1 => {
                 let t = self.s.m.bin(e, Bin::UDiv, f, xk);
                 self.s.m.bin(e, Bin::URem, t, yk)
             }
             _ => self.s.m.bin(e, Bin::UDiv, f, xy),
-        })
+        }
     }
 
     /// Validates and clamps declared mesh shader limits (topology, threads,
@@ -16390,6 +16422,16 @@ impl<'a> Lower<'a> {
                 int(self, made)
             }
             "v_readfirstlane_b32" => {
+                if self.first_reads.is_some() {
+                    if let &[(Reg::S(_), dst)] = inst.writes.as_slice()
+                        && !self.readers.has_read(dst)
+                    {
+                        return Ok(());
+                    }
+                    let a = s(self, 0)?;
+                    let head = self.first_in_group(a);
+                    return int(self, head);
+                }
                 let a = s(self, 0)?;
                 // two host waves that exchange: the console's first lane may be in the other
                 // one, unless every lane holds the same value

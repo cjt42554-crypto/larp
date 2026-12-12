@@ -1638,6 +1638,95 @@ impl Module {
         V::Inst(i)
     }
 
+    /// Evaluate a short integer expression at the first thread of a split wave. Leaves are
+    /// integer constants or values for which the caller knows that thread's answer. Check the
+    /// whole slice before emitting anything: a load, call, phi or long dependency falls back
+    /// to exchanging the result. A common ancestor is emitted at most once.
+    pub(super) fn at_first(
+        &mut self,
+        block: usize,
+        value: V,
+        first: &mut FxHashMap<V, V>,
+    ) -> Option<V> {
+        const LIMIT: usize = 12;
+        fn collect(
+            m: &Module,
+            v: V,
+            first: &FxHashMap<V, V>,
+            order: &mut [u32; LIMIT],
+            count: &mut usize,
+            depth: usize,
+        ) -> bool {
+            if m.int_value(v).is_some() || first.contains_key(&v) {
+                return true;
+            }
+            let V::Inst(i) = v else { return false };
+            if order[..*count].contains(&i) {
+                return true;
+            }
+            if depth == 0 || *count == LIMIT {
+                return false;
+            }
+            let inst = &m.insts[i as usize];
+            if !matches!(m.types[inst.ty.0 as usize], TypeDef::Int(1 | 32))
+                || !matches!(
+                    inst.op,
+                    Op::Bin(
+                        Bin::Add
+                            | Bin::Sub
+                            | Bin::Mul
+                            | Bin::And
+                            | Bin::Or
+                            | Bin::Xor
+                            | Bin::Shl
+                            | Bin::LShr
+                            | Bin::AShr,
+                        ..
+                    ) | Op::Cmp(..)
+                        | Op::Select(..)
+                        | Op::Cast(Cast::ZExt | Cast::SExt | Cast::Trunc, _)
+                )
+            {
+                return false;
+            }
+            let mut ok = true;
+            for_each_operand(&inst.op, |x| {
+                ok = ok && collect(m, x, first, order, count, depth - 1);
+            });
+            if !ok || *count == LIMIT {
+                return false;
+            }
+            order[*count] = i;
+            *count += 1;
+            true
+        }
+
+        let mut order = [0; LIMIT];
+        let mut count = 0;
+        if !collect(self, value, first, &mut order, &mut count, LIMIT) {
+            return None;
+        }
+        for &i in &order[..count] {
+            let Inst { ty, mut op } = self.insts[i as usize].clone();
+            let mut changed = false;
+            map_operands(&mut op, |v| {
+                if let Some(&x) = first.get(v) {
+                    changed |= x != *v;
+                    *v = x;
+                }
+            });
+            let result = if changed {
+                self.push(block, ty, op)
+            } else {
+                V::Inst(i)
+            };
+            first.insert(V::Inst(i), result);
+        }
+        let answer = first.get(&value).copied().unwrap_or(value);
+        first.insert(answer, answer);
+        Some(answer)
+    }
+
     pub fn bin(&mut self, block: usize, op: Bin, a: V, b: V) -> V {
         let ty = self.type_of(a);
         self.push(block, ty, Op::Bin(op, a, b))
@@ -2779,6 +2868,74 @@ impl Writer {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn projection_visits_shared_nodes_once_and_commits_only_complete_slices() {
+        let mut m = Module::default();
+        let block = m.new_block();
+        let ty = m.int(32);
+        let slot = m.global("cell", ty, 3);
+        let source = m.load(block, slot);
+        let unknown = m.load(block, slot);
+        let zero = m.i32(0);
+        let one = m.i32(1);
+        let mut known = FxHashMap::default();
+        known.insert(source, zero);
+
+        let common = m.bin(block, Bin::Add, source, one);
+        let twice = m.bin(block, Bin::Add, common, common);
+        let unproved = m.bin(block, Bin::Sub, common, unknown);
+        let before = m.insts.len();
+        assert_eq!(m.at_first(block, unproved, &mut known), None);
+        assert_eq!(m.insts.len(), before);
+        assert_eq!(known.len(), 1);
+
+        let value = m.at_first(block, twice, &mut known).unwrap();
+        assert_eq!(m.insts.len(), before + 2);
+        let V::Inst(i) = value else {
+            panic!("projected add")
+        };
+        let Op::Bin(Bin::Add, a, b) = m.insts[i as usize].op else {
+            panic!("add")
+        };
+        assert_eq!(a, b);
+        assert_ne!(a, common);
+        let V::Inst(j) = a else {
+            panic!("projected input")
+        };
+        assert!(matches!(m.insts[j as usize].op, Op::Bin(Bin::Add, x, y) if x == zero && y == one));
+        assert_eq!(m.at_first(block, twice, &mut known), Some(value));
+        assert_eq!(m.at_first(block, value, &mut known), Some(value));
+        assert_eq!(m.insts.len(), before + 2);
+    }
+
+    #[test]
+    fn projection_refuses_calls_and_over_budget_slices_without_leaving_a_prefix() {
+        let mut m = Module::default();
+        let block = m.new_block();
+        let ty = m.int(32);
+        let slot = m.global("cell", ty, 3);
+        let source = m.load(block, slot);
+        let zero = m.i32(0);
+        let one = m.i32(1);
+        let mut known = FxHashMap::default();
+        known.insert(source, zero);
+        let ty = m.func_ty(ty, vec![ty]);
+        let f = m.function("external", ty, Some(Attr::ReadNone), false);
+        let call = m.call(block, f, vec![source]);
+        let mut chain = source;
+        for _ in 0..12 {
+            chain = m.bin(block, Bin::Xor, chain, one);
+        }
+        let longer = m.bin(block, Bin::Sub, chain, source);
+        let before = m.insts.len();
+        assert_eq!(m.at_first(block, call, &mut known), None);
+        assert_eq!(m.at_first(block, longer, &mut known), None);
+        assert_eq!(known.len(), 1);
+        assert_eq!(m.insts.len(), before);
+        assert!(m.at_first(block, chain, &mut known).is_some());
+        assert_eq!(m.insts.len(), before + 12);
+    }
 
     #[test]
     fn writer_record_bytes_matches_record() {
