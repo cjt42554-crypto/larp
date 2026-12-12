@@ -1,0 +1,17 @@
+kind	case	levels	effective_request	main	pr_rules	main_range_check	port_range_check	unchanged_preview_range_check
+cube-srv	valid-two-mip-view	4	1,2,0	1,2,0	1,2,0	accept	accept	-
+cube-srv	valid-min-lod	4	0,4,1.5	0,4,1.5	0,4,1.5	accept	accept	-
+cube-srv	valid-all-sentinel	4	2,all,0	2,all,0	2,all,0	accept	accept	-
+cube-srv	partial-overlap	4	2,4,0	null	2,2,0	reject	accept	-
+cube-srv	one-mip-four-requested	1	0,4,0	null	0,1,0	reject	accept	-
+cube-srv	first-past-end	4	4,1,0	null	3,1,0	reject	accept	-
+cube-srv	empty-count	4	1,0,0	null	1,3,0	reject	accept	-
+2d-uav	mip-2	4	2	2	2	-	-	-
+2d-uav	mip-3	4	3	3	3	-	-	-
+2d-uav	mip-4	4	4	null	3	-	-	-
+2d-uav	mip-7	1	7	null	0	-	-	-
+placed-cube-srv	one-mip-no-remap	1	0,4,0	null	0,1,0	reject	accept	reject
+placed-cube-srv	valid-shifted	3	0,2,0	0,2,0	0,2,0	accept	accept	accept
+placed-cube-srv	partial-resident	2	0,2,0	0,2,0	0,2,0	accept	accept	accept
+placed-cube-srv	past-resident	2	1,1,0	1,1,0	1,1,0	accept	accept	accept
+placed-cube-srv	shifted-min-lod	3	0,all,1	0,all,1	0,all,1	accept	accept	accept

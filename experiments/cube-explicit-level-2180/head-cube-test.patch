@@ -1,0 +1,210 @@
+--- a/crates/larp-shader/src/emit/buffer_tests.rs
++++ b/crates/larp-shader/src/emit/buffer_tests.rs
+@@ -426,6 +426,164 @@
+         r.expect("a buffer")
+     }
+
++    const CUBE_FACES: u16 = 6;
++    const CUBE_MIPS: u16 = 3;
++    const CUBE_FIRST_VISIBLE_MIP: u32 = 1;
++    const CUBE_VISIBLE_MIPS: u32 = 2;
++
++    fn cube_mip_color(face: u32, mip: u32) -> u32 {
++        ((16 * (mip + 1) + face) as f32).to_bits()
++    }
++
++    fn bind_mip_cube(
++        device: &ID3D12Device,
++        list: &ID3D12GraphicsCommandList,
++        handle: D3D12_CPU_DESCRIPTOR_HANDLE,
++    ) -> Result<[ID3D12Resource; 2], String> {
++        use std::mem::ManuallyDrop;
++
++        const EDGE: u32 = 4;
++        const PITCH: u32 = 256;
++        const FACE_MIP_BYTES: u32 = EDGE * PITCH;
++        let desc = D3D12_RESOURCE_DESC {
++            Dimension: D3D12_RESOURCE_DIMENSION_TEXTURE2D,
++            Width: EDGE.into(),
++            Height: EDGE,
++            DepthOrArraySize: CUBE_FACES,
++            MipLevels: CUBE_MIPS,
++            Format: DXGI_FORMAT_R32_FLOAT,
++            SampleDesc: DXGI_SAMPLE_DESC { Count: 1, Quality: 0 },
++            ..Default::default()
++        };
++        let heap = D3D12_HEAP_PROPERTIES { Type: D3D12_HEAP_TYPE_DEFAULT, ..Default::default() };
++        let upload = buffer(
++            device,
++            u64::from(FACE_MIP_BYTES) * u64::from(CUBE_FACES) * u64::from(CUBE_MIPS),
++            D3D12_HEAP_TYPE_UPLOAD,
++            D3D12_RESOURCE_STATE_GENERIC_READ,
++        );
++        // SAFETY: every 256-byte row and 1024-byte placed footprint fits the
++        // upload allocation. Both resources are held by the caller through its GPU wait.
++        unsafe {
++            let mut cube = None;
++            device
++                .CreateCommittedResource(&heap, D3D12_HEAP_FLAG_NONE, &desc, D3D12_RESOURCE_STATE_COPY_DEST, None, &mut cube)
++                .map_err(|e| e.to_string())?;
++            let cube: ID3D12Resource = cube.ok_or("cube texture allocation returned no resource")?;
++            let mut data = std::ptr::null_mut();
++            upload.Map(0, None, Some(&mut data)).map_err(|e| e.to_string())?;
++            for face in 0..u32::from(CUBE_FACES) {
++                for mip in 0..u32::from(CUBE_MIPS) {
++                    let index = face * u32::from(CUBE_MIPS) + mip;
++                    let offset = index * FACE_MIP_BYTES;
++                    let size = EDGE >> mip;
++                    for row in 0..size {
++                        let data = data.cast::<u8>().add((offset + row * PITCH) as usize).cast::<u32>();
++                        std::slice::from_raw_parts_mut(data, size as usize).fill(cube_mip_color(face, mip));
++                    }
++                    let mut from = D3D12_TEXTURE_COPY_LOCATION {
++                        pResource: ManuallyDrop::new(Some(upload.clone())),
++                        Type: D3D12_TEXTURE_COPY_TYPE_PLACED_FOOTPRINT,
++                        Anonymous: D3D12_TEXTURE_COPY_LOCATION_0 {
++                            PlacedFootprint: D3D12_PLACED_SUBRESOURCE_FOOTPRINT {
++                                Offset: offset.into(),
++                                Footprint: D3D12_SUBRESOURCE_FOOTPRINT {
++                                    Format: DXGI_FORMAT_R32_FLOAT,
++                                    Width: size,
++                                    Height: size,
++                                    Depth: 1,
++                                    RowPitch: PITCH,
++                                },
++                            },
++                        },
++                    };
++                    let mut to = D3D12_TEXTURE_COPY_LOCATION {
++                        pResource: ManuallyDrop::new(Some(cube.clone())),
++                        Type: D3D12_TEXTURE_COPY_TYPE_SUBRESOURCE_INDEX,
++                        Anonymous: D3D12_TEXTURE_COPY_LOCATION_0 { SubresourceIndex: index },
++                    };
++                    list.CopyTextureRegion(&to, 0, 0, 0, &from, None);
++                    // Release the extra references in the two temporary copy locations.
++                    // The originals remain live until completion of the command list.
++                    ManuallyDrop::drop(&mut from.pResource);
++                    ManuallyDrop::drop(&mut to.pResource);
++                }
++            }
++            upload.Unmap(0, None);
++            list.ResourceBarrier(&[transition(
++                &cube,
++                D3D12_RESOURCE_STATE_COPY_DEST,
++                D3D12_RESOURCE_STATE_NON_PIXEL_SHADER_RESOURCE,
++            )]);
++            let view = D3D12_SHADER_RESOURCE_VIEW_DESC {
++                Format: DXGI_FORMAT_R32_FLOAT,
++                ViewDimension: D3D12_SRV_DIMENSION_TEXTURECUBE,
++                Shader4ComponentMapping: D3D12_DEFAULT_SHADER_4_COMPONENT_MAPPING,
++                Anonymous: D3D12_SHADER_RESOURCE_VIEW_DESC_0 {
++                    TextureCube: D3D12_TEXCUBE_SRV {
++                        MostDetailedMip: CUBE_FIRST_VISIBLE_MIP,
++                        MipLevels: CUBE_VISIBLE_MIPS,
++                        ResourceMinLODClamp: 0.0,
++                    },
++                },
++            };
++            device.CreateShaderResourceView(&cube, Some(&view), handle);
++            Ok([cube, upload])
++        }
++    }
++
++    fn check_cube_view_relative_lod(wave64: bool) {
++        let _one = super::super::host::GPU_TEST_LOCK.lock().unwrap_or_else(|e| e.into_inner());
++        let host = match device(false) {
++            Ok(host) => host,
++            Err(e) => {
++                eprintln!("cube LOD test skipped, no hardware SM 6.6 device ({e})");
++                return;
++            }
++        };
++        let mut body = vec![s_mov_b32(7, 0x80), s_mov_b32(28, 0xA0)];
++        // Load the cube descriptor at byte 32 in the resource heap.
++        body.extend([0x3D << 26 | 0x03 << 18 | 12 << 6 | 6 >> 1, 28 << 25]);
++        // Point filters, clamp addressing, and a sampler LOD range of [0, 2].
++        for (reg, word) in [(20, 0x92), (21, 2 << 20), (22, 1 << 26)] {
++            body.extend([s_mov_b32(reg, 0xFF), word]);
++        }
++        body.push(s_mov_b32(23, 0x80));
++        // image_sample_l v0, v[1:4], s[12:19], s[20:23] dmask:1 dim:cube.
++        body.extend([0xF090_0118, 1 | 3 << 16 | 5 << 21]);
++        let shader = build_cs_with(&body, true, [1, 1, 1], wave64, true);
++        let sampler = &shader.static_samplers[0];
++        assert_eq!((sampler.filter, sampler.min_lod, sampler.max_lod, sampler.mip_lod_bias), (0, 0.0, 2.0, 0.0));
++        let requests = [(0u32, 0u32), (1, 0), (0, 1), (1, 1)];
++        let cases = requests.map(|(face, lod)| {
++            [1.5f32.to_bits(), 1.5f32.to_bits(), (face as f32).to_bits(), (lod as f32).to_bits()]
++        });
++        let got = run_with_mip_cube(&host, &shader, &cases, None, true).expect("cube view sampling");
++        assert_eq!(got.len(), requests.len());
++        for ((face, lod), actual) in requests.into_iter().zip(got) {
++            // The SRV's first visible mip is the origin for an explicit LOD.
++            let physical_mip = CUBE_FIRST_VISIBLE_MIP + lod;
++            let expected = cube_mip_color(face, physical_mip);
++            assert_eq!(
++                actual, expected,
++                "cube face {face} LOD {lod} should read physical mip {physical_mip} \
++                 (expected {expected:#010x}, read {actual:#010x})"
++            );
++        }
++    }
++
++    #[test]
++    #[ignore = "requires hardware D3D12 with SM 6.6"]
++    fn cube_view_relative_lod_wave32() {
++        check_cube_view_relative_lod(false);
++    }
++
++    #[test]
++    #[ignore = "requires hardware D3D12 with SM 6.6"]
++    fn cube_view_relative_lod_wave64() {
++        check_cube_view_relative_lod(true);
++    }
++
+     fn transition(r: &ID3D12Resource, from: D3D12_RESOURCE_STATES, to: D3D12_RESOURCE_STATES) -> D3D12_RESOURCE_BARRIER {
+         D3D12_RESOURCE_BARRIER {
+             Type: D3D12_RESOURCE_BARRIER_TYPE_TRANSITION,
+@@ -463,6 +621,17 @@
+     /// read zeros (the table's descriptor is the raw view at heap slot 0),
+     /// but the table of strides, which holds `typed`'s.
+     fn run(host: &Host, shader: &HostShader, cases: &[[u32; 4]], typed: Option<Typed>) -> Result<Vec<u32>, String> {
++        run_with_mip_cube(host, shader, cases, typed, false)
++    }
++
++    fn run_with_mip_cube(
++        host: &Host,
++        shader: &HostShader,
++        cases: &[[u32; 4]],
++        typed: Option<Typed>,
++        mip_cube: bool,
++    ) -> Result<Vec<u32>, String> {
++        assert!(!mip_cube || typed.is_none());
+         let (root, pso) = host.compute_pipeline(shader)?;
+         let device = &host.device;
+         let n = cases.len() as u64;
+@@ -550,6 +719,12 @@
+                 }
+             }
+             strides.Unmap(0, None);
++            let _cube = if mip_cube {
++                let at = D3D12_CPU_DESCRIPTOR_HANDLE { ptr: cpu.ptr + step };
++                Some(bind_mip_cube(device, &list, at)?)
++            } else {
++                None
++            };
+             list.SetDescriptorHeaps(&[Some(heap.clone())]);
+             list.SetComputeRootSignature(&root);
+             list.SetPipelineState(&pso);
+@@ -570,7 +745,10 @@
+                 let param = 1 + k as u32;
+                 match kind {
+                     0 => list.SetComputeRootConstantBufferView(param, zero_va),
+-                    1 if slot == super::super::SLOT_STRIDES => {
++                    // The cube uses a zero descriptor-table base, supplied by
++                    // the zeroed stride buffer (its own stride is also zero).
++                    1 if slot == super::super::SLOT_STRIDES
++                        || (mip_cube && slot == super::super::SLOT_TABLES) => {
+                         list.SetComputeRootShaderResourceView(param, strides.GetGPUVirtualAddress())
+                     }
+                     1 => list.SetComputeRootShaderResourceView(param, zero_va),

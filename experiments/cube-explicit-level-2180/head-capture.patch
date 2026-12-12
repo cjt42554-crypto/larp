@@ -1,0 +1,18 @@
+--- a/crates/larp-shader/src/emit/buffer_tests.rs
++++ b/crates/larp-shader/src/emit/buffer_tests.rs
+@@ -560,6 +560,15 @@
+         });
+         let got = run_with_mip_cube(&host, &shader, &cases, None, true).expect("cube view sampling");
+         assert_eq!(got.len(), requests.len());
++        let mut hex = String::new();
++        for b in &shader.dxil {
++            use std::fmt::Write;
++            write!(&mut hex, "{b:02x}").unwrap();
++        }
++        eprintln!("CUBE_SHADER {wave64} {hex}");
++        for ((face, lod), actual) in requests.iter().zip(&got) {
++            eprintln!("CUBE_PIXEL {wave64} {face} {lod} {actual}");
++        }
+         for ((face, lod), actual) in requests.into_iter().zip(got) {
+             // The SRV's first visible mip is the origin for an explicit LOD.
+             let physical_mip = CUBE_FIRST_VISIBLE_MIP + lod;

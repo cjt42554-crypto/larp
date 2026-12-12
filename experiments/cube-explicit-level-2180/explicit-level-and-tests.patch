@@ -1,0 +1,137 @@
+--- a/crates/larp-shader/src/emit/lower.rs
++++ b/crates/larp-shader/src/emit/lower.rs
+@@ -2266,15 +2266,10 @@
+     r
+ }
+
+-/// Whether a cube sample reads the base level: the console's cube samples name a bias
+-/// or a level, and the reflection maps the title samples have no mips to read, so a
+-/// rough reflection reads a level that is not there. On the hosts that show that
+-/// (the Linux/Proton path, [`host_reads_cube_at_level0`]) every cube sample reads
+-/// level 0 instead: the sample's own bias or level is not used. On the others the
+-/// console's own levels are kept, so a cube with mips keeps the level its bias,
+-/// level or gradient names.
++/// The base-level fallback excludes an explicit sample level. The level
++/// is relative to the bound view, which may expose multiple mips.
+ fn cube_lod0_applies(kind: u32, op: u32, sample: bool) -> bool {
+-    sample && kind == 5 && matches!(op, 60..=63)
++    sample && kind == 5 && matches!(op, 60 | 61 | 63)
+ }
+
+ /// Whether an instruction of this name samples with implicit derivatives, which the console
+@@ -2325,14 +2320,8 @@
+     HOST_MAX_WAVE.load(std::sync::atomic::Ordering::Relaxed) == 32
+ }
+
+-/// Whether a cube sample reads the base level on this host.
+-///
+-/// The console's cube samples name a bias or a level, and the reflection maps
+-/// the title samples have one mip: a rough reflection there reads a level that
+-/// is not there. The Linux/Proton path (vkd3d-proton) shows that as a red
+-/// speckle on mixed reflectivity surfaces, so there a cube sample reads the
+-/// base level. Native Windows keeps the console's own levels: a cube with
+-/// mips keeps the level its bias or gradient names.
++/// Whether this host uses the base level for implicit, biased and
++/// gradient cube samples. An explicit sample level remains view-relative.
+ pub fn host_reads_cube_at_level0() -> bool {
+     #[cfg(test)]
+     if let Some(on) = TEST_HOST_CUBE_LOD0.get() {
+@@ -13344,9 +13333,7 @@
+                     Some((name, op))
+                 }
+                 62 => {
+-                    let lod = if cube_lod0 {
+-                        self.s.m.f32(0)
+-                    } else if name == "image_sample_l" {
++                    let lod = if name == "image_sample_l" {
+                         let x = addr_packed(self, coord_base, coords)?;
+                         to_float(self, x)
+                     } else {
+@@ -15374,16 +15361,16 @@
+         ]
+     }
+
+-    /// MIMG `image_sample_b` of a cube: `vdata` the result, `vaddr` the three face
+-    /// coordinates then the bias, `srsrc` the image descriptor and `ssamp` the sampler.
+-    const fn image_sample_b_cube(
++    /// MIMG cube sample. An explicit level follows the three coordinates.
++    const fn image_sample_cube(
++        opcode: u8,
+         vdata: u8,
+         vaddr: u8,
+         srsrc: u8,
+         ssamp: u8,
+         dmask: u8,
+     ) -> [u32; 2] {
+-        let w0 = 0x3C << 26 | 0x25 << 18 | (dmask as u32 & 0xF) << 8 | 3 << 3;
++        let w0 = 0x3C << 26 | (opcode as u32) << 18 | (dmask as u32 & 0xF) << 8 | 3 << 3;
+         let w1 = ((ssamp as u32 >> 2) & 0x1F) << 21
+             | ((srsrc as u32 >> 2) & 0x1F) << 16
+             | (vdata as u32) << 8
+@@ -15499,7 +15486,7 @@
+     /// constant sampler at `s[24:27]`; `body` runs after the sample (and moves its result
+     /// for the store).
+     fn emit_image_sample_cs_with(sample: [u32; 2], body: &[u32], wave64: bool) -> Vec<u8> {
+-        // s0..s3: root constants -> v1..v4 (the sample's address: bias, s, t, face)
++        // s0..s3: root constants -> v1..v4, the sample address and any level or bias
+         // s4: UAV output table -> s[8:11]
+         // s6: SRV image table  -> s[16:23]
+         let mut words = vec![s_mov_b32(5, 0x80), s_mov_b32(7, 0x80)];
+@@ -15819,19 +15806,45 @@
+
+     #[test]
+     fn cube_lod0_applies_only_to_cube_samples() {
+-        for op in [60, 61, 62, 63] {
++        for op in [60, 61, 63] {
+             assert!(super::cube_lod0_applies(5, op, true), "op {op}");
+         }
+         assert!(!super::cube_lod0_applies(2, 61, true));
+-        for op in [64, 65, 66, 72, 73, 81] {
++        for op in [62, 64, 65, 66, 72, 73, 81] {
+             assert!(!super::cube_lod0_applies(5, op, true), "op {op}");
+         }
+         assert!(!super::cube_lod0_applies(5, 60, false));
++    }
++
++    fn check_explicit_cube_lod(wave64: bool) {
++        let emit = |opcode, fallback| {
++            let sample = image_sample_cube(opcode, 5, 1, 16, 24, 1);
++            super::with_host_cube_lod0(fallback, || {
++                emit_image_sample_cs_with(sample, &[vop1(0x001, 0, 256 + 5)], wave64)
++            })
++        };
++        // image_sample_l takes its level from v4. image_sample_lz uses
++        // the same sampleLevel operation with an implicit zero.
++        let dynamic = emit(0x24, false);
++        let zero = emit(0x27, false);
++        assert!(dynamic != zero, "the explicit level must affect the shader");
++        assert!(zero == emit(0x27, true), "a level-zero request must stay at zero");
++        assert!(dynamic == emit(0x24, true), "the fallback discarded the explicit cube level");
++    }
++
++    #[test]
++    fn explicit_cube_lod_survives_fallback_wave32() {
++        check_explicit_cube_lod(false);
++    }
++
++    #[test]
++    fn explicit_cube_lod_survives_fallback_wave64() {
++        check_explicit_cube_lod(true);
+     }
+
+     #[test]
+     fn cube_sample_reads_level_zero() {
+-        let sample = image_sample_b_cube(5, 1, 16, 24, 0xF);
++        let sample = image_sample_cube(0x25, 5, 1, 16, 24, 0xF);
+
+         let names = super::with_host_cube_lod0(true, || {
+             dxil_names(&emit_image_sample_cs_with(
+@@ -15860,7 +15873,7 @@
+     /// roughness blur, and the read is not forced to the base level.
+     #[test]
+     fn a_cube_sample_keeps_the_console_s_own_level_off_the_linux_path() {
+-        let sample = image_sample_b_cube(5, 1, 16, 24, 0xF);
++        let sample = image_sample_cube(0x25, 5, 1, 16, 24, 0xF);
+
+         let names = super::with_host_cube_lod0(false, || {
+             dxil_names(&emit_image_sample_cs_with(

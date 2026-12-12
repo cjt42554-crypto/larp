@@ -1,0 +1,63 @@
+--- a/crates/larp-shader/src/emit/lower.rs
++++ b/crates/larp-shader/src/emit/lower.rs
+@@ -2266,15 +2266,10 @@
+     r
+ }
+
+-/// Whether a cube sample reads the base level: the console's cube samples name a bias
+-/// or a level, and the reflection maps the title samples have no mips to read, so a
+-/// rough reflection reads a level that is not there. On the hosts that show that
+-/// (the Linux/Proton path, [`host_reads_cube_at_level0`]) every cube sample reads
+-/// level 0 instead: the sample's own bias or level is not used. On the others the
+-/// console's own levels are kept, so a cube with mips keeps the level its bias,
+-/// level or gradient names.
++/// The base-level fallback excludes an explicit sample level. The level
++/// is relative to the bound view, which may expose multiple mips.
+ fn cube_lod0_applies(kind: u32, op: u32, sample: bool) -> bool {
+-    sample && kind == 5 && matches!(op, 60..=63)
++    sample && kind == 5 && matches!(op, 60 | 61 | 63)
+ }
+
+ /// Whether an instruction of this name samples with implicit derivatives, which the console
+@@ -2325,14 +2320,8 @@
+     HOST_MAX_WAVE.load(std::sync::atomic::Ordering::Relaxed) == 32
+ }
+
+-/// Whether a cube sample reads the base level on this host.
+-///
+-/// The console's cube samples name a bias or a level, and the reflection maps
+-/// the title samples have one mip: a rough reflection there reads a level that
+-/// is not there. The Linux/Proton path (vkd3d-proton) shows that as a red
+-/// speckle on mixed reflectivity surfaces, so there a cube sample reads the
+-/// base level. Native Windows keeps the console's own levels: a cube with
+-/// mips keeps the level its bias or gradient names.
++/// Whether this host uses the base level for implicit, biased and
++/// gradient cube samples. An explicit sample level remains view-relative.
+ pub fn host_reads_cube_at_level0() -> bool {
+     #[cfg(test)]
+     if let Some(on) = TEST_HOST_CUBE_LOD0.get() {
+@@ -13344,9 +13333,7 @@
+                     Some((name, op))
+                 }
+                 62 => {
+-                    let lod = if cube_lod0 {
+-                        self.s.m.f32(0)
+-                    } else if name == "image_sample_l" {
++                    let lod = if name == "image_sample_l" {
+                         let x = addr_packed(self, coord_base, coords)?;
+                         to_float(self, x)
+                     } else {
+@@ -15819,11 +15806,11 @@
+
+     #[test]
+     fn cube_lod0_applies_only_to_cube_samples() {
+-        for op in [60, 61, 62, 63] {
++        for op in [60, 61, 63] {
+             assert!(super::cube_lod0_applies(5, op, true), "op {op}");
+         }
+         assert!(!super::cube_lod0_applies(2, 61, true));
+-        for op in [64, 65, 66, 72, 73, 81] {
++        for op in [62, 64, 65, 66, 72, 73, 81] {
+             assert!(!super::cube_lod0_applies(5, op, true), "op {op}");
+         }
+         assert!(!super::cube_lod0_applies(5, 60, false));
