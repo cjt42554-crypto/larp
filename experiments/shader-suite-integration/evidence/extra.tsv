@@ -1,0 +1,15 @@
+revision	backend	case	result	module_digest
+main	tools	emit::lower::cube_least_level_tests::cube_sample_level_uses_the_maximum_of_log_lod_and_the_selected_clamp	passed	-
+main	radeon	emit::tail_tests::partial_wave_covers_a_6_by_6_group_without_writing_past_it	passed	-
+main	nvidia	emit::tail_tests::partial_wave_covers_a_6_by_6_group_without_writing_past_it	passed	-
+main	release	emit::bitcode::opt::tests::benchmark_bitcode_opt_and_write	passed	9a89a194de1e7da05398a8c2d38a40cac34b4ddb93bf685538abe2b7333732d2
+main	release	emit::container::tests::benchmark_container_md5_hash	passed	-
+main	release	emit::lower::halves::tests::benchmark_readers_indexed_halves_and_computed_with	passed	-
+main	release	gfx10::tests::benchmark_decode_and_ir_build	passed	-
+trial	tools	emit::lower::cube_least_level_tests::cube_sample_level_uses_the_maximum_of_log_lod_and_the_selected_clamp	passed	-
+trial	radeon	emit::tail_tests::partial_wave_covers_a_6_by_6_group_without_writing_past_it	passed	-
+trial	nvidia	emit::tail_tests::partial_wave_covers_a_6_by_6_group_without_writing_past_it	passed	-
+trial	release	emit::bitcode::opt::tests::benchmark_bitcode_opt_and_write	passed	9a89a194de1e7da05398a8c2d38a40cac34b4ddb93bf685538abe2b7333732d2
+trial	release	emit::container::tests::benchmark_container_md5_hash	passed	-
+trial	release	emit::lower::halves::tests::benchmark_readers_indexed_halves_and_computed_with	passed	-
+trial	release	gfx10::tests::benchmark_decode_and_ir_build	passed	-

@@ -1,0 +1,5 @@
+revision	device	passed	failed	ignored	test_binary_sha256
+main	radeon	281	4	6	486284ec77e6b15d3e8a174bd981d1cc71b554498d99a3fe9a5c1c9b6e503b8d
+main	nvidia	284	1	6	486284ec77e6b15d3e8a174bd981d1cc71b554498d99a3fe9a5c1c9b6e503b8d
+trial	radeon	285	0	6	a20147db8bfd397e6044c1889d940ef04cb4a370bda571b8830d01c441d5ecb1
+trial	nvidia	285	0	6	a20147db8bfd397e6044c1889d940ef04cb4a370bda571b8830d01c441d5ecb1

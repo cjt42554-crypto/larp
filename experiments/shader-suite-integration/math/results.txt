@@ -1,0 +1,10 @@
+different candidates: u=ba000001 n=3 fused=39fffffa split=39fffff8 tap=0
+different edge flags: u=ba2aaaab n=3 fused=ae800000 split=00000000 tap=-1
+signed-15 mutation, fused: u=387f8001 n=16384 R=16384 gives tap 0 instead of 1
+signed-15 mutation, split: u=387ff3fc n=16355 R=23668 gives tap 0 instead of 1
+approximate-candidate negative control: exact u=3f7f8000 n=1, a=3f7fffff gives tap 0 instead of 1
+303448 coordinate/dimension pairs across all 16384 dimensions
+83990 fused/split candidate disagreements with matching final centers
+integer edges fused=80384 split=114832
+maximum |scaled residue| fused=16384 split=23825
+both CPU modes agree with the exact floor and signed-high plainbits center

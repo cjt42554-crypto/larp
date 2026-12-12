@@ -1,0 +1,77 @@
+diff --git a/crates/larp-shader/src/emit/bitcode.rs b/crates/larp-shader/src/emit/bitcode.rs
+index db9a64185230d89ab15ae94006f5849bfed22ab1..2996aa33c39f6071ad89c6dcc23d967a97bf9e2f 100644
+--- a/crates/larp-shader/src/emit/bitcode.rs
++++ b/crates/larp-shader/src/emit/bitcode.rs
+@@ -1448,4 +1448,16 @@ impl Module {
+     }
+
++    /// The source of a direct 32-bit integer-to-f32 conversion, if present.
++    pub(super) fn int32_to_f32_source(&self, v: V) -> Option<V> {
++        let V::Inst(index) = v else { return None };
++        let inst = &self.insts[index as usize];
++        let Op::Cast(Cast::SiToFp | Cast::UiToFp, input) = inst.op else {
++            return None;
++        };
++        (self.types[inst.ty.0 as usize] == TypeDef::Float
++            && self.types[self.type_of(input).0 as usize] == TypeDef::Int(32))
++            .then_some(input)
++    }
++
+     /// Whether `v` (an `f32` value) is provably finite (never `±Inf` or `NaN`).
+     pub fn is_provably_finite_f32(&self, v: V, depth: u32) -> bool {
+diff --git a/crates/larp-shader/src/emit/buffer_tests.rs b/crates/larp-shader/src/emit/buffer_tests.rs
+index 6cd53388d1130b2636d8b46f5809be3a184ffae9..d3c457ff97c110eb1669484fdd1d2d0a21cbdaef 100644
+--- a/crates/larp-shader/src/emit/buffer_tests.rs
++++ b/crates/larp-shader/src/emit/buffer_tests.rs
+@@ -3571,6 +3571,6 @@ pub(super) mod gpu {
+     /// `v_mul_legacy_f32` gives +0 whenever a factor is ±0, whatever the sign of the
+     /// other, with every `LARP_HOST_FLOAT` bit: a plain product would give -0 for a
+-    /// negative factor times +0, or a positive one times -0, which a later reciprocal,
+-    /// `sign` or `< 0` tells apart.
++    /// negative factor times +0, or a positive one times -0. Raw integer readback
++    /// distinguishes the two zeros.
+     #[test]
+     fn legacy_mul_of_zero_is_plus_zero_whatever_the_signs() {
+@@ -3585,4 +3585,8 @@ pub(super) mod gpu {
+         let finite_both_cases = [[neg3, 0, 0, 0], [3, 0, 0, 0], [0, neg3, 0, 0], [neg3, 2, 0, 0]];
+         let finite_both_want = [p0, p0, p0, (-6.0f32).to_bits()];
++        // The other integer conversion has the same zero rule over its unsigned range.
++        let signed_unsigned = [finite_both[0], vop1(0x006, 4, 256 + 2), finite_both[2]];
++        let signed_unsigned_cases = [[neg3, 0, 0, 0], [0, u32::MAX, 0, 0], [neg3, 2, 0, 0]];
++        let signed_unsigned_want = [p0, p0, (-6.0f32).to_bits()];
+         // One factor finite (`v_cvt_f32_i32 v1`), the other the raw bits of `v2`.
+         let finite_one = [
+@@ -3604,4 +3608,10 @@ pub(super) mod gpu {
+         for bits in [0, 2, 7] {
+             for (what, body, cases, want) in [
++                (
++                    "signed * unsigned",
++                    &signed_unsigned[..],
++                    &signed_unsigned_cases[..],
++                    &signed_unsigned_want[..],
++                ),
+                 ("finite * finite", &finite_both[..], &finite_both_cases[..], &finite_both_want[..]),
+                 ("finite * any", &finite_one[..], &finite_one_cases[..], &finite_one_want[..]),
+diff --git a/crates/larp-shader/src/emit/lower.rs b/crates/larp-shader/src/emit/lower.rs
+index 4bcc4a09272475d6c0e30bdeb0f0be95d41cc41d..d97b58eef82f135954f2a9aa6f9e9e223220ef9c 100644
+--- a/crates/larp-shader/src/emit/lower.rs
++++ b/crates/larp-shader/src/emit/lower.rs
+@@ -8601,6 +8601,16 @@ impl<'a> Lower<'a> {
+         }
+         let zero = self.s.m.f32(0);
+-        let az = self.s.m.cmp(c, pred::OEQ, a, zero);
+-        let bz = self.s.m.cmp(c, pred::OEQ, b, zero);
++        // Converting a 32-bit integer to f32 gives zero exactly when the source is zero.
++        // The integer compares avoid the floating zero guard pattern that some
++        // backends fold into a signed-zero multiply.
++        let (lhs, rhs, cmp_zero, eq) = match (
++            self.s.m.int32_to_f32_source(a),
++            self.s.m.int32_to_f32_source(b),
++        ) {
++            (Some(lhs), Some(rhs)) => (lhs, rhs, self.s.m.i32(0), pred::EQ),
++            _ => (a, b, zero, pred::OEQ),
++        };
++        let az = self.s.m.cmp(c, eq, lhs, cmp_zero);
++        let bz = self.s.m.cmp(c, eq, rhs, cmp_zero);
+         let z = self.s.m.bin(c, Bin::Or, az, bz);
+         self.s.m.select(c, z, zero, m)

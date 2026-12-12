@@ -1,0 +1,16 @@
+integer index and bitfield checks across all 16384 dimensions: 783966
+product word-order and signedness sentinels
+u=3f800000 n=1 high=00001000 low=00000000 exact=1 if_low_word=0 if_unsigned=1
+u=bf800000 n=1 high=fffff000 low=00000000 exact=-1 if_low_word=0 if_unsigned=3
+u=be000000 n=3 high=ffffd000 low=00000000 exact=-1 if_low_word=0 if_unsigned=1
+center pairs 1703976, different bits 304741, largest bit-pattern gap 1
+division sample maximum reconstruction error: 8191/1048576 (0.007811546326) texels
+reciprocal sample maximum reconstruction error: 9091/524288 (0.017339706421) texels
+center n=3 cell=2 divide=3f555555 reciprocal=3f555556
+center n=3 cell=-3 divide=bf555555 reciprocal=bf555556
+fallback bit-and-class models for 36391 dimensions, including zero
+out-of-range fallback counterexamples
+u=3f7ffffe n=16385 guest=16384 coordinate=3f800000 host_floor=16385 host_n.8=16385
+u=412ffd55 n=3 guest=32 coordinate=41300000 host_floor=33 host_n.8=33
+u=c13002ab n=3 guest=-34 coordinate=c1300000 host_floor=-33 host_n.8=-33
+u=412ffc00 n=3 guest=32 coordinate=412ffeab host_floor=32 host_n.8=33

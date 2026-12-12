@@ -1,0 +1,108 @@
+diff --git a/crates/larp-shader/src/emit/lower.rs b/crates/larp-shader/src/emit/lower.rs
+--- a/crates/larp-shader/src/emit/lower.rs
++++ b/crates/larp-shader/src/emit/lower.rs
+@@ -8553,4 +8553,64 @@
+     }
+
++    /// Send the host the center of texel floor(u * n + 1/512). This avoids
++    /// a second rounding at the edge. Keep the bias outside the bounded path.
++    fn rounded_point_coordinate(&mut self, coord: V, dimension: V) -> V {
++        let c = self.cur;
++        let f32t = self.s.t.f32;
++        let i32t = self.s.t.i32;
++        let step = self.s.m.f32((1.0f32 / 512.0).to_bits());
++        let size = self.s.m.cast(c, Cast::UiToFp, dimension, f32t);
++        let unity = self.s.m.f32(1.0f32.to_bits());
++        let inv = self.s.m.bin(c, Bin::SDiv, unity, size);
++        let bias = self.s.m.bin(c, Bin::Mul, step, inv);
++        let fallback = self.s.m.bin(c, Bin::Add, coord, bias);
++
++        let bits = self.as_int(coord);
++        let abs_mask = self.s.m.i32(0x7FFF_FFFF);
++        let limit = self.s.m.i32(10.0f32.to_bits());
++        let abs = self.s.m.bin(c, Bin::And, bits, abs_mask);
++        let coord_in_range = self.s.m.cmp(c, pred::IULE, abs, limit);
++        let one = self.s.m.i32(1);
++        let max_index = self.s.m.i32(16383);
++        let last = self.s.m.bin(c, Bin::Sub, dimension, one);
++        let size_in_range = self.s.m.cmp(c, pred::IULE, last, max_index);
++        let in_range = self.s.m.bin(c, Bin::And, coord_in_range, size_in_range);
++
++        // Round to a candidate cell. The only error this can make in
++        // the supported range is landing on an integer from just below.
++        let a = self.fmad(coord, size, step);
++        let k = self.unary(27, a);
++        let edge = self.s.m.cmp(c, pred::OEQ, a, k);
++
++        // For u = m / 2^s, s = 150 - exponent >= 20 in the bounded path.
++        // On an integer edge the signed residue m*n + 2^(s-9) - k*2^s
++        // fits in 16 bits. Even rounding the product and sum separately
++        // contributes at most 8192 + 16384 here. The exponent, hidden bit
++        // and k*2^s drop out modulo 2^16. Tiny inputs never reach an edge.
++        let k31 = self.s.m.i32(31);
++        let sign = self.s.m.bin(c, Bin::AShr, bits, k31);
++        let m = self.s.m.bin(c, Bin::Xor, bits, sign);
++        let m = self.s.m.bin(c, Bin::Sub, m, sign);
++        let k23 = self.s.m.i32(23);
++        let exponent = self.s.m.bin(c, Bin::LShr, abs, k23);
++        let k141 = self.s.m.i32(141);
++        let k16 = self.s.m.i32(16);
++        let shift = self.s.m.bin(c, Bin::Sub, k141, exponent);
++        let shift = self.s.op(c, "binary.i32", Attr::ReadNone, i32t, 40, &[shift, k16]);
++        let offset = self.s.m.bin(c, Bin::Shl, one, shift);
++        let p = self.s.m.bin(c, Bin::Mul, m, dimension);
++        let residue = self.s.m.bin(c, Bin::Add, p, offset);
++        let high = self.s.m.bin(c, Bin::Shl, residue, k16);
++        let zero = self.s.m.i32(0);
++        let negative = self.s.m.cmp(c, pred::SLT, high, zero);
++        let correct = self.s.m.bin(c, Bin::And, edge, negative);
++        let down = self.s.m.f32((-0.5f32).to_bits());
++        let up = self.s.m.f32(0.5f32.to_bits());
++        let delta = self.s.m.select(c, correct, down, up);
++        let center = self.s.m.bin(c, Bin::Add, k, delta);
++        let center = self.s.m.bin(c, Bin::Mul, center, inv);
++        self.s.m.select(c, in_range, center, fallback)
++    }
++
+     /// The high dword of a 32 × 32-bit product.
+     fn mul_hi(&mut self, a: V, b: V, signed: bool) -> V {
+@@ -17585,13 +17645,11 @@
+             // after.
+             //
+-            // For the programs `by_hash::ROUNDED_POINT_SAMPLES` names (each entry says which of its
+-            // samples read at edges and what the texel before breaks), the coordinates move up by
+-            // 1/512 of a texel of the level the host reads, half that grid step. That moves only
+-            // coordinates within 1/512 of a texel below an edge, which a rounding grid of 1/256 or
+-            // coarser sends to the texel after it; a coordinate further below reads what it read
+-            // before. Every other program truncates as the host does: the grid of the console's own
+-            // part is not measured. Unnormalised coordinates, implicit levels, cubes, gathers,
+-            // samplers with a linear mip filter, and samplers from the heap or chosen by control
+-            // flow are left alone.
++            // For the programs listed in `by_hash::ROUNDED_POINT_SAMPLES`, choose
++            // the texel on the 1/256 grid and sample its center. Addressing at the
++            // host's edge can otherwise round a coordinate a second time.
++            // The host still applies its sampler addressing mode, offset and named level.
++            // The grid of the console's own part is not measured. Unnormalised coordinates,
++            // implicit levels, cubes, gathers, linear mip filters and non-immediate samplers
++            // retain the standard translation.
+             if op == 62
+                 && super::by_hash::current_lowering().rounded_points
+@@ -17602,5 +17660,5 @@
+                 && point_rounds(w0, w2)
+             {
+-                let (i32t, f32t) = (self.s.t.i32, self.s.t.f32);
++                let i32t = self.s.t.i32;
+                 let dims = self.s.m.named_struct("dx.types.Dimensions", vec![i32t; 4]);
+                 let zero = self.s.m.i32(0);
+@@ -17640,10 +17698,7 @@
+                 };
+                 let d = self.s.op(c, "getDimensions", Attr::ReadOnly, dims, 72, &[h, mip]);
+-                let step = self.s.m.f32((1.0f32 / 512.0).to_bits());
+                 for (k, slot) in cs.iter_mut().enumerate().take(spatial) {
+                     let n = self.s.m.extract(c, d, k as u32);
+-                    let n = self.s.m.cast(c, Cast::UiToFp, n, f32t);
+-                    let by = self.s.m.bin(c, Bin::SDiv, step, n);
+-                    *slot = self.s.m.bin(c, Bin::Add, *slot, by);
++                    *slot = self.rounded_point_coordinate(*slot, n);
+                 }
+             }
