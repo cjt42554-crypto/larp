@@ -1,0 +1,95 @@
+--- a/crates/larp-hle/src/modules/audio.rs
++++ b/crates/larp-hle/src/modules/audio.rs
+@@ -969,6 +969,11 @@
+                 if state == SLOT_DRAINED {
+                     let ring = lock(&slot.ring);
+                     if context.field(0, 20, 2) == 0 {
++                        #[cfg(test)]
++                        if tests::WATCH_ARRAY.load(Ordering::Acquire) == self.array {
++                            // Release publishes this empty pass to the lifecycle test.
++                            tests::EMPTY_PASSES.fetch_add(1, Ordering::Release);
++                        }
+                         return false;
+                     }
+                     drop(ring);
+@@ -1883,6 +1888,80 @@
+     /// allocate from them run one at a time (a concurrent allocation could
+     /// take a freed range a test expects back).
+     static CONTEXT_TESTS: Mutex<()> = Mutex::new(());
++
++    pub(super) static WATCH_ARRAY: std::sync::atomic::AtomicUsize =
++        std::sync::atomic::AtomicUsize::new(0);
++    pub(super) static EMPTY_PASSES: std::sync::atomic::AtomicUsize =
++        std::sync::atomic::AtomicUsize::new(0);
++
++    #[test]
++    fn real_xma_workers_handle_reallocation_and_unnotified_refill() {
++        const RING_BYTES: usize = 4 * BLOCK_BYTES;
++        let _serial = lock(&CONTEXT_TESTS);
++        let (mut input, mut input_apu) = (std::ptr::null_mut(), 0);
++        let (mut output, mut output_apu) = (std::ptr::null_mut(), 0);
++        let stream = silent_stream();
++        assert_eq!(ApuAlloc(&mut input, &mut input_apu, 0x1000, 0x800, 1), S_OK);
++        assert_eq!(ApuAlloc(&mut output, &mut output_apu, RING_BYTES.try_into().unwrap(), 0x100, 2), S_OK);
++        // SAFETY: the input allocation holds the two authored packets.
++        unsafe { std::ptr::copy_nonoverlapping(stream.as_ptr(), input.cast(), stream.len()) };
++
++        fn eventually(mut condition: impl FnMut() -> bool) -> bool {
++            let deadline = Instant::now() + std::time::Duration::from_secs(5);
++            while !condition() {
++                if Instant::now() >= deadline {
++                    return false;
++                }
++                std::thread::sleep(std::time::Duration::from_millis(1));
++            }
++            true
++        }
++
++        for (generation, slot) in [1_u32, 0, 1].into_iter().enumerate() {
++            let mut request = ShapeContexts {
++                counts: [0, 0, 0, 0, 2, 0],
++                arrays: [std::ptr::null_mut(); 6],
++                apu: [0; 6],
++            };
++            assert_eq!(AcpHalAllocateShapeContexts(&mut request), S_OK);
++            let context = xma().context(slot).unwrap();
++            // The output is unwritten and input remains invalid until the
++            // production worker has observed exhaustion.
++            // SAFETY: this generation has no enabled voice yet.
++            unsafe { output.cast::<u8>().write_bytes(0x55, RING_BYTES) };
++            context.set(0, 2 | 4 << 22);
++            context.set(1, 1 << 31 | 3 << 27);
++            context.set(2, 32);
++            context.set(5, input_apu);
++            context.set(7, output_apu);
++            let initial = EMPTY_PASSES.load(Ordering::Relaxed);
++            // Match only this array. No voice is enabled before publication.
++            WATCH_ARRAY.store(xma().array, Ordering::Release);
++            assert!(xma_command(ENABLE_XMA, |word| (word == 0).then_some(slot)));
++
++            // The pass that first drained the voice started as ACTIVE. Require
++            // two empty DRAINED scans before a refill can satisfy the test.
++            let drained = eventually(|| {
++                EMPTY_PASSES.load(Ordering::Acquire).wrapping_sub(initial) >= 2
++                    && xma().slots[slot as usize].state.load(Ordering::Acquire) == SLOT_DRAINED
++            });
++            if drained {
++                // Guest-side context update observed without an enable/read command.
++                set_context_field(slot, 0, 20, 1, 1);
++            }
++            let filled = drained && eventually(|| observed_context(slot).field(1, 31, 1) == 0);
++            assert!(xma_command(DISABLE_XMA, |word| (word == 0).then_some(slot)));
++            assert_eq!(AcpHalReleaseShapeContexts(), S_OK);
++            WATCH_ARRAY.store(0, Ordering::Release);
++            // SAFETY: only the disabled voice could write output. The buffer remains allocated.
++            let pcm = unsafe { std::slice::from_raw_parts(output.cast::<u8>(), RING_BYTES) };
++            assert!(drained, "generation {generation} slot {slot} did not repeat empty drained scans");
++            assert!(filled, "generation {generation} slot {slot} did not refill from guest words");
++            assert!(pcm.iter().all(|&byte| byte == 0), "generation {generation} did not publish silent PCM");
++        }
++        ApuFree(input);
++        ApuFree(output);
++    }
+
+     #[test]
+     fn heap_reuses_freed_addresses() {

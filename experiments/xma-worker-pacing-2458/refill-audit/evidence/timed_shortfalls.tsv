@@ -1,0 +1,5 @@
+dataset	case	round	order	pair_position	arm	demand	accepted_blocks	missing	slot_underruns	underrun_ticks	nominal_period_ns	dispatch_late_p95_ns	dispatch_late_max_ns	dispatch_late_at_least_period	paired_requests	tail_published_blocks
+linux-refill-single	balanced-1x1	2	BA	1	head	6400	6392	8	8	1	2666666	70802	79870	0	6392	9
+wine-refill-single	even-1x1	3	AB	1	base	6400	6384	16	16	1	2666666	101567	2999134	1	6384	16
+wine-refill-single	even-1x1	5	AB	2	head	6400	6384	16	16	1	2666666	100934	166400	0	6384	8
+wine-refill-single	balanced-1x1	6	BA	1	head	6400	6392	8	8	1	2666666	100067	1537034	0	6392	16

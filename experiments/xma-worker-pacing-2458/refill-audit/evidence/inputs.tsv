@@ -1,0 +1,9 @@
+dataset	rows	pairs	rounds	summary_sha256
+linux-refill-normal	36	18	6	d71b49cc0ee964db341f4e1da990642378eb28681638bf7238f7ea332f0d39a0
+linux-refill-busy	36	18	6	3ec5faad8ac90879fcc9479a4abaa1d77fae7c764b6df5c64f31bcc77993e03a
+linux-refill-single	36	18	6	e22ee7a1f0609afd5fb4b0b11f4c088112793ca5c3b2824f381744abe9daecc3
+linux-refill-smoke	22	11	1	60eeba1f42734fdddffb57253cd85748d5964b3a93b0fe0a6c17a2288bb6492b
+wine-refill-normal	36	18	6	2728685e24c392f80e60f9604fb4d643cc531bcabe1c71b33ff2fc2df5146ca9
+wine-refill-busy	36	18	6	90cd094a860ed3be782f3ec2b1182c608af2a3c761dccb74ca012e83f6d375de
+wine-refill-single	36	18	6	38b6387ef2293ea90524e79366261d147c43b06af09822ceaeb48ad1ebf0ac26
+wine-refill-smoke	22	11	1	8cf47da11f2df29456abb655f461f87fc746a887d7902ea91231de78e4dd33bb

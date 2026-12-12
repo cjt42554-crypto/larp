@@ -1,0 +1,9 @@
+platform	condition	kind	runs	pairs	base_first_pairs	head_first_pairs	frame_samples
+linux	normal	plain	48	24	12	12	0
+linux	normal	latency	36	18	9	9	229824
+linux	busy	plain	36	18	9	9	0
+linux	busy	latency	36	18	9	9	1033352
+wine	normal	plain	48	24	12	12	0
+wine	normal	latency	36	18	9	9	229824
+wine	busy	plain	36	18	9	9	0
+wine	busy	latency	36	18	9	9	1033345

@@ -1,0 +1,13 @@
+platform	placement	variant	owner0	owner1	batches
+linux	balanced	control	1	1	48
+linux	balanced	candidate	1	1	48
+linux	even	control	1	0	48
+linux	even	candidate	1	0	48
+linux	odd	control	0	1	48
+linux	odd	candidate	0	1	48
+wine	balanced	control	1	1	48
+wine	balanced	candidate	1	1	48
+wine	even	control	1	0	48
+wine	even	candidate	1	0	48
+wine	odd	control	0	1	48
+wine	odd	candidate	0	1	48

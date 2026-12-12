@@ -1,0 +1,3 @@
+platform	case	arm	round	pair_position	demand	delivered	missing	slot_underruns	underrun_ticks	dispatch_late_at_least_period	dispatch_late_max_ns
+wine	odd	head	1	2	6400	6384	16	16	1	1	3245200
+wine	balanced	base	10	2	6400	6384	16	16	1	1	2924800

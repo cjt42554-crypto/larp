@@ -1,0 +1,8 @@
+series	dataset	order	round	pair_position	case	arm	demand	delivered	missing	slot_underruns	underrun_ticks	dispatch_late_max_ns	dispatch_late_at_least_period	partial_requests	paired_blocks
+original	linux-refill-single	BA	2	1	balanced-1x1	head	6400	6392	8	8	1	79870	0	0	6392
+original	wine-single-plain	AB	1	2	odd	head	6400	6384	16	16	1	3245200	1	NA	NA
+original	wine-single-plain	BA	10	2	balanced	base	6400	6384	16	16	1	2924800	1	NA	NA
+repeat	wine-refill-busy	BA	6	1	even-4x4	head	115200	114834	366	96	1	155000	0	18	114834
+original	wine-refill-single	AB	3	1	even-1x1	base	6400	6384	16	16	1	2999134	1	0	6384
+original	wine-refill-single	AB	5	2	even-1x1	head	6400	6384	16	16	1	166400	0	0	6384
+original	wine-refill-single	BA	6	1	balanced-1x1	head	6400	6392	8	8	1	1537034	0	0	6392
