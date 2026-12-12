@@ -5567,16 +5567,36 @@ pub(super) fn numeric_select(inst: &Inst, st: &Structured) -> bool {
     select_mask(inst).is_some_and(|m| !st.masks.contains_key(&m))
 }
 
-/// Guards, branches and selects test their own bit of numeric masks by console lane.
-fn lane_constant_masks(p: &Program, st: &Structured) -> bool {
+/// Conditions and arithmetic can test a bit of a numeric mask by console lane.
+fn lane_constant_masks(p: &Program, st: &Structured, straight: bool) -> bool {
     let whens = st.exits.iter().filter_map(|e| match *e {
         LaneExit::Branch { when, .. } => Some(when),
         _ => None,
     });
     let mut work: Vec<Bool> = st.guards.iter().flatten().flatten().copied().chain(whens).collect();
-    // A select may be the only use of the mask. A numeric SGPR is read directly
-    // by the select. A tracked condition may itself depend on a numeric mask.
-    for value in p.blocks.iter().flat_map(|b| &b.insts).filter_map(select_mask) {
+    // A tracked predicate can itself depend on a numeric mask. A
+    // select can also take an ordinary SGPR as its lane bits.
+    for inst in p.blocks.iter().flat_map(|b| &b.insts) {
+        let Some(value) = select_mask(inst) else {
+            // Arithmetic uses the same predicate DAG. The division step reads
+            // VCC implicitly. Leave untracked carry inputs to the usual refusal.
+            if straight && let Fields::Valu(v) = &inst.fields {
+                let bit = match inst.name() {
+                    "v_div_fmas_f32" => inst.read(Reg::S(crate::ir::VCC)),
+                    "v_add_co_ci_u32" | "v_sub_co_ci_u32" | "v_subrev_co_ci_u32" => {
+                        match v.src.get(2) {
+                            Some(&Operand::Scalar { code, .. }) => inst.read(Reg::S(code)),
+                            _ => None,
+                        }
+                    }
+                    _ => None,
+                };
+                if let Some(&condition) = bit.and_then(|v| st.masks.get(&v)) {
+                    work.push(condition);
+                }
+            }
+            continue;
+        };
         match st.masks.get(&value) {
             Some(&condition) => work.push(condition),
             None => return true,
@@ -6049,28 +6069,56 @@ pub(super) fn with_forced_wave32<R>(f: impl FnOnce() -> R) -> R {
 }
 
 pub(super) fn reads_mask_as_data(st: &Structured, i: &Inst) -> bool {
+    mask_word_read(st, i, false)
+}
+
+/// An unconditional compute block can also exchange implicit and partial mask
+/// operands. Do not introduce a new group rendezvous on a divergent path.
+fn mask_word_read(st: &Structured, i: &Inst, straight: bool) -> bool {
     let is_mask = |v: Value| st.masks.contains_key(&v) || st.highs.contains_key(&v);
-    let ops: Vec<&Operand> = match &i.fields {
-        // A mask operation (its result a mask) is no data use.
-        Fields::Sop { .. }
+    let numeric = |op: &Operand| match *op {
+        Operand::Scalar { code, dwords } if code != NULL => {
+            // Replacing the low dword can leave the high dword of a ballot intact.
+            let count = if straight { dwords } else { 1 };
+            (0..count).any(|k| i.read(Reg::S(code + k)).is_some_and(is_mask))
+        }
+        _ => false,
+    };
+    match &i.fields {
+        Fields::Sop { src, .. } => {
             if i.writes
                 .iter()
-                .any(|&(r, w)| matches!(r, Reg::S(_)) && is_mask(w)) =>
-        {
-            return false;
+                .any(|&(r, w)| matches!(r, Reg::S(_)) && is_mask(w))
+            {
+                return false;
+            }
+            // The IR also records the old destination of a read-modify-write
+            // such as s_addk_i32, whose explicit operand is an immediate.
+            if straight {
+                i.reads
+                    .iter()
+                    .any(|&(r, v)| matches!(r, Reg::S(_)) && is_mask(v))
+            } else {
+                src.iter().any(numeric)
+            }
         }
-        Fields::Sop { src, .. } => src.iter().collect(),
-        Fields::Valu(v)
-            if !matches!(i.name(), "v_cndmask_b32") && !i.name().contains("_co_ci_") =>
-        {
-            v.src.iter().collect()
+        Fields::Valu(v) => {
+            // A predicate in src2 does not prevent either data operand
+            // from reading the same mask as a number.
+            if i.name() == "v_cndmask_b32" || i.name().contains("_co_ci_") {
+                straight && v.src.iter().take(2).any(numeric)
+            } else {
+                v.src.iter().any(numeric)
+            }
         }
-        _ => return false,
-    };
-    ops.into_iter().any(|op| match *op {
-        Operand::Scalar { code, .. } if code != NULL => i.read(Reg::S(code)).is_some_and(is_mask),
+        Fields::Buffer { rsrc, soffset, .. } if straight => numeric(soffset) || numeric(rsrc),
+        Fields::Smem { base, soffset, .. } if straight => numeric(soffset) || numeric(base),
+        Fields::Flat { saddr, .. } if straight => saddr.as_ref().is_some_and(numeric),
+        Fields::Image { rsrc, sampler, .. } if straight => {
+            numeric(rsrc) || sampler.as_ref().is_some_and(numeric)
+        }
         _ => false,
-    })
+    }
 }
 
 /// The parameters packing 16-bit rows two per dword and where each lays
@@ -6380,7 +6428,7 @@ impl<'a> Lower<'a> {
             // Code reading other lanes needs the console's wave size and
             // lane order; so do lane masks read as numbers, and LDS shared
             // within one wave, where the console compiler leaves out barriers.
-            let masks = std::cell::LazyCell::new(|| lane_constant_masks(p, x.st));
+            let masks = std::cell::LazyCell::new(|| lane_constant_masks(p, x.st, *straight));
             console_lanes = insts().any(|i| {
                 let n = i.name();
                 implicit_derivatives(n)
@@ -6390,7 +6438,7 @@ impl<'a> Lower<'a> {
                     || matches!(n, "v_readlane_b32" | "v_writelane_b32")
                     || (n == "v_readfirstlane_b32" && varying_first(i))
                     || matches!(&i.fields, Fields::Valu(v) if v.dpp.is_some())
-                    || reads_mask_as_data(x.st, i)
+                    || mask_word_read(x.st, i, *straight)
             }) || *masks
                 // (a branch the wave takes together asks the wave)
                 || !x.st.wide.is_empty();
@@ -6413,7 +6461,7 @@ impl<'a> Lower<'a> {
                         || matches!(n, "v_readlane_b32" | "v_writelane_b32")
                         || (n == "v_readfirstlane_b32" && varying_first(i))
                         || n.starts_with("ds_permute")
-                        || reads_mask_as_data(x.st, i)
+                        || mask_word_read(x.st, i, *straight)
                 }) || *masks
                     || !x.st.wide.is_empty();
                 if !crosses && (s.lds_dwords == 0 || group <= 32) {

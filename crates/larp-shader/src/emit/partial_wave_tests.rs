@@ -720,3 +720,50 @@ fn old_values_obey_the_write_mask_and_accumulator_semantics() {
         assert_eq!(count, usize::from(kept), "{code:08x?}");
     }
 }
+
+/// Reading the high word of a ballot needs its other half even when
+/// the instruction also has a per-lane predicate.
+#[test]
+fn a_ballot_word_used_as_a_number_needs_the_guest_wave() {
+    let eq = vopc(0xc2, 128 + 32, 0); // v_cmp_eq_u32 vcc, 32, v0
+    let [cmp, inputs] = vop3(0xc2, 6, 128 + 34, 256, 0); // write s[6:7]
+    let [shr, args] = vop3(0x300, 2, 128 + 32, 6, 0); // v_lshrrev_b64 v[2:3], 32, s[6:7]
+    for host32 in [true, false] {
+        let width = if host32 { 32 } else { 64 };
+        // An ordinary data operand with a tracked predicate needs no ballot.
+        let plain = selected_lanes(&[eq, 0x0206_0000], host32); // v_cndmask_b32 v3, s0, v0, vcc
+        assert_eq!(wave_bounds(plain), (0, u32::MAX));
+        for code in [
+            vec![eq, 0x0206_006b],              // v_cndmask_b32 v3, vcc_hi, v0, vcc
+            vec![cmp, inputs, eq, 0x5006_0007], // v_add_co_ci_u32 v3, vcc, s7, v0, vcc
+            vec![cmp, inputs, 0xb787_0001, vop1(1, 3, 7)], // s_addk_i32 s7, 1
+            vec![cmp, inputs, s_mov_b32(6, 128), shr, args, vop1(1, 3, 258)],
+        ] {
+            let shader = selected_lanes(&code, host32);
+            assert_eq!(wave_bounds(shader), (width, width), "{code:08x?}");
+        }
+    }
+}
+
+#[test]
+fn a_ballot_word_can_set_the_byte_offset() {
+    let [cmp, inputs] = vop3(0xc2, 6, 128 + 34, 256, 0); // high word = 4
+    let [store, fields] = buffer_store_dword(0, 8);
+    let offset = [store, (fields & 0x00ff_ffff) | (7 << 24)]; // s7 instead of immediate 0
+    let shader = translated_for(&[cmp, inputs], true, offset).unwrap();
+    assert_eq!(wave_bounds(shader), (32, 32));
+}
+
+#[test]
+fn arithmetic_can_be_the_only_reader_of_a_numeric_lane_bit() {
+    for mask in [
+        0x87ea_827e, // s_and_b64 vcc, exec, 2
+        0x87ea_027e, // s_and_b64 vcc, exec, s[2:3]
+    ] {
+        let carry = [mask, 0x5006_0080]; // v_add_co_ci_u32 v3, vcc, 0, v0, vcc
+        let div = [mask, 0xd56f_0003, 0x03c9_00f2]; // v_div_fmas_f32 v3, 1.0, 0, 1.0
+        for prog in [&carry[..], &div[..]] {
+            assert_eq!(wave_bounds(selected_lanes(prog, true)), (32, 32));
+        }
+    }
+}
