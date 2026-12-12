@@ -1,0 +1,16 @@
+info:  Found device: AMD Ryzen 9 9955HX 16-Core Processor (RADV RAPHAEL_MENDOCINO) (radv 26.2.4)
+info:  Found device: NVIDIA GeForce RTX 5060 Laptop GPU (NVIDIA 620.73.4)
+vkd3d-proton build 020fc9441762f67+ (v3.1-102-g020fc9441-GE-Proton(dirty)+).
+REDUCE_DEVICE	10de:2d59	flags=0	min=32	max=32
+REDUCE_DEVICE	1002:13c0	flags=0	min=32	max=64
+RADV driver subgroup metadata for the two submitted masked-wave64 shaders
+name: b349c5d60c66a36b.dxil
+workgroup_size: 64, 1, 1
+api_subgroup_size: 64
+max_subgroup_size: 64
+min_subgroup_size: 64
+name: 04f858acbc86ccf1.dxil
+workgroup_size: 64, 1, 1
+api_subgroup_size: 64
+max_subgroup_size: 64
+min_subgroup_size: 64

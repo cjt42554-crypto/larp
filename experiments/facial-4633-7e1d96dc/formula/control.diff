@@ -1,0 +1,10 @@
+--- head.hlsl
++++ control.hlsl
+@@ -162,7 +162,6 @@
+             }
+             // Complete every lane's reads before any lane publishes this slot's writes.
+             // A lane's stream can name another lane's destination in the same round.
+-            AllMemoryBarrierWithGroupSync();
+             if (laneActive) {
+                 if (opcode == 2) {
+                     output[offsets.x * 8 + first] = yWord;
