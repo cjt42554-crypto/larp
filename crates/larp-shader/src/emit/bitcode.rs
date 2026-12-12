@@ -1447,6 +1447,17 @@ impl Module {
         None
     }
 
+    /// Whether this value is a direct signed or unsigned 32-bit integer conversion to f32.
+    pub(super) fn is_int32_to_f32(&self, v: V) -> bool {
+        let V::Inst(idx) = v else { return false };
+        let inst = &self.insts[idx as usize];
+        let Op::Cast(Cast::SiToFp | Cast::UiToFp, input) = inst.op else {
+            return false;
+        };
+        self.types[inst.ty.0 as usize] == TypeDef::Float
+            && self.types[self.type_of(input).0 as usize] == TypeDef::Int(32)
+    }
+
     /// Whether `v` (an `f32` value) is provably finite (never `±Inf` or `NaN`).
     pub fn is_provably_finite_f32(&self, v: V, depth: u32) -> bool {
         let mut visiting = Vec::new();
