@@ -1,0 +1,15 @@
+case	exported_cap	frame_rate_warnings
+file 15	15	0
+file 20	20	0
+file 25	25	0
+file 30	30	0
+file 40	40	0
+file 60	60	0
+file missing	60	0
+option commented out	60	0
+option blank	60	0
+file 45	60	1
+file default	60	1
+environment 20 over file 40	20	0
+environment 17 over file 45	17	0
+empty environment, file 25	25	0
