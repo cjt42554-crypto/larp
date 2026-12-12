@@ -1,0 +1,1 @@
+PASS worker_threads=1 packet_bytes=2048 frame_bits=226 frames=2 output_ring_blocks=16 bytes=4096 produced_per_channel=1024 cursor_bits=32 first_left_nonzero=507 first_right_nonzero=507 first_unequal=507 left_nonzero=1015 right_nonzero=1015 unequal=1015 tick_ns=5333333

@@ -1,0 +1,17 @@
+{
+  "commit": "3c34ea6766d01a0a26b62dc8885d373018df0b37",
+  "rustc": "rustc 1.100.1 (20ddd0171 2026-11-25)",
+  "cpu_affinity": [
+    19
+  ],
+  "frame_sha256": "11f65e3957b98bfd9a5238ba79703df79041287f0af75a9e152e2c8ea8e22028",
+  "pinned_sources_sha256": {
+    "crates/larp-hle/src/modules/audio.rs": "c79f64ffe5b439309d00d2ef32eeae444131724f4fac0d5806fea8d04212a430",
+    "crates/larp-formats/src/xma.rs": "f8a87f6f64953e94cae9aa24aae842abbe771db9815e2710c8b3fd1668bd57db",
+    "crates/larp-formats/src/xma/tables.rs": "ac46f6c89b1ecf954e96e17a1531c8909a70da255c683defdeb98289f016e511",
+    "tools/audio-tests/src/lib.rs": "94cdab9e78d234d6811b9436672d64a96e588d8d4d9234425d203b252c01f85e"
+  },
+  "adapted_probe_sha256": "10af60b50bae6c5b8e1b8e2f49922f5ddfb9d02f89fae180c32401fca4ff0ccd",
+  "binary_sha256": "b7d51a49f8ec26c232b88f02b46d6fded6357984229b2c96a775a6d615803003",
+  "bundle_hex_sha256": "f62f60940adb01e4a4f8bbacbd8a83c7344a61915719841a2936bf4076445415"
+}

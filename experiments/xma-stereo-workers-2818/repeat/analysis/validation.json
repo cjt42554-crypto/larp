@@ -1,0 +1,12 @@
+{
+  "input_sha256": "93f662bded562250ec24cb1f567b76fada7b4747eecfee694fcca3682d133fce",
+  "platform_cells": 8,
+  "blocks_per_cell": 12,
+  "rows": 384,
+  "pinned_source": {
+    "A": "35746f06691f80007b0e9f7753aaadeacc196983",
+    "B": "5857cebf8d2724876c358f0f852a1095c274a86e",
+    "C": "3c34ea6766d01a0a26b62dc8885d373018df0b37",
+    "D": "f4fa1c2935aa227a7937ca6d2d63e1b0e887b33c"
+  }
+}
