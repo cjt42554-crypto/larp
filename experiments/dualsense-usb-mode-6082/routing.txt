@@ -1,0 +1,16 @@
+baseline	e59310e272f0701ca7c26a5eef8dfa144844bf9e
+main	044035b93681abdf5b73c64a659f66aace24fdc3
+equal	78280 bytes	crates/larp-hle/src/modules/gameinput.rs
+equal	118410 bytes	crates/larp-hle/src/modules/gameinput/playstation.rs
+equal	13599 bytes	crates/larp-hle/src/modules/gameinput/ps5_trigger.rs
+equal	28207 bytes	crates/larp-hle/src/modules/gameinput/sdl.rs
+equal	6082 bytes	crates/larp-loader/src/ps5_rumble.rs
+equal	12966 bytes	crates/larp-loader/src/vehicle_notch.rs
+equal	4930 bytes	haptics before ring implementation
+equal	26767 bytes	haptics after ring push/pop through the test boundary
+changed	1140 to 2354 bytes	ring push/pop slice
+changed	7065 to 12584 bytes	haptics test module
+equal	385 bytes	controller hook call context
+equal	1129 bytes	menu trigger and haptics values
+equal	437 bytes	menu environment precedence
+equal	119 bytes	nonblank environment guard

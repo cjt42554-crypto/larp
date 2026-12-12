@@ -1,0 +1,6 @@
+Firmware values checked: 65536
+Native reports checked: 2359296
+Pairs matching the final SDL enhanced motor fields when active: 196096
+Quantized stops keeping the existing native mode: 512
+Native fields SHA256 f5ed17b7496a852b52c7c1fc6b1e62f81099f230521bc284a2285eeea22e2183
+SDL fields SHA256 ab5ac60e85eb200918a9f91c04757923a437850fedd294cd23226eacef1dda1d

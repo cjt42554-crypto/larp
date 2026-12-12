@@ -1,0 +1,177 @@
+--- a/crates/larp-hle/src/modules/gameinput/playstation.rs
++++ b/crates/larp-hle/src/modules/gameinput/playstation.rs
+@@ -936,6 +936,39 @@
+         }
+     }
+     !crc
++}
++
++/// The enhanced vibration mode is available on DualSense firmware 2.24
++/// and later. Unknown firmware keeps the ordinary report in this trial.
++#[cfg(feature = "diagnostics")]
++fn try_usb_rumble_v2(
++    kind: Sony,
++    bluetooth: bool,
++    output_len: usize,
++    buffer: &mut [u8],
++    read: impl FnOnce(u8, &mut [u8]) -> bool,
++) -> bool {
++    if kind != Sony::DualSense || bluetooth || output_len < 48 || buffer.len() < 46 {
++        return false;
++    }
++    if !read(0x20, buffer) || buffer[0] != 0x20 {
++        return false;
++    }
++    let version = u16::from_le_bytes([buffer[44], buffer[45]]);
++    (0x0224..u16::MAX).contains(&version)
++}
++
++/// Alter only the vibration selection during a nonzero USB motor request.
++/// The right and left trigger bits share the first flag byte and the LED
++/// setup bit shares the second byte touched here.
++#[cfg(feature = "diagnostics")]
++fn apply_usb_rumble_v2(report: &mut [u8]) -> bool {
++    if report.len() < 48 || report[0] != 0x02 || (report[3] == 0 && report[4] == 0) {
++        return false;
++    }
++    report[1] = (report[1] & !0x01) | 0x02;
++    report[39] |= 0x04;
++    true
+ }
+
+ /// The output report that sets the motors (`low` the left, heavy one;
+@@ -1779,6 +1812,13 @@
+         // Clear any leftover adaptive-trigger resistance from a previous
+         // session before the title sets new effects (#1285).
+         release_adaptive_triggers(handle, wrote, kind, bluetooth, reports.output);
++        #[cfg(feature = "diagnostics")]
++        let usb_v2 = !RELEASING.load(Ordering::Acquire)
++            && super::try_usb_rumble_v2(kind, bluetooth, reports.output, &mut reports.feature, |id, data| {
++                feature(handle, id, data)
++            });
++        #[cfg(feature = "diagnostics")]
++        let mut compared = false;
+         let why = 'pad: loop {
+             if RELEASING.load(Ordering::Acquire) {
+                 break 'pad "exiting";
+@@ -1807,10 +1847,29 @@
+                     lightbar,
+                 );
+                 #[cfg(feature = "diagnostics")]
+-                if kind == Sony::DualSense {
+-                    super::super::rumble_probe::native(bluetooth, wanted.0, wanted.1, &report);
++                let report = {
++                    let mut report = report;
++                    if usb_v2 {
++                        super::apply_usb_rumble_v2(&mut report);
++                    }
++                    if kind == Sony::DualSense {
++                        super::super::rumble_probe::native(bluetooth, wanted.0, wanted.1, &report);
++                    }
++                    report
++                };
++                let completed = write(handle, wrote, &report);
++                #[cfg(feature = "diagnostics")]
++                if !compared && kind == Sony::DualSense && !bluetooth
++                    && (wanted.0 >= 256 || wanted.1 >= 256)
++                {
++                    compared = true;
++                    tracing::info!(
++                        enhanced = usb_v2,
++                        completed,
++                        "DualSense USB rumble comparison"
++                    );
+                 }
+-                if !write(handle, wrote, &report) && !write_failed && !RELEASING.load(Ordering::Acquire)
++                if !completed && !write_failed && !RELEASING.load(Ordering::Acquire)
+                 {
+                     write_failed = true;
+                     tracing::info!(
+@@ -2457,6 +2516,87 @@
+         assert_eq!(crc32(&[b"1234", b"56789"]), 0xCBF4_3926);
+     }
+
++    #[cfg(feature = "diagnostics")]
++    #[test]
++    fn usb_vibration_trial_requires_a_supported_dualsense_and_a_firmware_reply() {
++        for (kind, bluetooth, output, len) in [
++            (Sony::DualShock4, false, 64, 64),
++            (Sony::DualSense, true, 547, 64),
++            (Sony::DualSense, false, 47, 64),
++            (Sony::DualSense, false, 48, 45),
++        ] {
++            let mut data = [0; 64];
++            assert!(!try_usb_rumble_v2(kind, bluetooth, output, &mut data[..len], |_, _| {
++                panic!("an ineligible pad must not get a firmware query")
++            }));
++        }
++        for (ok, id, version, expected) in [
++            (false, 0x20, 0x0224_u16, false),
++            (true, 0x05, 0x0224, false),
++            (true, 0x20, 0, false),
++            (true, 0x20, 0x0223, false),
++            (true, 0x20, 0x0224, true),
++            (true, 0x20, 0x0300, true),
++            (true, 0x20, 0xffff, false),
++        ] {
++            let mut data = [0; 46];
++            let mode = try_usb_rumble_v2(Sony::DualSense, false, 48, &mut data, |request, reply| {
++                assert_eq!(request, 0x20);
++                reply[0] = id;
++                reply[44..46].copy_from_slice(&version.to_le_bytes());
++                ok
++            });
++            assert_eq!(mode, expected, "version {version:#06x}, id {id:#04x}, ok {ok}");
++        }
++    }
++
++    #[cfg(feature = "diagnostics")]
++    #[test]
++    fn usb_vibration_trial_preserves_every_motor_value_and_other_effects() {
++        let effects = Triggers { left: [0x11; 11], right: [0x22; 11] };
++        for (low, high) in [
++            (0_u16, 0), (255, 255), (256, 0), (0, 256), (0, 3327), (0, 5631),
++            (26111, 25087), (0, 7935), (0, 1279), (0xabcd, 0x1234), (65535, 65535),
++        ] {
++            for len in [48, 63, 64] {
++                for light in [None, Some([10, 20, 30])] {
++                    for triggers in [Triggers::default(), effects] {
++                        let mut r = rumble_report_with_lightbar(
++                            Sony::DualSense, false, len, low, high, triggers, light,
++                        );
++                        let mut expected = r.clone();
++                        let active = low >= 256 || high >= 256;
++                        if active {
++                            expected[1] ^= 0x01;
++                            expected[39] ^= 0x04;
++                        }
++                        assert_eq!(apply_usb_rumble_v2(&mut r), active);
++                        assert_eq!(r, expected);
++                        assert_eq!([r[3], r[4]], [(high >> 8) as u8, (low >> 8) as u8]);
++                        assert_eq!(apply_usb_rumble_v2(&mut r), active);
++                        assert_eq!(r, expected);
++                    }
++                }
++            }
++        }
++    }
++
++    #[cfg(feature = "diagnostics")]
++    #[test]
++    fn usb_vibration_trial_leaves_stop_short_and_other_reports_intact() {
++        for mut report in [
++            release_report(Sony::DualSense, false, 48, true),
++            rumble_report(Sony::DualShock4, false, 64, 600, 900, Triggers::default()),
++            rumble_report(Sony::DualSense, true, 547, 600, 900, Triggers::default()),
++            rumble_report(Sony::DualSense, false, 47, 600, 900, Triggers::default()),
++            Vec::new(),
++        ] {
++            let old = report.clone();
++            assert!(!apply_usb_rumble_v2(&mut report));
++            assert_eq!(report, old);
++        }
++    }
++
+     #[test]
+     fn rumble_reports_put_the_motors_where_sony_reads_them() {
+         let r = rumble_report(Sony::DualSense, false, 48, 0xFF00, 0x8000, Triggers::default());
