@@ -1,0 +1,7 @@
+mutation	result	case
+ignore-owner-boundary	rejected	overlapping_writes_of_two_owners_block_same_owner_refresh
+erase-owner-id	rejected	write_owner_and_refresh_envelopes_keep_their_meaning
+split-adjacent-addresses	rejected	oracle::coalesces_adjacent_address_intervals
+split-adjacent-owner-ranges	rejected	oracle::coalesces_adjacent_intervals_per_owner
+update-discarded-entry	rejected	oracle::keeps_longer_overlap_with_identical_start
+admit-empty-owner-ranges	rejected	oracle::drops_empty_and_reversed_intervals

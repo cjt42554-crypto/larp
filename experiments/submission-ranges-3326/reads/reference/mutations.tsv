@@ -1,0 +1,5 @@
+mutation	result	case
+inspect-only-last-suffix-list	rejected	respects_writes_in_the_middle_of_the_suffix
+omit-retry-read-delta	rejected	collects_both_old_reads_and_the_retry_slice_when_writes_remain
+gate-owner-data-as-well	rejected	retains_cross_owner_hazard_without_suffix_title_writes
+always-build-reads	rejected	omits_reads_in_tiny_and_dense_fill_only_cuts

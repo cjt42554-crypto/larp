@@ -1,0 +1,51 @@
+
+running 23 tests
+test actual_summary_shapes_and_mixed_production_steps ... fill12	[0, 6, 12]	[6]
+fill48	[0, 24, 48]	[24]
+copy12	[0, 6, 12]	[6]
+copy48	[0, 24, 48]	[24]
+recorded refresh exact readback and run	[0, 3]	[2]
+ok
+test baseline::tests::refuses_cut_when_disjoint_suffix_refreshes_envelope_covers_prefix_write ... ok
+test baseline::tests::refuses_cut_when_suffix_has_run_or_overlapping_write ... ok
+test baseline::tests::retries_check_reads_from_both_sides_of_the_previous_cut ... ok
+test baseline::tests::splits_independent_heavy_lists_into_groups ... ok
+test collects_both_old_reads_and_the_retry_slice_when_writes_remain ... retry reader 0	[0, 8]	[4, 5, 6, 7]
+retry disjoint reader 0	[0, 5, 8]	[4, 5]
+retry reader 4	[0, 8]	[4, 5, 6, 7]
+retry disjoint reader 4	[0, 5, 8]	[4, 5]
+ok
+test conditional::tests::refuses_cut_when_disjoint_suffix_refreshes_envelope_covers_prefix_write ... ok
+test conditional::tests::refuses_cut_when_suffix_has_run_or_overlapping_write ... ok
+test conditional::tests::retries_check_reads_from_both_sides_of_the_previous_cut ... ok
+test conditional::tests::splits_independent_heavy_lists_into_groups ... ok
+test endpoints_owner_dedup_noncarded_and_max_tries ... four refusals with mixed owner ranges	[0, 16]	[8, 9, 10, 11]
+ok
+test generated_attempt_prefixes_and_boundaries_match ... 2048 identical boundary vectors, 229 split, 7096 attempts with equal writers and owners, 6861 with equal required reads
+ok
+test guarded::tests::refuses_cut_when_disjoint_suffix_refreshes_envelope_covers_prefix_write ... ok
+test guarded::tests::refuses_cut_when_suffix_has_run_or_overlapping_write ... ok
+test guarded::tests::retries_check_reads_from_both_sides_of_the_previous_cut ... ok
+test guarded::tests::splits_independent_heavy_lists_into_groups ... ok
+test initial_prefix_includes_reads_from_before_target ... copy hits early read	[0, 4]	[2, 3]
+ok
+test missing_cut_targets_leave_the_terminal_boundary ... empty	[0, 0]	[]
+below threshold	[0, 2]	[]
+half-weight target only reached by the last list	[0, 5]	[]
+ok
+test omits_reads_in_tiny_and_dense_fill_only_cuts ... tiny fill	[0, 1, 2]	[1]
+dense one shared page	[0, 24, 48]	[24]
+ok
+test respects_writes_in_the_middle_of_the_suffix ... write in middle of suffix then removed	[0, 6, 8]	[4, 5, 6]
+ok
+test retains_cross_owner_hazard_without_suffix_title_writes ... owner hazard without title writes	[0, 4]	[2, 3]
+ok
+test retry_includes_previously_rejected_list_and_its_writes ... retry adds deferred writes	[0, 4]	[2, 3]
+retry later accepts	[0, 3, 4]	[2, 3]
+ok
+test write_owner_and_refresh_envelopes_keep_their_meaning ... single refresh of same shadow	[0, 2, 4]	[2]
+cross-shadow refresh	[0, 4]	[2, 3]
+same-shadow widened refresh	[0, 4]	[2, 3]
+ok
+
+test result: ok. 23 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.03s

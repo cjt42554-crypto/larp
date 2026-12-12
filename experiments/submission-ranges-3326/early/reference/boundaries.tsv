@@ -1,0 +1,10 @@
+case	baseline_bounds	candidate_bounds	baseline_prefix_merges	candidate_prefix_merges	baseline_cut_attempts	candidate_cut_attempts
+empty	0,0	0,0	0	0	0	0
+one list	0,1	0,1	0	0	0	0
+below threshold	0,2	0,2	0	0	0	0
+accepted first try	0,6,12	0,6,12	11	6	1	1
+accepted second try	0,7,12	0,7,12	11	7	2	2
+all available cuts rejected below MAX_TRIES	0,4	0,4	3	3	2	2
+MAX_TRIES exhausted before otherwise safe cut	0,16	0,16	11	11	4	4
+accepted fourth try	0,11,16	0,11,16	15	11	4	4
+accepted last available cut	0,7,8	0,7,8	7	7	4	4

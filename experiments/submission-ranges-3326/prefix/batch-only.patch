@@ -1,0 +1,46 @@
+--- a/crates/larp-gpu/src/host/sendprep.rs
++++ b/crates/larp-gpu/src/host/sendprep.rs
+@@ -144,9 +144,11 @@
+
+ impl Prefix {
+-    fn take(&mut self, s: &Summary) {
+-        super::join_ranges(&mut self.written, s.writes.iter().map(|&(_, a, b)| (a, b)));
+-        super::join_copy_ranges(&mut self.by_copy, s.writes.iter().copied());
+-        super::join_ranges(&mut self.read, s.reads.iter().map(|&(_, a, b, _)| (a, b)));
+-        for &copy in &s.non_carded_refreshes {
++    fn take(&mut self, sums: &[Summary]) {
++        let writes = || sums.iter().flat_map(|s| s.writes.iter().copied());
++        super::join_ranges(&mut self.written, writes().map(|(_, a, b)| (a, b)));
++        super::join_copy_ranges(&mut self.by_copy, writes());
++        let reads = sums.iter().flat_map(|s| s.reads.iter().map(|&(_, a, b, _)| (a, b)));
++        super::join_ranges(&mut self.read, reads);
++        for &copy in sums.iter().flat_map(|s| &s.non_carded_refreshes) {
+             if !self.non_carded_refreshes.contains(&copy) {
+                 self.non_carded_refreshes.push(copy);
+@@ -240,11 +242,14 @@
+     let mut weight = 0u64;
+     let mut prefix = Prefix::default();
++    let mut prefix_end = 0;
+     let mut tries = 0;
+     for j in 1..n {
+         weight += sums[j - 1].weight;
+-        prefix.take(&sums[j - 1]);
+         if t >= targets.len() || weight < targets[t] {
+             continue;
+         }
++        // The prefix is only queried at attempted cuts.
++        prefix.take(&sums[prefix_end..j]);
++        prefix_end = j;
+         if is_cut_safe(&prefix, &sums[j..]) {
+             bounds.push(j);
+@@ -396,8 +401,8 @@
+
+         let mut p1 = super::Prefix::default();
+-        p1.take(&sums[0]);
++        p1.take(&sums[..1]);
+         assert!(!super::is_cut_safe(&p1, &sums[1..]));
+
+-        p1.take(&sums[1]);
++        p1.take(&sums[1..2]);
+         assert!(!super::is_cut_safe(&p1, &sums[2..]));
+         assert_eq!(plan_bounds(&sums), vec![0, 3]);

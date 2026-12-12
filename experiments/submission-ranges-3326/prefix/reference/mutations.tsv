@@ -1,0 +1,4 @@
+mutation	result	case
+drop-old-prefix	rejected	initial_prefix_includes_reads_from_before_target
+omit-retry-delta	rejected	retry_includes_previously_rejected_list_and_its_writes
+drop-write-owners	rejected	write_owner_and_refresh_envelopes_keep_their_meaning

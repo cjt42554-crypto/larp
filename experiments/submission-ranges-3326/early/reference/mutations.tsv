@@ -1,0 +1,3 @@
+mutation	result	first_failing_boundary_case
+omit-terminal-boundary	rejected	accepted first try
+stop-after-first-rejection	rejected	accepted second try

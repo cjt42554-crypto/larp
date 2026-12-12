@@ -1,0 +1,6 @@
+case	lists	reads_per_list	writes_per_list	plans_per_sample	pairs	baseline_median_us	candidate_median_us	candidate_change_pct
+independent_12	12	24	4	300	9	4.808	2.179	-54.7
+independent_48	48	24	4	120	9	57.857	19.224	-66.8
+first_rejected_then_accepted	12	24	4	300	9	4.644	2.492	-46.4
+max_tries_rejected	48	24	4	120	9	19.793	19.863	0.4
+all_available_cuts_rejected	4	24	4	800	9	0.664	0.666	0.3

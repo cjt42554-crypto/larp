@@ -1,0 +1,73 @@
+--- a/crates/larp-gpu/src/host/sendprep.rs
++++ b/crates/larp-gpu/src/host/sendprep.rs
+@@ -144,9 +144,11 @@
+
+ impl Prefix {
+-    fn take(&mut self, s: &Summary) {
+-        super::join_ranges(&mut self.written, s.writes.iter().map(|&(_, a, b)| (a, b)));
+-        super::join_copy_ranges(&mut self.by_copy, s.writes.iter().copied());
+-        super::join_ranges(&mut self.read, s.reads.iter().map(|&(_, a, b, _)| (a, b)));
+-        for &copy in &s.non_carded_refreshes {
++    fn take(&mut self, sums: &[Summary]) {
++        let writes = || sums.iter().flat_map(|s| s.writes.iter().copied());
++        super::join_ranges(&mut self.written, writes().map(|(_, a, b)| (a, b)));
++        super::join_copy_ranges(&mut self.by_copy, writes());
++        let reads = sums.iter().flat_map(|s| s.reads.iter().map(|&(_, a, b, _)| (a, b)));
++        super::join_ranges(&mut self.read, reads);
++        for &copy in sums.iter().flat_map(|s| &s.non_carded_refreshes) {
+             if !self.non_carded_refreshes.contains(&copy) {
+                 self.non_carded_refreshes.push(copy);
+@@ -240,11 +242,17 @@
+     let mut weight = 0u64;
+     let mut prefix = Prefix::default();
++    let mut prefix_end = 0;
+     let mut tries = 0;
+     for j in 1..n {
++        if t >= targets.len() {
++            break;
++        }
+         weight += sums[j - 1].weight;
+-        prefix.take(&sums[j - 1]);
+-        if t >= targets.len() || weight < targets[t] {
++        if weight < targets[t] {
+             continue;
+         }
++        // The prefix is only queried at attempted cuts.
++        prefix.take(&sums[prefix_end..j]);
++        prefix_end = j;
+         if is_cut_safe(&prefix, &sums[j..]) {
+             bounds.push(j);
+@@ -337,4 +345,22 @@
+
+     #[test]
++    fn retries_check_reads_from_both_sides_of_the_previous_cut() {
++        // The first candidate is before list 4. Its Run forces a retry.
++        // The next check needs both the old prefix and the new list.
++        for reader in [0, 4] {
++            let mut sums: Vec<Summary> = (0..8)
++                .map(|_| Summary { weight: 20, ..Default::default() })
++                .collect();
++            sums[4].run = true;
++            sums[reader].reads.push((0, 0x20000, 0x30000, K_COPY));
++            sums[7].title_writes.push((0x20000, 0x30000));
++            assert_eq!(plan_bounds(&sums), vec![0, 8], "reader {reader}");
++
++            sums[7].title_writes[0] = (0x30000, 0x40000);
++            assert_eq!(plan_bounds(&sums), vec![0, 5, 8], "reader {reader}");
++        }
++    }
++
++    #[test]
+     fn refuses_cut_when_suffix_has_run_or_overlapping_write() {
+         // Suffix with `Step::Run` blocks all cuts before it.
+@@ -396,8 +422,8 @@
+
+         let mut p1 = super::Prefix::default();
+-        p1.take(&sums[0]);
++        p1.take(&sums[..1]);
+         assert!(!super::is_cut_safe(&p1, &sums[1..]));
+
+-        p1.take(&sums[1]);
++        p1.take(&sums[1..2]);
+         assert!(!super::is_cut_safe(&p1, &sums[2..]));
+         assert_eq!(plan_bounds(&sums), vec![0, 3]);

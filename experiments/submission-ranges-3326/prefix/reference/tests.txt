@@ -1,0 +1,39 @@
+
+running 19 tests
+test actual_summary_shapes_and_mixed_production_steps ... fill12	[0, 6, 12]	[6]
+fill48	[0, 24, 48]	[24]
+copy12	[0, 6, 12]	[6]
+copy48	[0, 24, 48]	[24]
+recorded refresh exact readback and run	[0, 3]	[2]
+ok
+test batch::tests::refuses_cut_when_disjoint_suffix_refreshes_envelope_covers_prefix_write ... ok
+test batch::tests::refuses_cut_when_suffix_has_run_or_overlapping_write ... ok
+test batch::tests::splits_independent_heavy_lists_into_groups ... ok
+test both::tests::refuses_cut_when_disjoint_suffix_refreshes_envelope_covers_prefix_write ... ok
+test both::tests::refuses_cut_when_suffix_has_run_or_overlapping_write ... ok
+test both::tests::splits_independent_heavy_lists_into_groups ... ok
+test early::tests::refuses_cut_when_disjoint_suffix_refreshes_envelope_covers_prefix_write ... ok
+test early::tests::refuses_cut_when_suffix_has_run_or_overlapping_write ... ok
+test early::tests::splits_independent_heavy_lists_into_groups ... ok
+test endpoints_owner_dedup_noncarded_and_max_tries ... four refusals with mixed owner ranges	[0, 16]	[8, 9, 10, 11]
+ok
+test generated_attempt_prefixes_and_boundaries_match ... 2048 identical boundary vectors, 229 split, 7096 identical attempted prefixes per planner
+ok
+test initial_prefix_includes_reads_from_before_target ... copy hits early read	[0, 4]	[2, 3]
+ok
+test missing_cut_targets_leave_the_terminal_boundary ... empty	[0, 0]	[]
+below threshold	[0, 2]	[]
+half-weight target only reached by the last list	[0, 5]	[]
+ok
+test retry_includes_previously_rejected_list_and_its_writes ... retry adds deferred writes	[0, 4]	[2, 3]
+retry later accepts	[0, 3, 4]	[2, 3]
+ok
+test upstream::tests::refuses_cut_when_disjoint_suffix_refreshes_envelope_covers_prefix_write ... ok
+test upstream::tests::refuses_cut_when_suffix_has_run_or_overlapping_write ... ok
+test upstream::tests::splits_independent_heavy_lists_into_groups ... ok
+test write_owner_and_refresh_envelopes_keep_their_meaning ... single refresh of same shadow	[0, 2, 4]	[2]
+cross-shadow refresh	[0, 4]	[2, 3]
+same-shadow widened refresh	[0, 4]	[2, 3]
+ok
+
+test result: ok. 19 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.05s

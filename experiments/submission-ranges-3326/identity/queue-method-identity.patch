@@ -1,0 +1,179 @@
+--- a/crates/larp-gpu/src/queue.rs
++++ b/crates/larp-gpu/src/queue.rs
+@@ -1350,30 +1350,48 @@
+     }
+ }
+
+-/// The queue methods by their slot in older titles' queues (the 2020-era
+-/// layout): IUnknown 3, object 4, device child 1, queue 26 (12 as on PC,
+-/// then console ones).
+-const METHODS: [(usize, *const ()); 16] = [
+-    (0, query as *const ()),
+-    (2, release as *const ()),
+-    (7, object::parent_device as *const ()), // 0x38
+-    (10, execute as *const ()),              // 0x50
+-    (11, set_marker as *const ()),           // 0x58 set marker
+-    (12, begin_event as *const ()),          // 0x60 begin event
+-    (13, end_event as *const ()),            // 0x68 end event
+-    (14, signal as *const ()),               // 0x70
+-    (15, wait as *const ()),                 // 0x78
+-    (16, timestamp_frequency as *const ()),  // 0x80
+-    (21, suspend as *const ()),              // 0xa8 (newer 0xb8)
+-    (22, resume as *const ()),               // 0xb0 (newer 0xc0)
+-    (26, desc as *const ()),                 // 0xd0
++// Keep the method item available for layout tests before erasing its type.
++// Optimized builds can give one function more than one machine address.
++macro_rules! queue_methods {
++    ($entries:ident, $identities:ident, $count:literal; $(($slot:literal, $method:path)),+ $(,)?) => {
++        const $entries: [(usize, *const ()); $count] = [$(($slot, $method as *const ())),+];
++
++        #[cfg(test)]
++        fn $identities() -> [(usize, std::any::TypeId); $count] {
++            [$(($slot, method_id($method))),+]
++        }
++    };
++}
++
++#[cfg(test)]
++fn method_id<F: 'static>(_: F) -> std::any::TypeId {
++    std::any::TypeId::of::<F>()
++}
++
++// The queue methods by their slot in older titles' queues (the 2020-era
++// layout): IUnknown 3, object 4, device child 1, queue 26 (12 as on PC,
++// then console ones).
++queue_methods! { METHODS, method_ids, 16;
++    (0, query),
++    (2, release),
++    (7, object::parent_device), // 0x38
++    (10, execute),                           // 0x50
++    (11, set_marker),                        // 0x58 set marker
++    (12, begin_event),                       // 0x60 begin event
++    (13, end_event),                         // 0x68 end event
++    (14, signal),                            // 0x70
++    (15, wait),                              // 0x78
++    (16, timestamp_frequency),               // 0x80
++    (21, suspend),                           // 0xa8 (newer 0xb8)
++    (22, resume),                            // 0xb0 (newer 0xc0)
++    (26, desc),                              // 0xd0
+     // 29 (0xe8) `CopyPageMappingsBatchX`: the title's streaming pager calls
+     // it, and it does not run (`crate::pager`); a call is said by the
+     // slot's report.
+-    (30, present as *const ()),              // 0xf0
+-    (33, execute_x as *const ()),            // 0x108
+-    (32, signal2_x as *const ()),            // 0x100
+-];
++    (30, present),                           // 0xf0
++    (33, execute_x),                         // 0x108
++    (32, signal2_x),                         // 0x100
++}
+
+ /// Newer titles' queues (`ID3D12CommandQueue`) have two more methods after
+ /// `SetMarker` (11 / 0x58), `BeginEvent` (12 / 0x60), and `EndEvent`
+@@ -1388,25 +1406,34 @@
+     if slot >= 14 { slot + 2 } else { slot }
+ }
+
+-/// Methods only present in newer title command queue vtables (`0x70`/`0x78`).
+-const NEWER_METHODS: [(usize, *const ()); 2] = [
+-    (14, insert_gpu_marker as *const ()),
+-    (15, insert_timing_marker as *const ()),
+-];
++// Methods only present in newer title command queue vtables (`0x70`/`0x78`).
++queue_methods! { NEWER_METHODS, newer_method_ids, 2;
++    (14, insert_gpu_marker),
++    (15, insert_timing_marker),
++}
+
+ /// The table has the newer queues' length, 38 methods (to 0x128): a call of
+ /// one we do not have is answered and said, not a jump past the table.
+ const fn queue_table(newer: bool) -> [*const (); 38] {
+-    let mut f = object::d3d12_object(object::missing_table::<QUEUE, 38>());
++    let initial = object::d3d12_object(object::missing_table::<QUEUE, 38>());
++    place_methods(initial, newer, &METHODS, &NEWER_METHODS)
++}
++
++const fn place_methods<T: Copy>(
++    mut f: [T; 38],
++    newer: bool,
++    common: &[(usize, T)],
++    extra: &[(usize, T)],
++) -> [T; 38] {
+     let mut i = 0;
+-    while i < METHODS.len() {
+-        let (slot, method) = METHODS[i];
++    while i < common.len() {
++        let (slot, method) = common[i];
+         f[if newer { newer_slot(slot) } else { slot }] = method;
+         i += 1;
+     }
+     let mut i = 0;
+-    while newer && i < NEWER_METHODS.len() {
+-        f[NEWER_METHODS[i].0] = NEWER_METHODS[i].1;
++    while newer && i < extra.len() {
++        f[extra[i].0] = extra[i].1;
+         i += 1;
+     }
+     f
+@@ -1475,33 +1502,41 @@
+         assert_eq!(base_plane(&[]), 0);
+     }
+
+-    /// Suspend and resume answer where the title calls them in newer
+-    /// queues (0xb8, 0xc0), and are a success.
++    fn queue_method_ids(newer: bool) -> [std::any::TypeId; 38] {
++        place_methods([std::any::TypeId::of::<()>(); 38], newer, &method_ids(), &newer_method_ids())
++    }
++
++    /// Check both queue layouts, then call resume with its declared ABI.
+     #[test]
+     fn suspend_and_resume_are_in_the_newer_table() {
+-        let newer = queue_table(true);
+-        assert_eq!(newer[0xb8 / 8], suspend as *const ());
+-        assert_eq!(newer[0xc0 / 8], resume as *const ());
++        let _: extern "system" fn(This) -> HRESULT = suspend;
++        let _: extern "system" fn(This) -> HRESULT = resume;
++        let older = queue_method_ids(false);
++        assert_eq!(older[0xa8 / 8], method_id(suspend));
++        assert_eq!(older[0xb0 / 8], method_id(resume));
++        let newer = queue_method_ids(true);
++        assert_eq!(newer[0xb8 / 8], method_id(suspend));
++        assert_eq!(newer[0xc0 / 8], method_id(resume));
+         assert_eq!(resume(std::ptr::null_mut()), S_OK);
+     }
+
+     #[test]
+     fn old_and_newer_queue_marker_slots_match_title_layout() {
+-        let older = queue_table(false);
+-        assert_eq!(older[11], set_marker as *const ());
+-        assert_eq!(older[12], begin_event as *const ());
+-        assert_eq!(older[13], end_event as *const ());
+-        assert_eq!(older[14], signal as *const ());
+-        assert_eq!(older[15], wait as *const ());
+-
+-        let newer = queue_table(true);
+-        assert_eq!(newer[11], set_marker as *const ());
+-        assert_eq!(newer[12], begin_event as *const ());
+-        assert_eq!(newer[13], end_event as *const ());
+-        assert_eq!(newer[14], insert_gpu_marker as *const ());
+-        assert_eq!(newer[15], insert_timing_marker as *const ());
+-        assert_eq!(newer[16], signal as *const ());
+-        assert_eq!(newer[17], wait as *const ());
++        let older = queue_method_ids(false);
++        assert_eq!(older[11], method_id(set_marker));
++        assert_eq!(older[12], method_id(begin_event));
++        assert_eq!(older[13], method_id(end_event));
++        assert_eq!(older[14], method_id(signal));
++        assert_eq!(older[15], method_id(wait));
++
++        let newer = queue_method_ids(true);
++        assert_eq!(newer[11], method_id(set_marker));
++        assert_eq!(newer[12], method_id(begin_event));
++        assert_eq!(newer[13], method_id(end_event));
++        assert_eq!(newer[14], method_id(insert_gpu_marker));
++        assert_eq!(newer[15], method_id(insert_timing_marker));
++        assert_eq!(newer[16], method_id(signal));
++        assert_eq!(newer[17], method_id(wait));
+     }
+
+     #[test]
