@@ -8968,13 +8968,7 @@ impl<'a> Lower<'a> {
                     Reg::S(reg)
                 };
                 let val = inst.read(r).ok_or("an unread operand")?;
-                match self.floats.get(&val) {
-                    Some(&f) => f,
-                    None => {
-                        let x = self.i32_of(val)?;
-                        self.as_float(x)
-                    }
-                }
+                self.float_of(val)?
             }
             _ => {
                 let x = self.operand(inst, &op)?;
@@ -11619,7 +11613,12 @@ impl<'a> Lower<'a> {
 
     /// The float value of a register value.
     fn float_of(&mut self, v: Value) -> Result<V, Why> {
-        if let Some(&f) = self.floats.get(&v) {
+        // Under a guard the float cache holds the selected register value.
+        // Recomputing a scalar for the wave needs the unguarded bits instead,
+        // just as an integer operand does. The old register still uses its cache.
+        if let Some(&f) = self.floats.get(&v)
+            && !(self.free_on && self.free.contains_key(&v))
+        {
             return Ok(f);
         }
         let x = self.i32_of(v)?;
@@ -15930,13 +15929,7 @@ impl<'a> Lower<'a> {
                     return Err("an accumulator");
                 };
                 let acc = inst.read(Reg::V(reg)).ok_or("an accumulator")?;
-                let acc = match self.floats.get(&acc) {
-                    Some(&x) => x,
-                    None => {
-                        let x = self.i32_of(acc)?;
-                        self.as_float(x)
-                    }
-                };
+                let acc = self.float_of(acc)?;
                 let r = match name {
                     "v_fmac_f32" => self.fmad(a, bb, acc),
                     "v_mac_f32" => {
