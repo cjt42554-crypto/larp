@@ -275,6 +275,13 @@ for cap in 15 20 25; do
   assert_eq "options.ini's frame_rate $cap" "$cap" "$(launched_frame_rate)"
 done
 
+# An explicitly empty LARP_FRAME_RATE is not a choice: --print-env reports it as
+# empty, not unset, and the file's cap must still apply. The subshell keeps the
+# empty value from leaking into the checks below.
+printf 'frame_rate = 25\n' > "$PKG/options.ini"
+(LARP_FRAME_RATE='' launch_argv --console series-s > /dev/null)
+assert_eq "an empty LARP_FRAME_RATE does not win over options.ini" "25" "$(launched_frame_rate)"
+
 # Precedence for the frame rate: the environment, then options.ini, then 60.
 printf 'frame_rate = 40\n' > "$PKG/options.ini"
 launch_argv --console series-s > /dev/null
