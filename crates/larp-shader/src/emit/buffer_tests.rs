@@ -2619,7 +2619,11 @@ pub(super) mod gpu {
             let lo = (inv - f64::from(hi)) as f32;
             for a in 0..d {
                 let fa = a as f32;
-                let got = fa.mul_add(hi, fa * lo).to_bits();
+                let low = fa * lo;
+                // The high product is exact in f64. For these codes the widened sum
+                // rounds to the fused f32 result without relying on the host's fmaf.
+                let wide = f64::from(fa) * f64::from(hi) + f64::from(low);
+                let got = (wide as f32).to_bits();
                 let want = super::nearest(a, d);
                 assert_eq!(got, want, "FMA norm_quotient w={w} a={a}: got {got:#010x}, want {want:#010x}");
             }
