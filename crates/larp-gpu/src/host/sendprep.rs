@@ -202,11 +202,8 @@ fn touches_same(by_copy: &[(usize, usize, usize)], copy: usize, from: usize, to:
             .any(|&(owner, a, b)| owner == copy && a < to && b > from)
 }
 
-/// Returns `true` if `rest` is closed against `p` (safe to cut before `rest`).
+/// Returns `true` if the Run-free suffix `rest` is closed against `p` (safe to cut before `rest`).
 fn is_cut_safe(p: &Prefix, rest: &[Summary]) -> bool {
-    if rest.iter().any(|s| s.run) {
-        return false;
-    }
     if !p.non_carded_refreshes.is_empty()
         && rest
             .iter()
@@ -288,9 +285,17 @@ fn plan_bounds(sums: &[Summary]) -> Vec<usize> {
         }
         // The prefix is only queried at attempted cuts.
         let rest = &sums[j..];
-        prefix.take(&sums[prefix_end..j], rest);
-        prefix_end = j;
-        if is_cut_safe(&prefix, rest) {
+        // A Run in the suffix already rules out this cut. Count the
+        // attempt but defer the prefix work. A later attempt must
+        // include all the lists we skipped, including the Run itself.
+        let safe = if rest.iter().any(|s| s.run) {
+            false
+        } else {
+            prefix.take(&sums[prefix_end..j], rest);
+            prefix_end = j;
+            is_cut_safe(&prefix, rest)
+        };
+        if safe {
             bounds.push(j);
             while t < targets.len() && weight >= targets[t] {
                 t += 1;
@@ -407,6 +412,25 @@ mod tests {
 
             sums[7].title_writes[0] = (0x30000, 0x40000);
             assert_eq!(plan_bounds(&sums), vec![0, 5, 8], "reader {reader}");
+        }
+    }
+
+    #[test]
+    fn checks_the_full_prefix_after_three_run_rejections() {
+        let mut sums: Vec<Summary> = (0..8)
+            .map(|_| Summary { weight: 20, ..Default::default() })
+            .collect();
+        // Cuts before lists 4, 5, and 6 still have the Run in the suffix.
+        sums[6].run = true;
+        sums[7].title_writes.push((0x20000, 0x30000));
+        assert_eq!(plan_bounds(&sums), vec![0, 7, 8]);
+
+        // A conflict before the first cut, between rejected cuts, or
+        // in the list holding the Run must still reject the fourth cut.
+        for reader in [0, 5, 6] {
+            sums[reader].reads.push((0, 0x20000, 0x30000, K_COPY));
+            assert_eq!(plan_bounds(&sums), vec![0, 8], "reader {reader}");
+            sums[reader].reads.clear();
         }
     }
 
