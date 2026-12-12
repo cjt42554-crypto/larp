@@ -1,0 +1,3 @@
+code	location
+E0308	crates/larp-gpu/src/pipeline/manifest.rs:1019:51
+E0308	crates/larp-gpu/src/pipeline/manifest.rs:1028:51

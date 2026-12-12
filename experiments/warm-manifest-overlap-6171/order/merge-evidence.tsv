@@ -1,0 +1,70 @@
+check	input	state	oid	detail
+parents	main	pinned	35746f06691f80007b0e9f7753aaadeacc196983	c04fc84d47e6b57e00a65b0fa3c8cc874aef0cbf
+parents	5928	pinned	5276e1a3fad2c0b490b7884bbde510fb8d76f70b	4b67556e44d7dda3740dba689878b62746b7bae3 6bf24d1fb2da9621ddd9af4710727e5f2d2781ae
+parents	5926	pinned	4038282aa0e6d59be65000b39a72b619a2ca404e	db8fa4a691040f00c0b8b8ec48c5a02d9b467541 6bf24d1fb2da9621ddd9af4710727e5f2d2781ae
+parents	5983	pinned	033221e4deef244b90663011620250c23b8f1e83	8fe644ec5dcefcaffb94a4bda0ea467256581c81 6bf24d1fb2da9621ddd9af4710727e5f2d2781ae
+parents	6192	pinned	4b92c07c467209639a1ffe6aa80d15fd2bcb66fe	47cffcc37bdae2afa503f93bed9f04f8f2065cf5
+parents	6194	pinned	2c455ccada7851e2b0cd8fd090f9874c0c228eb2	58151601637abda8a94dbfcb625941d43fecffab 35746f06691f80007b0e9f7753aaadeacc196983
+merge-bases	main+5928	neither		6bf24d1fb2da9621ddd9af4710727e5f2d2781ae
+direct-merge	main+5928	clean	1ed42d25e629960b9656b13bb598294ae7a4c577	-
+merge-bases	main+5926	neither		6bf24d1fb2da9621ddd9af4710727e5f2d2781ae
+direct-merge	main+5926	clean	7684be9e0bcde0c3cd5dfd594d3e8ba03a8f7c26	-
+merge-bases	main+5983	neither		6bf24d1fb2da9621ddd9af4710727e5f2d2781ae
+direct-merge	main+5983	clean	63635272578587cc90cdf5b59c548e86015642a8	-
+merge-bases	main+6192	main		35746f06691f80007b0e9f7753aaadeacc196983
+direct-merge	main+6192	clean	cb28fba8444d24ee63f433a77c4c4a5504e884aa	-
+merge-bases	main+6194	main		35746f06691f80007b0e9f7753aaadeacc196983
+direct-merge	main+6194	clean	80ce50f7d03a0ce7417589a06ecce4b58cd29d32	-
+merge-bases	5928+5926	neither		625696d7ba652d0067b29552806280516441a837,6bf24d1fb2da9621ddd9af4710727e5f2d2781ae
+direct-merge	5928+5926	conflict	b0c920ae4afa786c2cf96171ae7710dec61869d2	crates/larp-gpu/src/pipeline/manifest.rs
+merge-bases	5928+5983	neither		625696d7ba652d0067b29552806280516441a837,6bf24d1fb2da9621ddd9af4710727e5f2d2781ae
+direct-merge	5928+5983	clean	edc2b8c4089328174e1355b7d3d0df20a881369f	-
+merge-bases	5928+6192	neither		6bf24d1fb2da9621ddd9af4710727e5f2d2781ae
+direct-merge	5928+6192	clean	867a71f7246521f8a485717bd08ba3daa4cb4c13	-
+merge-bases	5928+6194	neither		6bf24d1fb2da9621ddd9af4710727e5f2d2781ae
+direct-merge	5928+6194	clean	ba2d51db135bb85b035b0767dd39771ab5e1a851	-
+merge-bases	5926+5983	neither		625696d7ba652d0067b29552806280516441a837,6bf24d1fb2da9621ddd9af4710727e5f2d2781ae
+direct-merge	5926+5983	conflict	7e0d4a825fd4ea9fbedf4fb1cfc16013d6d15e01	crates/larp-gpu/src/pipeline/manifest.rs
+merge-bases	5926+6192	neither		6bf24d1fb2da9621ddd9af4710727e5f2d2781ae
+direct-merge	5926+6192	clean	c0e4d2706118aee5aaf64cf8823f8d7de83b11f5	-
+merge-bases	5926+6194	neither		6bf24d1fb2da9621ddd9af4710727e5f2d2781ae
+direct-merge	5926+6194	clean	052a21d3ebf79bacdebec0fa72d89f9f9a71d6de	-
+merge-bases	5983+6192	neither		6bf24d1fb2da9621ddd9af4710727e5f2d2781ae
+direct-merge	5983+6192	clean	8ce8f98678cb052cc9b0e0b4165dd684fea0c356	-
+merge-bases	5983+6194	neither		6bf24d1fb2da9621ddd9af4710727e5f2d2781ae
+direct-merge	5983+6194	clean	3b8a04264071e81ca1fa620640e050b0d46097e1	-
+merge-bases	6192+6194	neither		35746f06691f80007b0e9f7753aaadeacc196983
+direct-merge	6192+6194	conflict	aaa069ed19aadf404a068af9ca51dd39369e4a9c	crates/larp-gpu/src/pipeline/manifest.rs
+squash-step	5928	clean	1ed42d25e629960b9656b13bb598294ae7a4c577	-
+squash-step	5928+5926	conflict	57389eb01f72f4b6fb096ea25f9a084740aa900a	crates/larp-gpu/build.rs, crates/larp-gpu/src/pipeline/manifest.rs, crates/larp-gpu/tests/pipeline_sources.rs
+squash-step	5928+5983	conflict	ef38669383ae9400f909d1c318df9fad9f86f253	crates/larp-gpu/src/pipeline/manifest.rs, crates/larp-shader/src/lib.rs, crates/larp-shader/tests/sources.rs
+squash-step	5926	clean	7684be9e0bcde0c3cd5dfd594d3e8ba03a8f7c26	-
+squash-step	5926+5928	conflict	19e3a07ffbe5a3e7a63d4f7b3db5d6d657db7b71	crates/larp-gpu/build.rs, crates/larp-gpu/src/pipeline/manifest.rs, crates/larp-gpu/tests/pipeline_sources.rs
+squash-step	5926+5983	conflict	147844645a12567224f51aaccc5d9a0a81e08a40	crates/larp-gpu/build.rs, crates/larp-gpu/src/pipeline/manifest.rs, crates/larp-gpu/tests/pipeline_sources.rs, crates/larp-shader/src/lib.rs, crates/larp-shader/tests/sources.rs
+squash-step	5983	clean	63635272578587cc90cdf5b59c548e86015642a8	-
+squash-step	5983+5928	conflict	2834eb68a812a28ff4aebd5cf319befb74171f2d	crates/larp-gpu/src/pipeline/manifest.rs, crates/larp-shader/src/lib.rs, crates/larp-shader/tests/sources.rs
+squash-step	5983+5926	conflict	30e1aade8a7e83a61f4265d13310ce583a3e6455	crates/larp-gpu/build.rs, crates/larp-gpu/src/pipeline/manifest.rs, crates/larp-gpu/tests/pipeline_sources.rs, crates/larp-shader/src/lib.rs, crates/larp-shader/tests/sources.rs
+squash-step	6192	clean	cb28fba8444d24ee63f433a77c4c4a5504e884aa	-
+squash-step	6192+6194	conflict	d90cd11ba29666068157a2a2b4d518afe4ead340	crates/larp-gpu/src/pipeline/manifest.rs
+squash-step	6194	clean	80ce50f7d03a0ce7417589a06ecce4b58cd29d32	-
+squash-step	6194+6192	conflict	6dd45c31701c55e3959377d214ff3b12577efa78	crates/larp-gpu/src/pipeline/manifest.rs
+squash-step	5928+6192	clean	867a71f7246521f8a485717bd08ba3daa4cb4c13	-
+squash-step	5928+6194	clean	ba2d51db135bb85b035b0767dd39771ab5e1a851	-
+squash-step	5926+6192	clean	c0e4d2706118aee5aaf64cf8823f8d7de83b11f5	-
+squash-step	5926+6194	clean	052a21d3ebf79bacdebec0fa72d89f9f9a71d6de	-
+squash-step	5983+6192	clean	8ce8f98678cb052cc9b0e0b4165dd684fea0c356	-
+squash-step	5983+6194	clean	3b8a04264071e81ca1fa620640e050b0d46097e1	-
+squash-step	6192+5928	clean	867a71f7246521f8a485717bd08ba3daa4cb4c13	-
+squash-step	6192+5926	clean	c0e4d2706118aee5aaf64cf8823f8d7de83b11f5	-
+squash-step	6192+5983	clean	8ce8f98678cb052cc9b0e0b4165dd684fea0c356	-
+squash-step	6194+5928	clean	ba2d51db135bb85b035b0767dd39771ab5e1a851	-
+squash-step	6194+5926	clean	052a21d3ebf79bacdebec0fa72d89f9f9a71d6de	-
+squash-step	6194+5983	clean	3b8a04264071e81ca1fa620640e050b0d46097e1	-
+source	5983+6192	v2		The merged manifest's magic
+source	5983+6192	v2-fixture		changing_runtime_knobs_reuses_the_warm_manifest
+source	5983+6194	v2		The merged manifest's magic
+source	5983+6194	v1-fixture-in-v2		the_arena_keep_switch_keeps_the_warm_manifest
+source	main+5928	vars_os		crates/larp-gpu/build.rs
+source	main+5926	vars		crates/larp-gpu/build.rs
+source	main+5983	vars_os		crates/larp-gpu/build.rs
+source	5928+5983	per-entry-v2	edc2b8c4089328174e1355b7d3d0df20a881369f	crates/larp-gpu/src/pipeline/manifest.rs
