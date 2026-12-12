@@ -2343,6 +2343,7 @@ pub fn host_reads_cube_at_level0() -> bool {
 
 /// Whether this host runs under Wine (the Linux/Proton path): ntdll exports
 /// `wine_get_version` there and nowhere else.
+#[cfg(windows)]
 fn on_wine() -> bool {
     static WINE: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
     *WINE.get_or_init(|| {
@@ -2353,6 +2354,11 @@ fn on_wine() -> bool {
             !ntdll.is_null() && GetProcAddress(ntdll, c"wine_get_version".as_ptr().cast()).is_some()
         }
     })
+}
+
+#[cfg(not(windows))]
+fn on_wine() -> bool {
+    false
 }
 
 pub(super) fn reads_mask_as_data(st: &Structured, i: &Inst) -> bool {
