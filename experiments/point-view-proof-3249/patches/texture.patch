@@ -1,0 +1,128 @@
+--- a/crates/larp-shader/src/emit/buffer_tests.rs
++++ b/crates/larp-shader/src/emit/buffer_tests.rs
+@@ -112,6 +112,7 @@
+
+ #[cfg(windows)]
+ mod gpu {
++    mod point_views;
+     use windows::Win32::Graphics::Direct3D::D3D_FEATURE_LEVEL_12_0;
+     use windows::Win32::Graphics::Direct3D12::*;
+     use windows::Win32::Graphics::Dxgi::Common::*;
+@@ -455,6 +456,7 @@
+         format: DXGI_FORMAT,
+         stride: u32,
+         read: Option<[u32; 2]>,
++        probe: Option<(u32, u16, u32, f32)>,
+     }
+
+     /// Runs `shader` once per case (the case in its root constants) on
+@@ -514,11 +516,90 @@
+             let mut p = std::ptr::null_mut();
+             strides.Map(0, None, Some(&mut p)).map_err(|e| e.to_string())?;
+             std::ptr::write_bytes(p.cast::<u8>(), 0, 1 << 16);
+-            let mut _source = None;
++            let mut _source = Vec::new();
+             if let Some(t) = typed {
+                 p.cast::<u32>().add(t.slot as usize).write(t.stride);
+                 let at = D3D12_CPU_DESCRIPTOR_HANDLE { ptr: cpu.ptr + t.slot as usize * step };
+                 match t.read {
++                    _ if t.probe.is_some() => {
++                        let (width, levels, most, clamp) = t.probe.unwrap();
++                        let desc = D3D12_RESOURCE_DESC {
++                            Dimension: D3D12_RESOURCE_DIMENSION_TEXTURE2D,
++                            Width: u64::from(width),
++                            Height: 1,
++                            DepthOrArraySize: 1,
++                            MipLevels: levels,
++                            Format: t.format,
++                            SampleDesc: DXGI_SAMPLE_DESC { Count: 1, Quality: 0 },
++                            ..Default::default()
++                        };
++                        let props = D3D12_HEAP_PROPERTIES { Type: D3D12_HEAP_TYPE_DEFAULT, ..Default::default() };
++                        let mut tex: Option<ID3D12Resource> = None;
++                        device
++                            .CreateCommittedResource(&props, D3D12_HEAP_FLAG_NONE, &desc, D3D12_RESOURCE_STATE_COPY_DEST, None, &mut tex)
++                            .map_err(|e| e.to_string())?;
++                        let tex = tex.ok_or("a texture")?;
++                        for mip in 0..levels {
++                            let width = (width >> mip).max(1);
++                            let pitch = (4 * width).next_multiple_of(256);
++                            let up = buffer(device, u64::from(pitch), D3D12_HEAP_TYPE_UPLOAD, D3D12_RESOURCE_STATE_GENERIC_READ);
++                            let mut q = std::ptr::null_mut();
++                            up.Map(0, None, Some(&mut q)).map_err(|e| e.to_string())?;
++                            for x in 0..width {
++                                let tag = {
++                                    (1 + u32::from(mip)) * 65536
++                                };
++                                q.cast::<f32>().add(x as usize).write((tag + x) as f32);
++                            }
++                            up.Unmap(0, None);
++                            let footprint = D3D12_PLACED_SUBRESOURCE_FOOTPRINT {
++                                Offset: 0,
++                                Footprint: D3D12_SUBRESOURCE_FOOTPRINT {
++                                    Format: t.format,
++                                    Width: width,
++                                    Height: 1,
++                                    Depth: 1,
++                                    RowPitch: pitch,
++                                },
++                            };
++                            let src = D3D12_TEXTURE_COPY_LOCATION {
++                                // SAFETY: borrowed pointers the copy never releases.
++                                pResource: std::mem::transmute_copy(&up),
++                                Type: D3D12_TEXTURE_COPY_TYPE_PLACED_FOOTPRINT,
++                                Anonymous: D3D12_TEXTURE_COPY_LOCATION_0 { PlacedFootprint: footprint },
++                            };
++                            let dst = D3D12_TEXTURE_COPY_LOCATION {
++                                // SAFETY: as above.
++                                pResource: std::mem::transmute_copy(&tex),
++                                Type: D3D12_TEXTURE_COPY_TYPE_SUBRESOURCE_INDEX,
++                                Anonymous: D3D12_TEXTURE_COPY_LOCATION_0 { SubresourceIndex: mip.into() },
++                            };
++                            list.CopyTextureRegion(&dst, 0, 0, 0, &src, None);
++                            _source.push(up);
++                        }
++                        list.ResourceBarrier(&[transition(
++                            &tex,
++                            D3D12_RESOURCE_STATE_COPY_DEST,
++                            D3D12_RESOURCE_STATE_NON_PIXEL_SHADER_RESOURCE,
++                        )]);
++                        {
++                            let srv = D3D12_SHADER_RESOURCE_VIEW_DESC {
++                                Format: t.format,
++                                ViewDimension: D3D12_SRV_DIMENSION_TEXTURE2D,
++                                Shader4ComponentMapping: D3D12_DEFAULT_SHADER_4_COMPONENT_MAPPING,
++                                Anonymous: D3D12_SHADER_RESOURCE_VIEW_DESC_0 {
++                                    Texture2D: D3D12_TEX2D_SRV {
++                                        MostDetailedMip: most,
++                                        MipLevels: u32::from(levels) - most,
++                                        PlaneSlice: 0,
++                                        ResourceMinLODClamp: clamp,
++                                    },
++                                },
++                            };
++                            device.CreateShaderResourceView(&tex, Some(&srv), at);
++                        }
++                        _source.push(tex);
++                    }
+                     None => {
+                         let view = D3D12_UNORDERED_ACCESS_VIEW_DESC {
+                             Format: t.format,
+@@ -545,7 +626,7 @@
+                             },
+                         };
+                         device.CreateShaderResourceView(&b, Some(&view), at);
+-                        _source = Some(b);
++                        _source.push(b);
+                     }
+                 }
+             }
+@@ -787,7 +868,7 @@
+                     ("stored", 1u32, store, stores[k], None),
+                     ("loaded", 2, load, loads[k], Some(data)),
+                 ] {
+-                    let typed = Typed { slot, format, stride, read };
++                    let typed = Typed { slot, format, stride, read, probe: None };
+                     let case = [data[0], data[1], 0, 32 * slot];
+                     run_cases_with(&program(access, out), &[case], Some(typed), |backend, _, got| {
+                         let want = data[k];

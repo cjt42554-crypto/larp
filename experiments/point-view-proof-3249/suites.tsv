@@ -1,0 +1,9 @@
+variant	suite	passed	failed	ignored	filtered	static_lod_failures	med3_failure	missing_adapter_failures	binary_sha256
+original	image-tests	25	2	0	114	2	0	0	d3317dc89ead1a832333a51173f67f5548fe5df684ef9ade1dc37ccb408909c7
+original	no-adapter	123	14	4	0	2	0	12	d3317dc89ead1a832333a51173f67f5548fe5df684ef9ade1dc37ccb408909c7
+original	radeon	134	3	4	0	2	1	0	d3317dc89ead1a832333a51173f67f5548fe5df684ef9ade1dc37ccb408909c7
+original	nvidia	135	2	4	0	2	0	0	d3317dc89ead1a832333a51173f67f5548fe5df684ef9ade1dc37ccb408909c7
+fallback	image-tests	27	0	0	114	0	0	0	ace64a70fa427de0b2392abab1ae44d0f3831f6fd0d574caa0da71b6c7ecaa2c
+fallback	no-adapter	125	12	4	0	0	0	12	ace64a70fa427de0b2392abab1ae44d0f3831f6fd0d574caa0da71b6c7ecaa2c
+fallback	radeon	136	1	4	0	0	1	0	ace64a70fa427de0b2392abab1ae44d0f3831f6fd0d574caa0da71b6c7ecaa2c
+fallback	nvidia	137	0	4	0	0	0	0	ace64a70fa427de0b2392abab1ae44d0f3831f6fd0d574caa0da71b6c7ecaa2c

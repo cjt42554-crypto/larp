@@ -1,0 +1,90 @@
+diff --git a/crates/larp-shader/src/emit/lower.rs b/crates/larp-shader/src/emit/lower.rs
+--- a/crates/larp-shader/src/emit/lower.rs
++++ b/crates/larp-shader/src/emit/lower.rs
+@@ -2444,6 +2444,7 @@
+ /// `floor(coordinate × size)`, clamped to the edge: point filtering for magnification,
+ /// minification and mips (no reduction, no comparison), clamp addressing in u and v, no level
+ /// bias and no lower level clamp.
++#[cfg(test)]
+ fn point_load_sampler(words: &[u32]) -> bool {
+     let Some(words) = words.get(..4).and_then(|w| <[u32; 4]>::try_from(w).ok()) else {
+         return false;
+@@ -13657,25 +13658,7 @@
+                     l.as_float(bias)
+                 })
+             };
+-            // A 2D sample at level 0 through a point, clamp immediate sampler, read as the texel
+-            // load it amounts to on hosts that ask for that ([`host_point_loads`]). Kind 2 is a
+-            // plain 2D view (2D arrays are kind 7), so the load takes no slice. Texel coordinates
+-            // (`unrm`) stay samples: see [`set_host_point_loads`].
+-            let point_load = op == 62
+-                && host_point_loads()
+-                && kind == 2
+-                && !*unorm
+-                && !offset_word
+-                && shs.len() == 1
+-                && matches!(ss, Source::Constant(words) if point_load_sampler(words))
+-                && (name == "image_sample_lz"
+-                    || name == "image_sample_l"
+-                        && addr_packed(self, coord_base, coords)
+-                            .is_ok_and(|x| self.s.m.int_value(x) == Some(0)));
+-            // The texel load made in its place.
+-            let mut loaded = None;
+-            // The operation and its opcode, or none where the reads are made here (a gather at a
+-            // level, a point sample read as a load).
++            // The operation and its opcode, or none for a gather lowered here.
+             let call: Option<(&'static str, u32)> = match op {
+                 // A compute program: the console runs it in whole-quad mode and its sampler takes
+                 // the derivatives from the lanes of each quad (lanes 4k..4k+3, in the order top
+@@ -13803,40 +13786,9 @@
+                     };
+                     Some((name, op))
+                 }
+-                62 if point_load => {
+-                    // The texel the sampler reads: floor(coordinate × size) of level 0, past
+-                    // the edge the edge's (clamp). A coordinate that is not a number reads
+-                    // texel 0 (the maximum with 0 is 0).
+-                    let (i32t, f32t) = (self.s.t.i32, self.s.t.f32);
+-                    let dims = self.s.m.named_struct("dx.types.Dimensions", vec![i32t; 4]);
+-                    let level = self.s.m.i32(0);
+-                    let d = self
+-                        .s
+-                        .op(c, "getDimensions", Attr::ReadOnly, dims, 72, &[h, level]);
+-                    let zero = self.s.m.f32(0);
+-                    let one = self.s.m.f32(1.0f32.to_bits());
+-                    let mut at = [iu; 2];
+-                    for (k, slot) in at.iter_mut().enumerate() {
+-                        let n = self.s.m.extract(c, d, k as u32);
+-                        let n = self.s.m.cast(c, Cast::UiToFp, n, f32t);
+-                        let last = self.s.m.bin(c, Bin::Sub, n, one);
+-                        let t = self.s.m.bin(c, Bin::Mul, cs[k], n);
+-                        let t = self.unary(27, t); // round down
+-                        let t = self.binary(35, t, zero); // maximum
+-                        let t = self.binary(36, t, last); // minimum
+-                        *slot = self.s.m.cast(c, Cast::FpToSi, t, i32t);
+-                    }
+-                    loaded = Some(self.s.op(
+-                        c,
+-                        "textureLoad.f32",
+-                        Attr::ReadOnly,
+-                        self.s.t.res_ret,
+-                        66,
+-                        &[h, level, at[0], at[1], iu, iu, iu, iu],
+-                    ));
+-                    None
+-                }
+                 62 => {
++                    // The runtime view may have a ResourceMinLODClamp. SampleLevel
++                    // keeps the sampler's view-clamp semantics.
+                     let lod = if name == "image_sample_l" {
+                         let x = addr_packed(self, coord_base, coords)?;
+                         to_float(self, x)
+@@ -13938,7 +13890,7 @@
+                     }
+                     rs
+                 }
+-                None => loaded.into_iter().collect(),
++                None => Vec::new(),
+             }
+         } else {
+             let mut cs = vec![iu; 3];
