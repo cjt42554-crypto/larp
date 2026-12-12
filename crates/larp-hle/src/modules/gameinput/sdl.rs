@@ -837,6 +837,7 @@ mod tests {
         use std::cell::{Cell, RefCell};
         thread_local! {
             static CONNECTED: RefCell<Vec<u32>> = const { RefCell::new(Vec::new()) };
+            static DEVICE_EVENT: Cell<Option<u32>> = const { Cell::new(None) };
             static LEFT_X: Cell<i16> = const { Cell::new(0) };
         }
         unsafe extern "C" fn gamepads(count: *mut c_int) -> *mut u32 {
@@ -864,6 +865,15 @@ mod tests {
         // The test owns CONNECTED's storage; SDL's free must leave it intact.
         unsafe extern "C" fn free(_: *mut c_void) {}
         unsafe extern "C" fn events(_: bool) {}
+        extern "C" fn set_event_enabled(_: u32, _: bool) {}
+        extern "C" fn has_events(first: u32, last: u32) -> bool {
+            DEVICE_EVENT.get().is_some_and(|event| (first..=last).contains(&event))
+        }
+        extern "C" fn flush_events(first: u32, last: u32) {
+            if has_events(first, last) {
+                DEVICE_EVENT.set(None);
+            }
+        }
         unsafe extern "C" fn close(_: Gamepad) {}
         unsafe extern "C" fn name(_: Gamepad) -> *const c_char { std::ptr::null() }
         unsafe extern "C" fn button(_: Gamepad, button: c_int) -> bool { button == 0 }
@@ -875,6 +885,7 @@ mod tests {
             get_version: version, set_main_ready: noop, set_hint: hint, init,
             quit: noop, get_error: text, free,
             set_joystick_events_enabled: events, set_gamepad_events_enabled: events,
+            set_event_enabled, has_events, flush_events,
             update_gamepads: noop, get_gamepads: gamepads, open_gamepad: open,
             close_gamepad: close, gamepad_connected: connected, get_gamepad_name: name,
             get_gamepad_type: gamepad_type, get_gamepad_button: button,
@@ -883,9 +894,15 @@ mod tests {
         let shared = Shared { pads: Mutex::new([None; PADS]), rumble: Mutex::new([None; PADS]) };
         let mut thread = Thread {
             api, shared: &shared, pads: [const { None }; PADS], changes: [0; PADS],
-            refused: Vec::new(), rumble_refused: false,
+            refused: Vec::new(), last_plug_scan: None, rumble_refused: false,
         };
-        let connect = |ids: &[u32]| CONNECTED.with_borrow_mut(|v| *v = ids.to_vec());
+        let connect = |ids: &[u32]| {
+            CONNECTED.with_borrow_mut(|v| {
+                let added = ids.iter().any(|id| !v.contains(id));
+                DEVICE_EVENT.set(Some(if added { SDL_EVENT_GAMEPAD_ADDED } else { SDL_EVENT_GAMEPAD_REMOVED }));
+                *v = ids.to_vec();
+            });
+        };
         connect(&[20, 21]); // Switch Pro alongside Xbox
         thread.tick();
         let first = *lock(&shared.pads);
