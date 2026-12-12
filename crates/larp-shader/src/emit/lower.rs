@@ -16749,11 +16749,10 @@ mod int_image_load_tests {
         assert!(!names.iter().any(|n| n == "dx.op.textureLoad.i32"), "{names:?}");
     }
 
-    /// `image_sample_lz` of a 2D image: `vdata`, coordinates at `vaddr`, the image at `srsrc`,
-    /// the sampler at `ssamp`.
-    const fn image_sample_lz_2d(vdata: u8, vaddr: u8, srsrc: u8, ssamp: u8, dmask: u8) -> [u32; 2] {
+    /// A 2D sample with a level operand in v3 for `image_sample_l`.
+    const fn image_sample_2d(op: u32, vdata: u8, vaddr: u8, srsrc: u8, ssamp: u8, dmask: u8) -> [u32; 2] {
         [
-            0x3C << 26 | 0x27 << 18 | (dmask as u32 & 0xF) << 8 | 1 << 3,
+            0x3C << 26 | op << 18 | (dmask as u32 & 0xF) << 8 | 1 << 3,
             ((ssamp as u32 >> 2) & 0x1F) << 21
                 | ((srsrc as u32 >> 2) & 0x1F) << 16
                 | (vdata as u32) << 8
@@ -16778,18 +16777,46 @@ mod int_image_load_tests {
             // image_sample_lz v5, v[1:2], s[16:23], s[24:27] dmask:0x1; v_mov_b32 v0, v5
             dxil_names(&emit_image_cs_with(
                 &immediate_sampler(sampler),
-                image_sample_lz_2d(5, 1, 16, 24, 1),
+                image_sample_2d(0x27, 5, 1, 16, 24, 1),
+                &[vop1(0x001, 0, 256 + 5)],
+            ))
+        })
+    }
+
+    fn assert_sample_level(names: &[String]) {
+        assert!(names.iter().any(|n| n == "dx.op.sampleLevel.f32"), "{names:?}");
+        assert!(!names.iter().any(|n| n == "dx.op.textureLoad.f32"), "{names:?}");
+    }
+
+    #[test]
+    fn point_sample_lz_keeps_the_sampler_for_an_unproven_srv() {
+        // The runtime table supplies the SRV. The immediate sampler supplies no view clamp.
+        assert_sample_level(&sample_lz_names(POINT_CLAMP, true));
+    }
+
+    fn point_sample_l_names(literal_zero: bool) -> Vec<String> {
+        let mut prelude = immediate_sampler(POINT_CLAMP);
+        if literal_zero {
+            prelude.push(vop1(0x001, 3, 128)); // v_mov_b32 v3, 0
+        }
+        super::with_host_point_loads(true, || {
+            dxil_names(&emit_image_cs_with(
+                &prelude,
+                image_sample_2d(0x24, 5, 1, 16, 24, 1), // image_sample_l
                 &[vop1(0x001, 0, 256 + 5)],
             ))
         })
     }
 
     #[test]
-    fn point_sample_is_a_texel_load_where_the_host_asks() {
-        let names = sample_lz_names(POINT_CLAMP, true);
-        assert!(names.iter().any(|n| n == "dx.op.textureLoad.f32"), "{names:?}");
-        assert!(names.iter().any(|n| n == "dx.op.getDimensions"), "{names:?}");
-        assert!(!names.iter().any(|n| n == "dx.op.sampleLevel.f32"), "{names:?}");
+    fn point_sample_literal_zero_keeps_the_sampler_for_an_unproven_srv() {
+        assert_sample_level(&point_sample_l_names(true));
+    }
+
+    #[test]
+    fn point_sample_runtime_level_keeps_the_sampler() {
+        // Without the move, v3 retains the root constant.
+        assert_sample_level(&point_sample_l_names(false));
     }
 
     #[test]
@@ -16803,7 +16830,7 @@ mod int_image_load_tests {
     fn texel_coordinate_sample_stays_a_sample_where_the_host_asks() {
         // unrm (word 0 bit 12): its coordinate would reach the load divided by the size and
         // multiplied back, which in f32 can land a whole-number coordinate a texel short.
-        let mut image = image_sample_lz_2d(5, 1, 16, 24, 1);
+        let mut image = image_sample_2d(0x27, 5, 1, 16, 24, 1);
         image[0] |= 1 << 12;
         let names = super::with_host_point_loads(true, || {
             dxil_names(&emit_image_cs_with(
