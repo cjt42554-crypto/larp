@@ -1,0 +1,38 @@
+
+running 1 test
+test xma::pcm_nine_review::report_stereo_pairs ...
+PCM	7	0	7	641	-641	641	-641	641,-641	0
+PCM	8	8	0	640	-640	640	-640	641,-641	8
+PCM	9	8	1	640	-640	641	-641	641,-641	8
+PCM	10	8	2	640	-640	641	-641	641,-641	8
+PCM	15	8	7	640	-640	641	-641	641,-641	8
+PCM	16	16	0	640	-640	640	-640	641,-641	16
+PCM	17	16	1	640	-640	641	-641	641,-641	16
+ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 29 filtered out; finished in 0.00s
+
+
+running 1 test
+test xma::tests::stereo_pcm_rounds_ties_across_the_vector_tail ... FAILED
+
+failures:
+
+failures:
+    xma::tests::stereo_pcm_rounds_ties_across_the_vector_tail
+
+test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 29 filtered out; finished in 0.00s
+
+
+thread 'xma::tests::stereo_pcm_rounds_ties_across_the_vector_tail' panicked at xma.rs:3090:13:
+assertion `left == right` failed: stereo pair count 9
+  left: [640, -640, 640, -640, 640, -640, 640, -640, 640, -640, 640, -640, 640, -640, 640, -640, 641, -641]
+ right: [641, -641, 641, -641, 641, -641, 641, -641, 641, -641, 641, -641, 641, -641, 641, -641, 641, -641]
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+
+running 1 test
+test xma::tests::avx2_overlap_and_pcm_match_scalar_peak_and_rms ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 29 filtered out; finished in 0.00s
+
+xma_parity: window_overlap=0.0 (bit-exact) | mono_pcm peak=1 LSB rms=0.046806 LSB | stereo_pcm peak=1 LSB rms=0.041279 LSB

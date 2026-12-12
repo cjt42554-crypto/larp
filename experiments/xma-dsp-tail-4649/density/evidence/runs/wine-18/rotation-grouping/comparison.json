@@ -1,0 +1,66 @@
+{
+  "aliases": {
+    "main": "paired-split",
+    "pr4649": "single-split"
+  },
+  "source_projects": [
+    {
+      "base": "f21a0d60205695cc03ee99715e7e8bba13082cec",
+      "profile_source": "6bf24d1fb2da9621ddd9af4710727e5f2d2781ae",
+      "arm": "paired-split",
+      "patch_sha256": null,
+      "source_sha256": {
+        "dsp.rs": "ed525dc27826e3ed581510f47f64201a9fdece555444ac3174dcf8ea428fc0f3",
+        "dsp/convolution.rs": "df93bb0073340d6898172b2dbddd301bb4da76ebc4a4c83986f5d0b842033e74",
+        "dsp/fft.rs": "88273d62f17c701a4bd3f61b310c7ef32199612fe2347807b7341c0b4d9bf688"
+      },
+      "harness_sha256": {
+        "main.rs": "6a5370a5539744c12fee4d84bd6e76b2ef7aef03fba1d8d0288d24dd2bfa08bd",
+        "prime.rs": "f0c84bebe9b9babbc96b2098d7b6ff9fd3213547f38e14eedc4d475b1faf6827",
+        "probe.rs": "d92738429ce48897963c94afb550dcbd29c05ee11314548ade4ad171e171561b",
+        "run.py": "3d4247fb1375628a1c207e4df84093b236d9ebc18b9c9616a273d72348155edd"
+      },
+      "parity_test_sha256": "4f0408928fa58ff47ef0e802cb2ed334d20783ee5839bfafeb0fa5378f3213ac"
+    },
+    {
+      "base": "f21a0d60205695cc03ee99715e7e8bba13082cec",
+      "profile_source": "6bf24d1fb2da9621ddd9af4710727e5f2d2781ae",
+      "arm": "single-split",
+      "patch_sha256": "f7db7aa124bbc60065e14f2582c6302aed094124d5d1a137f3184e503d759d84",
+      "source_sha256": {
+        "dsp.rs": "ed525dc27826e3ed581510f47f64201a9fdece555444ac3174dcf8ea428fc0f3",
+        "dsp/convolution.rs": "ae3780afb0906fb2c61565de9ced3d2ef94d15943f10176e596a87d252eb3079",
+        "dsp/fft.rs": "88273d62f17c701a4bd3f61b310c7ef32199612fe2347807b7341c0b4d9bf688"
+      },
+      "harness_sha256": {
+        "main.rs": "6a5370a5539744c12fee4d84bd6e76b2ef7aef03fba1d8d0288d24dd2bfa08bd",
+        "prime.rs": "f0c84bebe9b9babbc96b2098d7b6ff9fd3213547f38e14eedc4d475b1faf6827",
+        "probe.rs": "d92738429ce48897963c94afb550dcbd29c05ee11314548ade4ad171e171561b",
+        "run.py": "3d4247fb1375628a1c207e4df84093b236d9ebc18b9c9616a273d72348155edd"
+      },
+      "parity_test_sha256": "4f0408928fa58ff47ef0e802cb2ed334d20783ee5839bfafeb0fa5378f3213ac"
+    }
+  ],
+  "binary_sha256": {
+    "main": "a7d93693b69e1074285351bf86808192e26499c251cf33e25963f68b112729a8",
+    "pr4649": "73c368c5344359a491e87fa84ace0c216efb4d161ff89584fdaa89b942f3d108",
+    "main-tests": "c1bef9c238a94bf23e0d0d60e4065c74c93bcdda3d7eceabc165f43c3d497f2d",
+    "pr4649-tests": "fd7a3bea831153aa8a65aeb5a9caeda5607d6f8badbc54a3caaf1cc3676f77a1"
+  },
+  "collector_sha256": "3d4247fb1375628a1c207e4df84093b236d9ebc18b9c9616a273d72348155edd",
+  "host": {
+    "os": "Linux",
+    "kernel": "7.0.0-48-generic",
+    "arch": "x86_64",
+    "cpu": "AMD Ryzen 9 9955HX 16-Core Processor",
+    "affinity": [
+      18
+    ],
+    "thread_siblings": "2,18"
+  },
+  "bench_cpu_busy_percent": {
+    "cpu2": 0.14,
+    "cpu18": 97.06
+  },
+  "rounds": 10
+}

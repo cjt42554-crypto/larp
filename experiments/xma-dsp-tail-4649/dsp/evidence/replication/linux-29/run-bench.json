@@ -1,0 +1,58 @@
+{
+  "host": {
+    "os": "Linux",
+    "kernel": "7.0.0-48-generic",
+    "arch": "x86_64",
+    "cpu": "AMD Ryzen 9 9955HX 16-Core Processor",
+    "affinity": [
+      29
+    ],
+    "thread_siblings": "13,29"
+  },
+  "build": {
+    "cargo": "cargo 1.100.1 (3acc79c0c 2026-11-05)",
+    "target": "host",
+    "rustflags": "",
+    "encoded_rustflags": "",
+    "release_profile": "debug = \"line-tables-only\"\nlto = \"thin\"",
+    "harness_sha256": {
+      "build.py": "872e71a380873c1639f4909e485b381ae0411053312d302d6ceeaf38e02d5392",
+      "main.rs": "6a5370a5539744c12fee4d84bd6e76b2ef7aef03fba1d8d0288d24dd2bfa08bd",
+      "prime.rs": "f0c84bebe9b9babbc96b2098d7b6ff9fd3213547f38e14eedc4d475b1faf6827",
+      "probe.rs": "d92738429ce48897963c94afb550dcbd29c05ee11314548ade4ad171e171561b",
+      "run.py": "3d4247fb1375628a1c207e4df84093b236d9ebc18b9c9616a273d72348155edd"
+    },
+    "variants": {
+      "main": {
+        "commit": "6bf24d1fb2da9621ddd9af4710727e5f2d2781ae",
+        "source_sha256": {
+          "crates/larp-hle/src/modules/dsp.rs": "ed525dc27826e3ed581510f47f64201a9fdece555444ac3174dcf8ea428fc0f3",
+          "crates/larp-hle/src/modules/dsp/convolution.rs": "4adbcbd5206a161785a9cd5d9fd1ee97249d9156585a786308cfc541c67bc02a",
+          "crates/larp-hle/src/modules/dsp/fft.rs": "6470ac6af8d72527e9fc95241b6a95896a2f21d11083d396c53c51e803b0c1ea",
+          "Cargo.toml": "539b76b8214a689b37e23fcf2313e880829f78e382dc25e7133164da142086b9"
+        },
+        "binary_sha256": {
+          "main": "48bd8f7aa4dc1f60568ca36d8d818b5fe8f80d0611600dcb9f8a4a85dd5721b3",
+          "main-tests": "fb186ddf54e0a1426dc9258dd2e812fc0c1e51ff933e00ac9681befa11bb6ea8"
+        }
+      },
+      "pr4649": {
+        "commit": "f21a0d60205695cc03ee99715e7e8bba13082cec",
+        "source_sha256": {
+          "crates/larp-hle/src/modules/dsp.rs": "ed525dc27826e3ed581510f47f64201a9fdece555444ac3174dcf8ea428fc0f3",
+          "crates/larp-hle/src/modules/dsp/convolution.rs": "df93bb0073340d6898172b2dbddd301bb4da76ebc4a4c83986f5d0b842033e74",
+          "crates/larp-hle/src/modules/dsp/fft.rs": "88273d62f17c701a4bd3f61b310c7ef32199612fe2347807b7341c0b4d9bf688",
+          "Cargo.toml": "b65c0ef857e7ae3c9d9367e55e234210d204a0efa4b8c80f7e57770efe12e313"
+        },
+        "binary_sha256": {
+          "pr4649": "1d50e1375213c05786810b747a14cd4fc3a47e6b39cd8abc16d3b791dd2d44af",
+          "pr4649-tests": "ce7fcd34e39ac18a3e67db78f7171a42ca04e13e89dca8b6d33ff1e35028bf57"
+        }
+      }
+    }
+  },
+  "bench_cpu_busy_percent": {
+    "cpu13": 0.12,
+    "cpu29": 100.0
+  }
+}

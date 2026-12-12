@@ -1,0 +1,3 @@
+df93bb0073340d6898172b2dbddd301bb4da76ebc4a4c83986f5d0b842033e74 crates/larp-hle/src/modules/dsp/convolution.rs
+88273d62f17c701a4bd3f61b310c7ef32199612fe2347807b7341c0b4d9bf688 crates/larp-hle/src/modules/dsp/fft.rs
+be327ce30d7158f7909202de820a6e6bf675d36b55ef0b3c616092ab1cb9e02e crates/larp-formats/src/xma.rs

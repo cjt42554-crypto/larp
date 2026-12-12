@@ -1,0 +1,60 @@
+test modules::dsp::convolution::density_probe::dense_accumulation_is_bit_exact ... dense parity: 103 ring layouts, 210944 bit-exact components
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 15 filtered out; finished in 0.03s
+test modules::dsp::convolution::density_probe::dense_accumulation_is_bit_exact ... dense parity: 103 ring layouts, 210944 bit-exact components
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 15 filtered out; finished in 0.03s
+Checking main
+main: test result: ok. 15 passed; 0 failed; 1 ignored; 0 measured; 0 filtered out; finished in 0.20s
+avx2_and_fma=true
+Checking pr4649
+pr4649: test result: ok. 15 passed; 0 failed; 1 ignored; 0 measured; 0 filtered out; finished in 0.19s
+avx2_and_fma=true
+ 896 partitions,  896 active: main 148.579 us, PR 137.175 us, 1.080x paired
+1023 partitions, 1023 active: main 171.766 us, PR 159.713 us, 1.077x paired
+1024 partitions, 1024 active: main 174.058 us, PR 159.520 us, 1.092x paired
+1025 partitions, 1025 active: main 174.429 us, PR 161.734 us, 1.067x paired
+1152 partitions, 1152 active: main 207.143 us, PR 194.647 us, 1.061x paired
+1024 partitions,  768 active: main 131.057 us, PR 132.226 us, 0.991x paired
+verified windows grouping
+test modules::dsp::convolution::density_probe::dense_accumulation_is_bit_exact ... dense parity: 103 ring layouts, 210944 bit-exact components
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 15 filtered out; finished in 0.03s
+test modules::dsp::convolution::density_probe::dense_accumulation_is_bit_exact ... dense parity: 103 ring layouts, 210944 bit-exact components
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 15 filtered out; finished in 0.03s
+Checking main
+main: test result: ok. 15 passed; 0 failed; 1 ignored; 0 measured; 0 filtered out; finished in 0.20s
+avx2_and_fma=true
+Checking pr4649
+pr4649: test result: ok. 15 passed; 0 failed; 1 ignored; 0 measured; 0 filtered out; finished in 0.19s
+avx2_and_fma=true
+ 896 partitions,  896 active: main 138.517 us, PR 139.715 us, 0.983x paired
+1023 partitions, 1023 active: main 166.441 us, PR 165.816 us, 1.001x paired
+1024 partitions, 1024 active: main 167.287 us, PR 167.995 us, 1.001x paired
+1025 partitions, 1025 active: main 165.351 us, PR 166.261 us, 1.001x paired
+1152 partitions, 1152 active: main 195.850 us, PR 197.477 us, 0.989x paired
+1024 partitions,  768 active: main 134.140 us, PR 134.656 us, 0.995x paired
+verified windows traversal
+test modules::dsp::convolution::density_probe::dense_accumulation_is_bit_exact ... dense parity: 103 ring layouts, 210944 bit-exact components
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 15 filtered out; finished in 0.03s
+test modules::dsp::convolution::density_probe::dense_accumulation_is_bit_exact ... dense parity: 103 ring layouts, 210944 bit-exact components
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 15 filtered out; finished in 0.03s
+Checking main
+main: test result: ok. 15 passed; 0 failed; 1 ignored; 0 measured; 0 filtered out; finished in 0.19s
+avx2_and_fma=true
+Checking pr4649
+pr4649: test result: ok. 15 passed; 0 failed; 1 ignored; 0 measured; 0 filtered out; finished in 0.20s
+avx2_and_fma=true
+1024 partitions, 1024 active: main 187.294 us, PR 175.723 us, 1.063x paired
+1024 partitions,  768 active: main 134.711 us, PR 134.190 us, 1.011x paired
+verified rotation grouping
+test modules::dsp::convolution::density_probe::dense_accumulation_is_bit_exact ... dense parity: 103 ring layouts, 210944 bit-exact components
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 15 filtered out; finished in 0.03s
+test modules::dsp::convolution::density_probe::dense_accumulation_is_bit_exact ... dense parity: 103 ring layouts, 210944 bit-exact components
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 15 filtered out; finished in 0.03s
+Checking main
+main: test result: ok. 15 passed; 0 failed; 1 ignored; 0 measured; 0 filtered out; finished in 0.20s
+avx2_and_fma=true
+Checking pr4649
+pr4649: test result: ok. 15 passed; 0 failed; 1 ignored; 0 measured; 0 filtered out; finished in 0.19s
+avx2_and_fma=true
+1024 partitions, 1024 active: main 171.339 us, PR 167.367 us, 1.001x paired
+1024 partitions,  768 active: main 131.457 us, PR 131.552 us, 1.004x paired
+verified rotation traversal

@@ -1,0 +1,7 @@
+arm	crate	passed	failed	ignored	filtered	binary_sha256
+original	larp-formats	88	0	6	0	a7572aab0374437026931d26f4140f4ef5c7750e5c7a68df9803181837259370
+original	larp-hle	590	0	9	0	d61b71b5e7d4a1e4af37084695dd5e54b0913c36db4378d8fb1b3aff3395905f
+head	larp-formats	63	0	4	0	75ab4a0977c0a01032a0eb93c761b83dcd334038b2bf33085aacae14adc1ba1b
+head	larp-hle	356	1	8	0	ffa1d20229338f466dbcf7640cdac5bacf79b9dd1e2fda10383e021e72af9ea1
+rebased	larp-formats	91	0	6	0	fb49311485888fad45f42e4a355aa627073bc1a9dafe80ac61a194981abb1088
+rebased	larp-hle	591	0	9	0	fefa4411186a0213a730e1b9213e89e6c89eea80a89c220eaefc470ec8f16d11

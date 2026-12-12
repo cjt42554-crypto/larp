@@ -1,0 +1,32 @@
+
+running 1 test
+test xma::pcm_nine_review::report_stereo_pairs ...
+PCM	7	0	7	641	-641	641	-641	641,-641	0
+PCM	8	8	0	641	-641	641	-641	641,-641	0
+PCM	9	8	1	641	-641	641	-641	641,-641	0
+PCM	10	8	2	641	-641	641	-641	641,-641	0
+PCM	15	8	7	641	-641	641	-641	641,-641	0
+PCM	16	16	0	641	-641	641	-641	641,-641	0
+PCM	17	16	1	641	-641	641	-641	641,-641	0
+ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 30 filtered out; finished in 0.00s
+
+
+running 1 test
+test xma::tests::stereo_pcm_rounds_ties_across_the_vector_tail ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 30 filtered out; finished in 0.00s
+
+
+running 1 test
+test xma::tests::avx2_overlap_and_pcm_match_scalar_peak_and_rms ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 30 filtered out; finished in 0.00s
+
+xma_parity: window_overlap=0.0 (bit-exact) | mono_pcm peak=0 LSB rms=0.000000 LSB | stereo_pcm peak=0 LSB rms=0.000000 LSB
+
+running 1 test
+test xma::tests::decoded_stereo_pcm_matches_scalar_on_the_complete_frame ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 30 filtered out; finished in 0.00s

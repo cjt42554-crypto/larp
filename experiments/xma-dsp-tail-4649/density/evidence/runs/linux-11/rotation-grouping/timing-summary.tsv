@@ -1,0 +1,3 @@
+partitions	stride	active	rounds	main_median_us	pr_median_us	paired_median_speedup	min_pair_speedup	max_pair_speedup	paired_time_reduction_pct
+1024	1	1024	10	166.25346	157.04516	1.05067	1.00440	1.10973	4.82
+1024	4	768	10	127.53859	128.66473	0.99137	0.95375	1.04197	-0.87

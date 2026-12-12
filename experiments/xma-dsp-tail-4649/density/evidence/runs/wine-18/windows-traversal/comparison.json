@@ -1,0 +1,66 @@
+{
+  "aliases": {
+    "main": "single-split",
+    "pr4649": "single-wrapped"
+  },
+  "source_projects": [
+    {
+      "base": "f21a0d60205695cc03ee99715e7e8bba13082cec",
+      "profile_source": "6bf24d1fb2da9621ddd9af4710727e5f2d2781ae",
+      "arm": "single-split",
+      "patch_sha256": "f7db7aa124bbc60065e14f2582c6302aed094124d5d1a137f3184e503d759d84",
+      "source_sha256": {
+        "dsp.rs": "ed525dc27826e3ed581510f47f64201a9fdece555444ac3174dcf8ea428fc0f3",
+        "dsp/convolution.rs": "ae3780afb0906fb2c61565de9ced3d2ef94d15943f10176e596a87d252eb3079",
+        "dsp/fft.rs": "88273d62f17c701a4bd3f61b310c7ef32199612fe2347807b7341c0b4d9bf688"
+      },
+      "harness_sha256": {
+        "main.rs": "6a5370a5539744c12fee4d84bd6e76b2ef7aef03fba1d8d0288d24dd2bfa08bd",
+        "prime.rs": "f0c84bebe9b9babbc96b2098d7b6ff9fd3213547f38e14eedc4d475b1faf6827",
+        "probe.rs": "d92738429ce48897963c94afb550dcbd29c05ee11314548ade4ad171e171561b",
+        "run.py": "3d4247fb1375628a1c207e4df84093b236d9ebc18b9c9616a273d72348155edd"
+      },
+      "parity_test_sha256": "4f0408928fa58ff47ef0e802cb2ed334d20783ee5839bfafeb0fa5378f3213ac"
+    },
+    {
+      "base": "f21a0d60205695cc03ee99715e7e8bba13082cec",
+      "profile_source": "6bf24d1fb2da9621ddd9af4710727e5f2d2781ae",
+      "arm": "single-wrapped",
+      "patch_sha256": "c1eb7b3fbd52c150a1b6d9a30f7f1a010d41a5dffae61df6951cfde4d3fefbdf",
+      "source_sha256": {
+        "dsp.rs": "ed525dc27826e3ed581510f47f64201a9fdece555444ac3174dcf8ea428fc0f3",
+        "dsp/convolution.rs": "1b7ad2ed5ef1e28553b154eb85accdcda02ffa8a3fd80fe6155523fa590ca189",
+        "dsp/fft.rs": "88273d62f17c701a4bd3f61b310c7ef32199612fe2347807b7341c0b4d9bf688"
+      },
+      "harness_sha256": {
+        "main.rs": "6a5370a5539744c12fee4d84bd6e76b2ef7aef03fba1d8d0288d24dd2bfa08bd",
+        "prime.rs": "f0c84bebe9b9babbc96b2098d7b6ff9fd3213547f38e14eedc4d475b1faf6827",
+        "probe.rs": "d92738429ce48897963c94afb550dcbd29c05ee11314548ade4ad171e171561b",
+        "run.py": "3d4247fb1375628a1c207e4df84093b236d9ebc18b9c9616a273d72348155edd"
+      },
+      "parity_test_sha256": "4f0408928fa58ff47ef0e802cb2ed334d20783ee5839bfafeb0fa5378f3213ac"
+    }
+  ],
+  "binary_sha256": {
+    "main": "73c368c5344359a491e87fa84ace0c216efb4d161ff89584fdaa89b942f3d108",
+    "pr4649": "476db910a3cee6866853f8c4b99851dee796add25497177a01fefa9145b9e005",
+    "main-tests": "fd7a3bea831153aa8a65aeb5a9caeda5607d6f8badbc54a3caaf1cc3676f77a1",
+    "pr4649-tests": "b6b5becf72a4bb5fc728143fa277e39df44d57eaa12cfc1f88a972cba99ea68d"
+  },
+  "collector_sha256": "3d4247fb1375628a1c207e4df84093b236d9ebc18b9c9616a273d72348155edd",
+  "host": {
+    "os": "Linux",
+    "kernel": "7.0.0-48-generic",
+    "arch": "x86_64",
+    "cpu": "AMD Ryzen 9 9955HX 16-Core Processor",
+    "affinity": [
+      18
+    ],
+    "thread_siblings": "2,18"
+  },
+  "bench_cpu_busy_percent": {
+    "cpu2": 0.29,
+    "cpu18": 91.19
+  },
+  "rounds": 10
+}

@@ -1,0 +1,13 @@
+source	partitions	sparse	peak	relative_peak	rms	relative_rms	snr_db
+head	12	false	8.568e-8	1.209e-6	1.222e-8	6.269e-7	124.1
+head	64	false	9.686e-8	1.448e-6	1.122e-8	6.863e-7	123.3
+head	257	false	8.568e-8	1.388e-6	1.624e-8	8.941e-7	121.0
+head	257	true	7.078e-8	1.285e-6	1.214e-8	7.961e-7	122.0
+head	1024	false	1.201e-7	1.659e-6	2.113e-8	1.192e-6	118.5
+head	6000	false	2.421e-7	3.572e-6	5.919e-8	3.513e-6	109.1
+rebased	12	false	8.568e-8	1.209e-6	1.222e-8	6.269e-7	124.1
+rebased	64	false	9.686e-8	1.448e-6	1.122e-8	6.863e-7	123.3
+rebased	257	false	8.568e-8	1.388e-6	1.624e-8	8.941e-7	121.0
+rebased	257	true	7.078e-8	1.285e-6	1.214e-8	7.961e-7	122.0
+rebased	1024	false	1.201e-7	1.659e-6	2.113e-8	1.192e-6	118.5
+rebased	6000	false	2.421e-7	3.572e-6	5.919e-8	3.513e-6	109.1

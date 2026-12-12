@@ -1,0 +1,63 @@
+--- a/crates/larp-hle/src/modules/dsp/convolution.rs
++++ b/crates/larp-hle/src/modules/dsp/convolution.rs
+@@ -292,52 +292,14 @@
+             return;
+         }
+
+-        // Dense path: split ring into two branchless descending segments:
+-        // Segment 1: k in 0..=head, ring_idx = head - k
+-        // Segment 2: k in head+1..n, ring_idx = n + head - k
+-        let seg1_len = head + 1;
+-        let mut k = if seg1_len >= 2 {
+-            convolve_init_2_avx2_fma(
+-                dst,
+-                ring.get_unchecked(head),
+-                ir.get_unchecked(0),
+-                ring.get_unchecked(head - 1),
+-                ir.get_unchecked(1),
+-            );
+-            let mut k = 2usize;
+-            while k + 1 < seg1_len {
+-                convolve_acc_2_avx2_fma(
+-                    dst,
+-                    ring.get_unchecked(head - k),
+-                    ir.get_unchecked(k),
+-                    ring.get_unchecked(head - k - 1),
+-                    ir.get_unchecked(k + 1),
+-                );
+-                k += 2;
+-            }
+-            if k < seg1_len {
+-                convolve_acc_1_avx2_fma(dst, ring.get_unchecked(head - k), ir.get_unchecked(k));
+-                k += 1;
+-            }
+-            k
+-        } else {
+-            convolve_init_1_avx2_fma(dst, ring.get_unchecked(0), ir.get_unchecked(0));
+-            1
+-        };
+-        let mut r_idx = n;
+-        while k + 1 < n {
+-            convolve_acc_2_avx2_fma(
+-                dst,
+-                ring.get_unchecked(r_idx - 1),
+-                ir.get_unchecked(k),
+-                ring.get_unchecked(r_idx - 2),
+-                ir.get_unchecked(k + 1),
+-            );
+-            k += 2;
+-            r_idx -= 2;
+-        }
+-        if k < n {
+-            convolve_acc_1_avx2_fma(dst, ring.get_unchecked(r_idx - 1), ir.get_unchecked(k));
++        // Dense path: traverse each descending segment with one partition per pass.
++        convolve_init_1_avx2_fma(dst, ring.get_unchecked(head), ir.get_unchecked(0));
++        for k in 1..=head {
++            convolve_acc_1_avx2_fma(dst, ring.get_unchecked(head - k), ir.get_unchecked(k));
++        }
++        let wrapped_head = n + head;
++        for k in head + 1..n {
++            convolve_acc_1_avx2_fma(dst, ring.get_unchecked(wrapped_head - k), ir.get_unchecked(k));
+         }
+     }
+ }
