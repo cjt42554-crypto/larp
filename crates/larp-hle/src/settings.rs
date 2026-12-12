@@ -919,6 +919,8 @@ pub fn load(path: PathBuf) {
 /// Alt+Enter switched the window, on the window's thread (`larp_gpu::on_alt_enter`).
 fn alt_enter_switched(borderless: bool) {
     if let Some(s) = state().as_mut() {
+        // Alt may already be up by the time the input poll sees Enter.
+        s.menu.fullscreen_enter = true;
         extra::alt_enter_switched(s, borderless);
     }
 }

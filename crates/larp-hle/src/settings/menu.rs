@@ -11,7 +11,7 @@ use std::time::{Duration, Instant};
 use larp_game::settings::{Page, Target, When};
 use larp_gpu::overlay::{self, Band, Panel, Row, Span, Tone};
 
-use crate::modules::gameinput::mouse;
+use crate::modules::gameinput::{self, mouse};
 
 use super::{Pick, QUEUED, State, file, save, share, state};
 
@@ -174,6 +174,8 @@ pub(super) struct Menu {
     dialog_release: Option<(Instant, Instant)>,
     /// What was held at the last poll.
     held: u32,
+    /// The window switch owns this press of Enter until the key comes up.
+    pub(super) fullscreen_enter: bool,
     /// Digital gamepad button bitmask from the current poll (for targeted close swallow).
     last_pad_buttons: u32,
     /// Raw keyboard virtual keys from the current poll (for targeted close swallow).
@@ -384,6 +386,7 @@ pub fn input_with_state(held: u32, pad_buttons: u32, raw_vks: &[u8]) -> bool {
         return false;
     };
     let now = Instant::now();
+    let held = gameinput::menu_actions(held, pad_buttons, raw_vks, &mut s.menu.fullscreen_enter);
     s.menu.last_pad_buttons = pad_buttons;
     s.menu.last_vks.clear();
     s.menu.last_vks.extend_from_slice(raw_vks);
@@ -1594,6 +1597,28 @@ mod dialog_cap_tests {
         let s = super::super::state().take().expect("the installed state");
         super::super::set_menu_open(false);
         s
+    }
+
+    #[test]
+    fn alt_enter_cannot_confirm_a_menu_choice_even_if_alt_lifts_first() {
+        let _held = super::super::test_globals();
+        let poll = |actions, buttons, keys: &[u8]| {
+            input_with_state(actions, buttons, keys);
+            super::super::state().as_ref().expect("the installed menu").menu.held
+        };
+        for alt in [0xA4, 0xA5, 0x12] {
+            install(Menu::default());
+            assert_eq!(poll(CONFIRM, 0, &[0x0D]), CONFIRM, "plain Enter");
+            assert_eq!(poll(CONFIRM, 0, &[0xA0, 0x0D]), CONFIRM, "Shift+Enter");
+            assert_eq!(poll(0, 0, &[alt]), 0);
+            let chord = &[alt, 0x0D];
+            assert_eq!(poll(CONFIRM | DOWN, 0, &[alt, 0x0D, 0x28]), DOWN, "Alt key {alt:#x}");
+            assert_eq!(poll(CONFIRM, 0, chord), 0, "repeated Alt+Enter");
+            assert_eq!(poll(CONFIRM, 0, &[0x0D]), 0, "Alt released first");
+            assert_eq!(poll(CONFIRM, 0x4, chord), CONFIRM, "simultaneous pad A");
+            assert_eq!(poll(CONFIRM, 0, chord), 0, "pad A released");
+            take_state();
+        }
     }
 
     /// The wait after the dialog ends at its cap while a key is still down:

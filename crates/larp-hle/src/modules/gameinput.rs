@@ -644,6 +644,23 @@ fn menu_poll_state(pads: &[Option<PadState>; PADS], keys: &[KeyState]) -> (u32, 
     (held, pad_buttons, raw_vks)
 }
 
+/// The window consumes Alt+Enter independently of the input poll. Keep
+/// this Enter out of the menu until release, leaving a pad's A available.
+pub(crate) fn menu_actions(held: u32, buttons: u32, vks: &[u8], fullscreen_enter: &mut bool) -> u32 {
+    const ENTER: u8 = 0x0D;
+    if vks.contains(&ENTER) {
+        // The poll can see the chord before the window finishes switching.
+        *fullscreen_enter |= vks.iter().any(|&vk| matches!(vk, 0x12 | 0xA4 | 0xA5));
+    } else if *fullscreen_enter && host::key_released(ENTER) {
+        *fullscreen_enter = false;
+    }
+    if *fullscreen_enter && buttons & A == 0 {
+        held & !crate::settings::CONFIRM
+    } else {
+        held
+    }
+}
+
 /// The settings menu's share of a poll (`crate::settings`): the actions
 /// held on the host's pads and keyboard. While the menu takes the input
 /// the title gets pads at rest and no keys.
@@ -2105,6 +2122,18 @@ mod host {
             ..Default::default()
         })
         .collect()
+    }
+
+    /// Missing keys while another process has focus do not prove a release.
+    pub(super) fn key_released(vk: u8) -> bool {
+        if !focused() {
+            return false;
+        }
+        // SAFETY: this only queries the state of the given virtual key.
+        let up = unsafe {
+            windows_sys::Win32::UI::Input::KeyboardAndMouse::GetAsyncKeyState(i32::from(vk)) >= 0
+        };
+        up && focused()
     }
 
     /// The foreground window is one of ours (the title's or our fallback).
