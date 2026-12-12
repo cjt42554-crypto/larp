@@ -1,0 +1,14 @@
+Linux host Linux 7.0.0-48-generic
+CPU AMD Ryzen 9 9955HX 16-Core Processor
+Affinity logical CPU 29; SMT siblings 13,29 are not reserved
+Linux CLK_TCK 100
+Wine 11.0 Staging, GE-Proton11-16
+Rust 1.100.1 (20ddd0171 2026-11-25), x86_64-pc-windows-gnu
+Cargo optimized test profile, opt-level 2, no LTO, debug info disabled
+Xvfb 1024x768x24, private prefix per role, LARP_CONTROLS=pad
+A 729e24ee4269c150f6ce47afa50681c5b5a286a6
+B c4376d31e5f6ace66fb9428edb3ef5560babb16f
+Draft 6b9cf2b7816a04e7fa8c9e7df006426efec61a0b
+Identical fixture SHA256 87ccf77e286f7214f1b8416d5c3858a6eb8d26d6b7ced5af35e1c3d4bec9bb08
+A test binary SHA256 c9934c7e63b9704f00c995a9a0d5cfa279b5bd0e84c7890e7432b33d2c9ec0c4
+B test binary SHA256 407a39fa90a8b64ec190d3fef38558382e95f0f9b681f658241c42e3b2c65eca

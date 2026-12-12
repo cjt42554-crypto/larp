@@ -1,0 +1,4 @@
+7	6	crates/larp-hle/src/modules/gameinput.rs
+483	0	crates/larp-hle/src/modules/gameinput/keyboard_state.rs
+6	0	crates/larp-hle/src/modules/gameinput/mouse.rs
+1	0	crates/larp-hle/src/modules/lifecycle.rs
