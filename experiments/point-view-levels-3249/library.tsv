@@ -1,0 +1,5 @@
+host	source	shader_tests_passed	failed	ignored	failed_names	reference	also_failed_reference
+nvidia	direct	135	0	5	-	parent	0
+nvidia	first	287	1	6	emit::buffer_tests::gpu::a6_norm_quotient_nvidia_fma_and_w10_shift_exact	main	1
+radeon	direct	134	1	5	emit::buffer_tests::gpu::host_float_tests::med3_bit2_matches_baseline_for_all_permutations_and_edge_cases	parent	1
+radeon	first	284	4	6	emit::buffer_tests::gpu::a6_norm_quotient_nvidia_fma_and_w10_shift_exact,emit::buffer_tests::gpu::a7_mbcnt_all_ones_fast_path_eliminates_countbits,emit::buffer_tests::gpu::legacy_mul_of_zero_is_plus_zero_whatever_the_signs,emit::buffer_tests::gpu::point_samples_on_a_texel_edge_read_the_texel_after_it	main	4
