@@ -3583,8 +3583,8 @@ pub(super) mod gpu {
 
     /// `v_mul_legacy_f32` gives +0 whenever a factor is ±0, whatever the sign of the
     /// other, with every `LARP_HOST_FLOAT` bit: a plain product would give -0 for a
-    /// negative factor times +0, or a positive one times -0, which a later reciprocal,
-    /// `sign` or `< 0` tells apart.
+    /// negative factor times +0, or a positive one times -0. Raw integer readback
+    /// distinguishes the two zeros.
     #[test]
     fn legacy_mul_of_zero_is_plus_zero_whatever_the_signs() {
         let (p0, n0) = (0.0f32.to_bits(), (-0.0f32).to_bits());
@@ -3597,6 +3597,10 @@ pub(super) mod gpu {
         ];
         let finite_both_cases = [[neg3, 0, 0, 0], [3, 0, 0, 0], [0, neg3, 0, 0], [neg3, 2, 0, 0]];
         let finite_both_want = [p0, p0, p0, (-6.0f32).to_bits()];
+        // The other integer conversion has the same zero rule over its unsigned range.
+        let signed_unsigned = [finite_both[0], vop1(0x006, 4, 256 + 2), finite_both[2]];
+        let signed_unsigned_cases = [[neg3, 0, 0, 0], [0, u32::MAX, 0, 0], [neg3, 2, 0, 0]];
+        let signed_unsigned_want = [p0, p0, (-6.0f32).to_bits()];
         // One factor finite (`v_cvt_f32_i32 v1`), the other the raw bits of `v2`.
         let finite_one = [
             vop1(0x005, 3, 256 + 1),
@@ -3616,6 +3620,12 @@ pub(super) mod gpu {
         let constant_want = [p0, p0, (-6.0f32).to_bits()];
         for bits in [0, 2, 7] {
             for (what, body, cases, want) in [
+                (
+                    "signed * unsigned",
+                    &signed_unsigned[..],
+                    &signed_unsigned_cases[..],
+                    &signed_unsigned_want[..],
+                ),
                 ("finite * finite", &finite_both[..], &finite_both_cases[..], &finite_both_want[..]),
                 ("finite * any", &finite_one[..], &finite_one_cases[..], &finite_one_want[..]),
                 ("-2.0 * any", &constant[..], &constant_cases[..], &constant_want[..]),

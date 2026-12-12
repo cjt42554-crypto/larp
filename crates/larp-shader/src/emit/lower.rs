@@ -8620,8 +8620,18 @@ impl<'a> Lower<'a> {
             }
         }
         let zero = self.s.m.f32(0);
-        let az = self.s.m.cmp(c, pred::OEQ, a, zero);
-        let bz = self.s.m.cmp(c, pred::OEQ, b, zero);
+        // Converting a 32-bit integer to f32 gives zero exactly when the source is zero.
+        // The integer compares avoid the floating zero guard pattern that some
+        // backends fold into a signed-zero multiply.
+        let (lhs, rhs, cmp_zero, eq) = match (
+            self.s.m.int32_to_f32_source(a),
+            self.s.m.int32_to_f32_source(b),
+        ) {
+            (Some(lhs), Some(rhs)) => (lhs, rhs, self.s.m.i32(0), pred::EQ),
+            _ => (a, b, zero, pred::OEQ),
+        };
+        let az = self.s.m.cmp(c, eq, lhs, cmp_zero);
+        let bz = self.s.m.cmp(c, eq, rhs, cmp_zero);
         let z = self.s.m.bin(c, Bin::Or, az, bz);
         self.s.m.select(c, z, zero, m)
     }
