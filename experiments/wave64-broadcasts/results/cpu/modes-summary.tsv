@@ -1,0 +1,16 @@
+base	change	group	programs	base_ms	change_ms	paired_pct	min_pct	max_pct
+correct	fused	all	1696	184.5034	163.5688	-11.1678	-11.3716	-11.0692
+correct	fused	entered	476	86.9981	66.1064	-23.8625	-24.0293	-23.1513
+correct	fused	skipped	1220	97.5054	97.4624	0.0056	-0.1990	0.1830
+correct	fused	one_publication	220	54.9114	40.3736	-26.3147	-26.5365	-25.6310
+correct	fused	first_only	256	32.0866	25.7328	-19.6913	-20.1489	-18.8008
+correct	first	all	1696	184.5034	173.5635	-5.7682	-5.9348	-5.5689
+correct	first	entered	476	86.9981	76.1148	-12.3414	-12.6085	-11.7596
+correct	first	skipped	1220	97.5054	97.4487	0.0424	-0.1071	0.1449
+correct	first	one_publication	220	54.9114	50.5966	-7.6699	-8.0155	-7.2915
+correct	first	first_only	256	32.0866	25.5182	-20.1869	-20.6025	-19.5985
+first	fused	all	1696	173.5635	163.5688	-5.7748	-5.8530	-5.6192
+first	fused	entered	476	76.1148	66.1064	-13.0851	-13.4333	-12.9098
+first	fused	skipped	1220	97.4487	97.4624	0.0141	-0.2551	0.1259
+first	fused	one_publication	220	50.5966	40.3736	-20.1887	-20.5805	-19.7820
+first	fused	first_only	256	25.5182	25.7328	0.7329	0.4311	0.9922

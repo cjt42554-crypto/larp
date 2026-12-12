@@ -1,0 +1,9 @@
+device	arm	passed	failed	ignored	filtered	test
+nvidia	guard-red	0	1	0	325	emit::widen_tests::guarded_float_sources_and_accumulators_keep_the_first_active_lane
+nvidia	guard-fix	1	0	0	325	emit::widen_tests::guarded_float_sources_and_accumulators_keep_the_first_active_lane
+nvidia	combined	1	0	0	340	emit::widen_tests::guarded_float_sources_and_accumulators_keep_the_first_active_lane
+nvidia	combined	1	0	0	340	emit::partial_wave_tests::a_select_in_the_second_half_of_a_wave64_reads_the_high_mask_word
+radeon	guard-red	0	1	0	325	emit::widen_tests::guarded_float_sources_and_accumulators_keep_the_first_active_lane
+radeon	guard-fix	1	0	0	325	emit::widen_tests::guarded_float_sources_and_accumulators_keep_the_first_active_lane
+radeon	combined	1	0	0	340	emit::widen_tests::guarded_float_sources_and_accumulators_keep_the_first_active_lane
+radeon	combined	1	0	0	340	emit::partial_wave_tests::a_select_in_the_second_half_of_a_wave64_reads_the_high_mask_word

@@ -1,0 +1,7 @@
+before	after	test	before_with_test	after_with_test
+main	kept	emit::partial_wave_tests::a_partial_write_can_retain_a_lane_dependent_half	failed	passed
+main	kept	emit::partial_wave_tests::an_indexed_write_can_leave_the_lane_number_in_place	failed	passed
+main	kept	emit::partial_wave_tests::old_values_obey_the_write_mask_and_accumulator_semantics	failed	passed
+withkept	correct	emit::partial_wave_tests::a_ballot_word_can_set_the_byte_offset	failed	passed
+withkept	correct	emit::partial_wave_tests::a_ballot_word_used_as_a_number_needs_the_guest_wave	failed	passed
+withkept	correct	emit::partial_wave_tests::arithmetic_can_be_the_only_reader_of_a_numeric_lane_bit	failed	passed

@@ -1,0 +1,385 @@
+diff --git a/crates/larp-shader/src/emit/alike.rs b/crates/larp-shader/src/emit/alike.rs
+index 342015cf8f91993db6cb4361b7cdcab357e107df..7e4c50ddc230cbaba5d451182d8926c15cb3447f 100644
+--- a/crates/larp-shader/src/emit/alike.rs
++++ b/crates/larp-shader/src/emit/alike.rs
+@@ -197,7 +197,7 @@ impl Alike {
+                 work.extend(from.into_iter().filter(|&x| !self.holds(x, d)));
+                 continue;
+             }
+-            if alike_nowhere(inst) {
++            if alike_nowhere(inst, st) {
+                 continue;
+             }
+             match (&inst.fields, inst.name()) {
+@@ -559,14 +559,14 @@ fn rule(
+                 "v_readlane_b32" => return (a.all[b], false),
+                 _ => {}
+             }
+-            if alike_nowhere(inst) {
++            if alike_nowhere(inst, st) {
+                 return (false, false);
+             }
+             let ops = operands();
+             (ops && guard(), ops)
+         }
+         // a load at an address alike in every lane reads one value
+-        Fields::Buffer { .. } | Fields::Image { .. } if !alike_nowhere(inst) => {
++        Fields::Buffer { .. } | Fields::Image { .. } if !alike_nowhere(inst, st) => {
+             (operands() && guard(), false)
+         }
+         _ => (false, false),
+@@ -575,10 +575,10 @@ fn rule(
+
+ /// Whether [`rule`] takes what `inst` writes as alike nowhere, whatever else is alike and
+ /// wherever the wave stands: the DPP and SDWA forms, `v_mbcnt`, `v_cmpx`, the lane operations
+-/// but the first-lane and lane reads, a VALU that names EXEC as a source (a lane mask read lane
+-/// by lane), and the memory instructions but buffer and image loads (LDS loads, stores and
+-/// atomics). [`Alike::makers`] neither marks nor follows such a value.
+-fn alike_nowhere(inst: &Inst) -> bool {
++/// but the first-lane and lane reads, a select on a numeric mask, a VALU that names EXEC as a
++/// source (a lane mask read lane by lane), and the memory instructions but buffer and image
++/// loads (LDS loads, stores and atomics). [`Alike::makers`] neither marks nor follows such a value.
++fn alike_nowhere(inst: &Inst, st: &Structured) -> bool {
+     let name = inst.name();
+     match &inst.fields {
+         Fields::Sop { .. } | Fields::Smem { .. } => false,
+@@ -592,6 +592,7 @@ fn alike_nowhere(inst: &Inst) -> bool {
+                     || name.starts_with("v_mbcnt")
+                     || name.starts_with("v_cmpx")
+                     || name.contains("lane")
++                    || super::lower::numeric_select(inst, st)
+                     || reads_exec)
+         }
+         Fields::Buffer { .. } => !name.starts_with("buffer_load_"),
+diff --git a/crates/larp-shader/src/emit/lower.rs b/crates/larp-shader/src/emit/lower.rs
+index aef570bd8189d6a3e17d67a267e55d16d5f914f1..60bdf9eb2ab49547a10e68ff08851d8d9497077b 100644
+--- a/crates/larp-shader/src/emit/lower.rs
++++ b/crates/larp-shader/src/emit/lower.rs
+@@ -4594,7 +4594,8 @@ pub(super) fn lane_uniform(p: &Program, st: &Structured, all: &[bool]) -> HashSe
+                         && !name.starts_with("v_mbcnt")
+                         && !name.starts_with("v_cmpx")
+                         && !name.starts_with("v_div_fmas")
+-                        && !name.contains("lane") =>
++                        && !name.contains("lane")
++                        && !numeric_select(inst, st) =>
+                 {
+                     let reads_dst = matches!(
+                         name,
+@@ -5551,18 +5552,37 @@ fn holds_only_with(st: &Structured, b: Bool, a: Atom, memo: &mut HashMap<(Bool,
+     r
+ }
+
+-/// Masks held as numbers or constant lane sets in guards or lane branches: the lane tests its
+-/// own bit by its console lane.
+-fn lane_constant_masks(st: &Structured) -> bool {
++/// The mask a select reads, including an SGPR holding ordinary numeric data.
++fn select_mask(inst: &Inst) -> Option<Value> {
++    let Fields::Valu(v) = &inst.fields else { return None };
++    let &Operand::Scalar { code, .. } = v.src.get(2)? else { return None };
++    if code == NULL || inst.name() != "v_cndmask_b32" {
++        return None;
++    }
++    inst.read(Reg::S(code))
++}
++
++/// The number may be the same in every lane, yet each lane tests a different bit.
++pub(super) fn numeric_select(inst: &Inst, st: &Structured) -> bool {
++    select_mask(inst).is_some_and(|m| !st.masks.contains_key(&m))
++}
++
++/// Guards, branches and selects test their own bit of numeric masks by console lane.
++fn lane_constant_masks(p: &Program, st: &Structured) -> bool {
+     let whens = st.exits.iter().filter_map(|e| match *e {
+         LaneExit::Branch { when, .. } => Some(when),
+         _ => None,
+     });
+     let mut work: Vec<Bool> = st.guards.iter().flatten().flatten().copied().chain(whens).collect();
+-    // Through lane-mask joins too: an edge that brings a number or a constant lane set needs
+-    // the lane's own bit of it.
+-    // shortcut: masks only selects read (`v_cndmask_b32`, carries in) are not followed; such
+-    // a program still stops with "a constant lane mask" or "an opaque lane mask".
++    // A select may be the only use of the mask. A numeric SGPR is read directly
++    // by the select. A tracked condition may itself depend on a numeric mask.
++    for value in p.blocks.iter().flat_map(|b| &b.insts).filter_map(select_mask) {
++        match st.masks.get(&value) {
++            Some(&condition) => work.push(condition),
++            None => return true,
++        }
++    }
++    // Through lane-mask joins too: an edge may bring a number or a constant lane set.
+     let (mut seen, mut joins) = (HashSet::new(), HashSet::new());
+     while let Some(g) = work.pop() {
+         if !seen.insert(g) {
+@@ -6304,6 +6324,7 @@ impl<'a> Lower<'a> {
+             s.coherent_views = true;
+         }
+         let mut console_lanes = false;
++        let mut linear_uniform = None;
+         // LDS accesses get a group barrier each (a console wave split in two host waves)
+         let mut split_lds = false;
+         // with `split_lds`, LDS accesses in lane branches: the blocks every lane runs, and
+@@ -6330,9 +6351,36 @@ impl<'a> Lower<'a> {
+             }
+             // each host wave on its own, with no barrier but the console's ([`super::by_hash::OWN_BARRIERS`])
+             let own_barriers = own_barriers.is_some() && LOCAL_WAVES.get();
++            // The first lane can differ between host and console waves even when
++            // nothing else reads a lane. Only introduce an exchange where every
++            // thread reaches every read together. Check this once, on first use.
++            let straight = std::cell::LazyCell::new(|| {
++                let [block] = p.blocks.as_slice() else { return false };
++                let width = if p.wave64 { 64 } else { 32 };
++                block.exit == Exit::End
++                    && block.preds.is_empty()
++                    && cs.threads.iter().product::<u32>().is_multiple_of(width)
++                    && cs.lds_bytes() == 0
++                    && !LOCAL_WAVES.get()
++                    && !in_lane_pairs()
++                    && x.res.waterfall.reads.is_empty()
++                    && x.st.guards[0].iter().all(Option::is_none)
++                    && !block.insts.iter().any(|i| i.name() == "s_barrier")
++            });
++            let mut varying_first = |inst: &Inst| {
++                if !*straight {
++                    return false;
++                }
++                let Fields::Valu(v) = &inst.fields else { return false };
++                let Some(&Operand::Vector { reg, .. }) = v.src.first() else { return false };
++                let Some(value) = inst.read(Reg::V(reg)) else { return false };
++                let same = linear_uniform.get_or_insert_with(|| lane_uniform(p, x.st, &[true]));
++                !same.contains(&value)
++            };
+             // Code reading other lanes needs the console's wave size and
+             // lane order; so do lane masks read as numbers, and LDS shared
+             // within one wave, where the console compiler leaves out barriers.
++            let masks = std::cell::LazyCell::new(|| lane_constant_masks(p, x.st));
+             console_lanes = insts().any(|i| {
+                 let n = i.name();
+                 implicit_derivatives(n)
+@@ -6340,9 +6388,10 @@ impl<'a> Lower<'a> {
+                     || n.contains("permute")
+                     || n.starts_with("v_mbcnt")
+                     || matches!(n, "v_readlane_b32" | "v_writelane_b32")
++                    || (n == "v_readfirstlane_b32" && varying_first(i))
+                     || matches!(&i.fields, Fields::Valu(v) if v.dpp.is_some())
+                     || reads_mask_as_data(x.st, i)
+-            }) || lane_constant_masks(x.st)
++            }) || *masks
+                 // (a branch the wave takes together asks the wave)
+                 || !x.st.wide.is_empty();
+             let mut wave = if x.native.wave64 { 64 } else { 32 };
+@@ -6362,9 +6411,10 @@ impl<'a> Lower<'a> {
+                     let n = i.name();
+                     n.starts_with("v_mbcnt")
+                         || matches!(n, "v_readlane_b32" | "v_writelane_b32")
++                        || (n == "v_readfirstlane_b32" && varying_first(i))
+                         || n.starts_with("ds_permute")
+                         || reads_mask_as_data(x.st, i)
+-                }) || lane_constant_masks(x.st)
++                }) || *masks
+                     || !x.st.wide.is_empty();
+                 if !crosses && (s.lds_dwords == 0 || group <= 32) {
+                     wave = 32;
+@@ -6653,7 +6703,9 @@ impl<'a> Lower<'a> {
+             local_ok: false,
+             local_any: LOCAL_ANY.get(),
+             uniform: match &exchange {
+-                Some((_, false, all)) if !LOCAL_WAVES.get() => lane_uniform(p, x.st, all),
++                Some((_, false, all)) if !LOCAL_WAVES.get() => {
++                    linear_uniform.unwrap_or_else(|| lane_uniform(p, x.st, all))
++                }
+                 _ => HashSet::new(),
+             },
+             joined_alike_memo: std::cell::RefCell::new(HashMap::new()),
+diff --git a/crates/larp-shader/src/emit/partial_wave_tests.rs b/crates/larp-shader/src/emit/partial_wave_tests.rs
+index 51a1755e48340d4b655e3834a5cd0f7a04feda3c..d0e648c8fc3e1e1acca7836a6b222872928d3803 100644
+--- a/crates/larp-shader/src/emit/partial_wave_tests.rs
++++ b/crates/larp-shader/src/emit/partial_wave_tests.rs
+@@ -116,10 +116,14 @@ const TITLE_HALF_SUM: [u32; 20] = [
+ /// title reads it, moved to `v1`). Through [`super::emit`] (its retries included), as on a host of
+ /// 64-lane waves.
+ fn translated(body: &[u32]) -> Result<HostShader, ShaderError> {
++    translated_for(body, false, buffer_store_dword(1, 8))
++}
++
++fn translated_for(body: &[u32], host_wave32: bool, store: [u32; 2]) -> Result<HostShader, ShaderError> {
+     let mut words = vec![s_mov_b32(5, 0x80)];
+     words.extend_from_slice(&s_load_dwordx4(8, 4));
+     words.extend_from_slice(body);
+-    words.extend_from_slice(&buffer_store_dword(1, 8));
++    words.extend_from_slice(&store);
+     words.push(S_ENDPGM);
+     let native = NativeProgram {
+         stage: HwStage::Cs,
+@@ -159,7 +163,7 @@ fn translated(body: &[u32]) -> Result<HostShader, ShaderError> {
+         }),
+         code: words.iter().flat_map(|w| w.to_le_bytes()).collect(),
+     };
+-    let was = lower::TEST_HOST_WAVE32.replace(Some(false));
++    let was = lower::TEST_HOST_WAVE32.replace(Some(host_wave32));
+     let r = (|| {
+         let p = ir::build(&native.code, native.wave64, native.vgprs)?;
+         let st = structure::structure(&p)?;
+@@ -320,13 +324,162 @@ fn a_mask_parked_in_lanes_that_hold_other_scalars_translates_on_a_64_lane_host()
+     translated(&body).expect("the parked mask");
+ }
+
+-#[cfg(windows)]
+ /// VOP2 `op vdst, src0, v<vsrc1>` (`src0`: 0..105 an SGPR, 128.. an inline constant, 255 a
+ /// literal in the next dword, 256.. a VGPR).
+ const fn vop2(op: u32, vdst: u32, vsrc1: u32, src0: u32) -> u32 {
+     op << 25 | vdst << 17 | vsrc1 << 9 | src0
+ }
+
++/// v_cndmask_b32 v3, 13, 29, mask. Both data operands are uniform.
++fn select(mask: u32) -> [u32; 2] {
++    vop3(0x101, 3, 128 + 13, 128 + 29, mask)
++}
++
++/// Store each thread's v3 at its own byte offset.
++fn selected_lanes(code: &[u32], host_wave32: bool) -> HostShader {
++    let mut body = vec![0xBF8C_C07F]; // s_waitcnt lgkmcnt(0)
++    body.extend_from_slice(code);
++    body.push(vop2(0x1A, 5, 0, 130)); // v_lshlrev_b32 v5, 2, v0
++    let [op, operands] = buffer_store_dword(3, 8);
++    let store = [op | (1 << 12), operands | 5]; // buffer_store_dword v3, v5, s[8:11], 0 offen
++    translated_for(&body, host_wave32, store).expect("a per-thread output")
++}
++
++fn wave_bounds(shader: HostShader) -> (u32, u32) {
++    use crate::dxbc::{Container, FourCC, u32_at};
++
++    let c = Container::parse(&shader.dxil).unwrap();
++    let psv = c.part(FourCC::PSV0).unwrap().data;
++    // WaveLaneCountMin and Max follow the size dword and the stage data.
++    (u32_at(psv, 20).unwrap(), u32_at(psv, 24).unwrap())
++}
++
++/// Read a VGPR before any other instruction has asked for a wave layout.
++fn first_lane(source: u32, host_wave32: bool) -> HostShader {
++    selected_lanes(
++        &[
++            source,
++            vop1(2, 12, 259), // v_readfirstlane_b32 s12, v3
++            vop1(1, 3, 12),   // v_mov_b32 v3, s12
++        ],
++        host_wave32,
++    )
++}
++
++#[test]
++fn first_lane_reads_need_a_layout_only_for_varying_values() {
++    for (host_wave32, width) in [(true, 32), (false, 64)] {
++        let scalar = first_lane(vop1(1, 3, 0), host_wave32); // v_mov_b32 v3, s0
++        assert_eq!(wave_bounds(scalar), (0, u32::MAX));
++        let varying = first_lane(vop2(0x25, 3, 0, 141), host_wave32); // v_add_nc_u32 v3, 13, v0
++        assert_eq!(wave_bounds(varying), (width, width));
++    }
++}
++
++#[test]
++fn a_select_on_a_numeric_mask_needs_console_lanes_but_a_compare_alone_does_not() {
++    let compare = vopc(0xC5, 0, 0); // v_cmp_ne_u32 vcc, s0, v0
++    let mut per_lane = vec![compare];
++    per_lane.extend_from_slice(&select(VCC));
++    let mut mixed = vec![compare, 0x8786_026A]; // s_and_b64 s[6:7], vcc, s[2:3]
++    mixed.extend_from_slice(&select(6));
++    for (host_wave32, width) in [(true, 32), (false, 64)] {
++        assert_eq!(
++            wave_bounds(selected_lanes(&per_lane, host_wave32)),
++            (0, u32::MAX)
++        );
++        for code in [&select(2)[..], &mixed] {
++            assert_eq!(wave_bounds(selected_lanes(code, host_wave32)), (width, width));
++        }
++    }
++}
++
++#[test]
++fn a_shared_mask_can_select_different_values_in_each_lane() {
++    use crate::ir::Reg;
++
++    let mut words = vec![vop1(1, 1, 128 + 13), vop1(1, 2, 128 + 29)];
++    // v_cndmask_b32 v1, v1, v2, s[2:3]. Even the old destination is uniform.
++    words.extend_from_slice(&vop3(0x101, 1, 257, 258, 2));
++    words.push(S_ENDPGM);
++    let code: Vec<u8> = words.into_iter().flat_map(u32::to_le_bytes).collect();
++    let p = ir::build(&code, true, 8).unwrap();
++    let st = structure::structure(&p).unwrap();
++    let same = lower::lane_uniform(&p, &st, &[true]);
++    let alike = super::alike::find(&p, &st, &[]).unwrap();
++    let before = p.blocks[0].insts[0].write(Reg::V(1)).unwrap();
++    let after = p.blocks[0].insts[2].write(Reg::V(1)).unwrap();
++    assert!(same.contains(&before) && alike.holds(before, 0));
++    assert!(!same.contains(&after));
++    assert!(!alike.holds(after, 0));
++}
++
++#[cfg(windows)]
++#[test]
++#[ignore = "requires a wave32 GPU"]
++fn a_select_in_the_second_half_of_a_wave64_reads_the_high_mask_word() {
++    use super::buffer_tests::gpu::{device, run_words};
++    use windows::Win32::Graphics::Direct3D12::{
++        D3D12_FEATURE_D3D12_OPTIONS1, D3D12_FEATURE_DATA_D3D12_OPTIONS1,
++    };
++
++    let _one = super::host::GPU_TEST_LOCK
++        .lock()
++        .unwrap_or_else(|e| e.into_inner());
++    let host = match device(false) {
++        Ok(host) => host,
++        Err(e) => {
++            eprintln!("no SM 6.6 hardware device ({e}), skipping the select readback");
++            return;
++        }
++    };
++    let mut caps = D3D12_FEATURE_DATA_D3D12_OPTIONS1::default();
++    // SAFETY: caps is the writable OPTIONS1 structure and lives through the call.
++    let result = unsafe {
++        host.device.CheckFeatureSupport(
++            D3D12_FEATURE_D3D12_OPTIONS1,
++            (&raw mut caps).cast(),
++            size_of_val(&caps) as u32,
++        )
++    };
++    if result.is_err()
++        || !caps.WaveOps.as_bool()
++        || !(caps.WaveLaneCountMin..=caps.WaveLaneCountMax).contains(&32)
++    {
++        eprintln!("no wave32 support, skipping the select readback");
++        return;
++    }
++
++    let direct = selected_lanes(&select(2), true);
++    let mut body = select(2).to_vec();
++    body.push(vop1(2, 12, 259)); // v_readfirstlane_b32 s12, v3
++    body.push(vop1(1, 3, 12)); // v_mov_b32 v3, s12
++    let first = selected_lanes(&body, true);
++    for (lo, hi) in [(0x8000_0001, 6), (0, u32::MAX)] {
++        let mask = u64::from(lo) | (u64::from(hi) << 32);
++        for (shader, broadcast) in [(&direct, false), (&first, true)] {
++            let got = run_words(&host, shader, [0, 0, lo, hi], 64).expect("select readback");
++            assert_eq!(got.len(), 64);
++            for (lane, value) in got.into_iter().enumerate() {
++                let bit = if broadcast { 0 } else { lane };
++                let want = if mask & (1 << bit) != 0 { 29 } else { 13 };
++                assert_eq!(
++                    value, want,
++                    "lane {lane}, mask {mask:#018x}, broadcast {broadcast}"
++                );
++            }
++        }
++    }
++    // Without any mask operation, both halves must still read guest thread zero.
++    let varying = first_lane(vop2(0x25, 3, 0, 141), true);
++    let got = run_words(&host, &varying, [0; 4], 64).expect("first-lane readback");
++    assert_eq!(got.len(), 64);
++    for (lane, word) in got.into_iter().enumerate() {
++        assert_eq!(word, 13, "lane {lane} read its own half");
++    }
++    eprintln!("both halves matched both select masks and first-lane broadcasts");
++}
++
+ /// The title's wave sum behind a lane mask, run where the host's waves have 64 lanes. From the
+ /// root constants: lane `l` runs where `l ^ s3 < s0`, and its term is a 16-bit float of
+ /// magnitude 2 to 32 (sign, two exponent bits and the mantissa from a hash of `l`, `s1` and

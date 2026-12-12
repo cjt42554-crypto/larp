@@ -1,0 +1,23 @@
+Z3 4.13.3.0
+shared-bvadd unsat
+shared-bvsub unsat
+shared-bvmul unsat
+shared-bvand unsat
+shared-bvor unsat
+shared-bvxor unsat
+shared-bvshl unsat
+shared-bvlshr unsat
+shared-not unsat
+shared-reverse unsat
+exact-bvadd unsat
+exact-bvsub unsat
+reverse-exact-add unsat
+shifted-bvadd unsat
+shifted-bvsub unsat
+reverse-shifted-add unsat
+reject-reverse-sub sat
+reject-lane-xor sat
+reject-base-overwrite sat
+reject-head-only sat
+slots 1 counterexample (1, 1, 0, (1,))
+slots 2 states 186
