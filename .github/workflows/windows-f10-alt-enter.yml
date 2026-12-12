@@ -1,0 +1,47 @@
+name: Verify F10 Alt+Enter on Windows
+on:
+  push:
+    branches: [verification/windows-f10-alt-enter]
+permissions:
+  contents: read
+jobs:
+  windows:
+    if: github.repository == 'cjt42554-crypto/larp'
+    runs-on: windows-latest
+    timeout-minutes: 45
+    env:
+      RUSTUP_TOOLCHAIN: '1.100.1-x86_64-pc-windows-msvc'
+      CARGO_TERM_COLOR: never
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          ref: 'd732de1885540596384e8f10ed0019e8e736c63c'
+          fetch-depth: 2
+          persist-credentials: false
+      - name: Check the exact fix, base, source tree and compiler
+        shell: pwsh
+        run: |
+          if ((git rev-parse HEAD) -ne 'd732de1885540596384e8f10ed0019e8e736c63c') { throw 'Unexpected commit' }
+          if ((git rev-parse 'HEAD^') -ne '729e24ee4269c150f6ce47afa50681c5b5a286a6') { throw 'Unexpected base' }
+          if ((git rev-parse 'HEAD^{tree}') -ne 'edd9452a02c954154a3bf6aab853690242855974') { throw 'Unexpected source tree' }
+          git log -1 --format='%H %T %P'
+          rustup toolchain install $env:RUSTUP_TOOLCHAIN --profile minimal
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          $compiler = rustc -Vv
+          if ($LASTEXITCODE -ne 0 -or $compiler -notcontains 'host: x86_64-pc-windows-msvc') { throw 'Wrong compiler host' }
+          $compiler | Out-Host
+      - name: Verify the Alt+Enter regression was run
+        shell: pwsh
+        run: |
+          $log = Join-Path $env:RUNNER_TEMP 'f10-regression.log'
+          $case = 'alt_enter_cannot_confirm_a_menu_choice_even_if_alt_lifts_first'
+          cargo test --locked -p larp-hle --lib $case 2>&1 | Tee-Object -FilePath $log
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          $txt = Get-Content -Raw -LiteralPath $log
+          if (!$txt.Contains($case + ' ... ok') -or !$txt.Contains('test result: ok. 1 passed; 0 failed')) { throw 'Missing regression result' }
+      - name: Run the workspace tests
+        run: cargo test --locked --workspace
+      - name: Check the diagnostics workspace
+        run: cargo check --locked --workspace --features diagnostics
+      - name: Build the release application
+        run: cargo build --locked --release -p larp
