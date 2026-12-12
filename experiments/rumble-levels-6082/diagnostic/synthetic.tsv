@@ -1,0 +1,13 @@
+channel	change	low	high	flag0_vibration	flag2_vibration	motor_left	motor_right
+queue	1	8191	16383	-	-	-	-
+native_usb	1	8191	16383	3	0	31	63
+native_bluetooth	1	8191	16383	3	0	31	63
+sdl	1	8191	16383	-	-	-	-
+queue	2	65535	0	-	-	-	-
+native_usb	2	65535	0	3	0	255	0
+native_bluetooth	2	65535	0	3	0	255	0
+sdl	2	65535	0	-	-	-	-
+queue	3	0	0	-	-	-	-
+native_usb	3	0	0	3	0	0	0
+native_bluetooth	3	0	0	3	0	0	0
+sdl	3	0	0	-	-	-	-

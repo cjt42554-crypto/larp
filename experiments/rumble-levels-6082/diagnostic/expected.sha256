@@ -1,0 +1,4 @@
+4224b9f0f0cdd0e9c0d8f6c0aba106f23ad9e7fc20d925b2afe8247c47d4d54b  crates/larp-hle/src/modules/gameinput.rs
+fafbc7b6cc6ff56691cbe78304f28c8877cac7545a1448406d2d3a4b246da9ff  crates/larp-hle/src/modules/gameinput/playstation.rs
+88f38cb3a73b6fcd8eda9d8176fafab508a38c4df6a92faea9c9f598256099e6  crates/larp-hle/src/modules/gameinput/rumble_probe.rs
+a0f1a2ebec43ce80ee2a92ee9ab0d081a0592cb31c2c002e8848a336cfd39196  crates/larp-hle/src/modules/gameinput/sdl.rs
