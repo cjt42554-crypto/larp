@@ -37,6 +37,8 @@ diagnostics = [
     "larp-loader/diagnostics",
     "larp-shader/diagnostics",
 ]
+# Opt in to the fixed-shader GPU timestamp experiment.
+selected-dispatch-timing = ["diagnostics", "larp-gpu/selected-dispatch-timing"]
 # A Tracy profiler client (`larp-tracy`): zones, frame marks, plots and
 # thread names for `tracy-profiler` or `tracy-capture` to read. Off in the
 # release and diag builds.

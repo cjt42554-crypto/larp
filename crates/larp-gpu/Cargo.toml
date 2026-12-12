@@ -43,6 +43,8 @@ larp-shader = { workspace = true, features = ["host"] }
 [features]
 # Debugging switches (frame capture, the host debug layer, per-draw data).
 diagnostics = []
+# Source-only diagnosis of individual dispatch timings on a fixed shader.
+selected-dispatch-timing = ["diagnostics"]
 # NVIDIA's Aftermath (`aftermath.rs`): off in every build unless asked for.
 aftermath = []
 

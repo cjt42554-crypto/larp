@@ -109,6 +109,9 @@ use windows::Win32::Graphics::Direct3D12::{
 use windows::Win32::Graphics::Dxgi::Common::DXGI_SAMPLE_DESC;
 use windows::core::Interface;
 
+#[cfg(feature = "selected-dispatch-timing")]
+pub(crate) mod selected_dispatch;
+
 /// The mark at the start of a list ([`own`]): what the title records before
 /// its first draw or dispatch there (clears, copies, barriers).
 pub(crate) const START: &str = "list start, before a draw or dispatch";
@@ -197,6 +200,8 @@ struct Mark {
 #[derive(Default)]
 struct Marks {
     stamps: Option<Stamps>,
+    #[cfg(feature = "selected-dispatch-timing")]
+    selected: selected_dispatch::List,
     /// Mark `i` is at timestamp `i`.
     marks: Vec<Mark>,
     /// Whether this recording takes timestamps: a profiler was connected
@@ -228,11 +233,13 @@ impl OnList {
 
     /// For a list taken into use again.
     pub(crate) fn reset(&self) {
-        if !on() {
+        if !on() && !cfg!(feature = "selected-dispatch-timing") {
             return;
         }
         self.key.store(0, Ordering::Relaxed);
         let mut m = self.marks();
+        #[cfg(feature = "selected-dispatch-timing")]
+        m.selected.reset();
         m.marks.clear();
         (m.on, m.closed, m.probed) = (false, 0, false);
     }
@@ -248,7 +255,10 @@ pub(crate) fn discard(list: &HostList) {
 /// for each mark the list may take, the close's, and the one a close that
 /// measures its read-back takes.
 fn stamps(count: u32) -> Option<Stamps> {
-    let device = &crate::host::host()?.device;
+    stamps_on(&crate::host::host()?.device, count)
+}
+
+fn stamps_on(device: &windows::Win32::Graphics::Direct3D12::ID3D12Device, count: u32) -> Option<Stamps> {
     let mut heap: Option<ID3D12QueryHeap> = None;
     let mut back: Option<ID3D12Resource> = None;
     let readback = D3D12_HEAP_PROPERTIES { Type: D3D12_HEAP_TYPE_READBACK, ..Default::default() };
@@ -336,6 +346,8 @@ fn marked(
 /// At the close of `list`, behind everything recorded into it: the last
 /// timestamp, and all of them into the list's buffer.
 pub(crate) fn close(list: &HostList) {
+    #[cfg(feature = "selected-dispatch-timing")]
+    selected_dispatch::close(&list.list, &list.zones);
     if !on() {
         return;
     }
@@ -997,6 +1009,8 @@ fn between(queue: usize, late: u64) -> Gaps {
 /// summed over all pipelines by the program of their last stage, the
 /// heaviest thirty.
 pub(crate) fn report() {
+    #[cfg(feature = "selected-dispatch-timing")]
+    selected_dispatch::report();
     if !times() {
         return;
     }

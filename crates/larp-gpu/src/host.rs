@@ -10388,8 +10388,13 @@ impl Host {
                     last = flight.number;
                     for (run, &i) in flight.order.iter().enumerate() {
                         crate::cardzones::layers_landed(&mut flight.layers, run, flight.sent_at);
-                        read_backs(flight.lists[i].host());
-                        crate::cardzones::landed(flight.queue, flight.lists[i].host(), flight.sent_at);
+                        let list = flight.lists[i].host();
+                        read_backs(list);
+                        #[cfg(feature = "selected-dispatch-timing")]
+                        crate::cardzones::selected_dispatch::landed(flight.queue, &list.zones, || {
+                            flight.order[run + 1..].iter().filter(|&&later| later == i).count()
+                        });
+                        crate::cardzones::landed(flight.queue, list, flight.sent_at);
                     }
                     crate::cardzones::layers_landed(&mut flight.layers, usize::MAX, flight.sent_at);
                     if let Some(card) = flight.card {
@@ -10627,6 +10632,14 @@ impl Host {
             self.queues[queue].GetClockCalibration(&mut card, &mut ours).ok()?;
             Some((card, self.queues[queue].GetTimestampFrequency().ok()?))
         }
+    }
+
+    /// The frequency alone, for elapsed durations on one host queue.
+    #[cfg(feature = "selected-dispatch-timing")]
+    pub(crate) fn queue_timestamp_frequency(&self, queue: usize) -> Option<u64> {
+        let queue = self.queues.get(queue)?;
+        // SAFETY: a plain query of our queue.
+        unsafe { queue.GetTimestampFrequency().ok() }
     }
 
     /// Records a PIX `SetMarker` onto the host command queue for `kind`.

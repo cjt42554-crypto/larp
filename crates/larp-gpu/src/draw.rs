@@ -4569,6 +4569,20 @@ impl State {
         list.note_program(|| self.program_text("dispatch"));
         #[cfg(feature = "diagnostics")]
         let recorded = self.record_before(list, true, || format!("dispatch {x}x{y}x{z}"));
+        #[cfg(feature = "selected-dispatch-timing")]
+        let selected = p.stages.first().is_some_and(|s| s.shader.hash == crate::cardzones::selected_dispatch::PROGRAM);
+        let dispatch = |x| {
+            let run = || {
+                // SAFETY: the pipeline and resources are set on this open list.
+                unsafe { list.list.Dispatch(x, y, z) }
+            };
+            #[cfg(feature = "selected-dispatch-timing")]
+            if selected {
+                crate::cardzones::selected_dispatch::record(&list.list, &list.zones, [x, y, z], run);
+                return;
+            }
+            run();
+        };
         match group_base(p) {
             Some((param, dword)) if x > crate::indirect::PART => {
                 // More than the host runs in one dimension: in parts.
@@ -4578,15 +4592,14 @@ impl State {
                     let mut base = 0;
                     while base < x {
                         list.list.SetComputeRoot32BitConstant(param, base, dword);
-                        list.list.Dispatch((x - base).min(crate::indirect::PART), y, z);
+                        dispatch((x - base).min(crate::indirect::PART));
                         base += crate::indirect::PART;
                     }
                     list.list.SetComputeRoot32BitConstant(param, 0, dword);
                 }
                 self.sent.forget(true, param);
             }
-            // SAFETY: an open list with everything set.
-            _ => unsafe { list.list.Dispatch(x, y, z) },
+            _ => dispatch(x),
         }
         #[cfg(feature = "diagnostics")]
         crate::passrec::after(list, recorded);
