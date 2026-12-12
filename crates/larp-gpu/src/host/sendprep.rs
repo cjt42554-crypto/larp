@@ -241,9 +241,12 @@ fn plan_bounds(sums: &[Summary]) -> Vec<usize> {
     let mut prefix = Prefix::default();
     let mut tries = 0;
     for j in 1..n {
+        if t >= targets.len() {
+            break;
+        }
         weight += sums[j - 1].weight;
         prefix.take(&sums[j - 1]);
-        if t >= targets.len() || weight < targets[t] {
+        if weight < targets[t] {
             continue;
         }
         if is_cut_safe(&prefix, &sums[j..]) {
