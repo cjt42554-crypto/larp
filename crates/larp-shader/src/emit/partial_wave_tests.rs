@@ -342,19 +342,42 @@ fn selected_lanes(code: &[u32], host_wave32: bool) -> HostShader {
     body.push(vop2(0x1A, 5, 0, 130)); // v_lshlrev_b32 v5, 2, v0
     let [op, operands] = buffer_store_dword(3, 8);
     let store = [op | (1 << 12), operands | 5]; // buffer_store_dword v3, v5, s[8:11], 0 offen
-    translated_for(&body, host_wave32, store).expect("a select with a scalar mask")
+    translated_for(&body, host_wave32, store).expect("a per-thread output")
+}
+
+fn wave_bounds(shader: HostShader) -> (u32, u32) {
+    use crate::dxbc::{Container, FourCC, u32_at};
+
+    let c = Container::parse(&shader.dxil).unwrap();
+    let psv = c.part(FourCC::PSV0).unwrap().data;
+    // WaveLaneCountMin and Max follow the size dword and the stage data.
+    (u32_at(psv, 20).unwrap(), u32_at(psv, 24).unwrap())
+}
+
+/// Read a VGPR before any other instruction has asked for a wave layout.
+fn first_lane(source: u32, host_wave32: bool) -> HostShader {
+    selected_lanes(
+        &[
+            source,
+            vop1(2, 12, 259), // v_readfirstlane_b32 s12, v3
+            vop1(1, 3, 12),   // v_mov_b32 v3, s12
+        ],
+        host_wave32,
+    )
+}
+
+#[test]
+fn first_lane_reads_need_a_layout_only_for_varying_values() {
+    for (host_wave32, width) in [(true, 32), (false, 64)] {
+        let scalar = first_lane(vop1(1, 3, 0), host_wave32); // v_mov_b32 v3, s0
+        assert_eq!(wave_bounds(scalar), (0, u32::MAX));
+        let varying = first_lane(vop2(0x25, 3, 0, 141), host_wave32); // v_add_nc_u32 v3, 13, v0
+        assert_eq!(wave_bounds(varying), (width, width));
+    }
 }
 
 #[test]
 fn a_select_on_a_numeric_mask_needs_console_lanes_but_a_compare_alone_does_not() {
-    use crate::dxbc::{Container, FourCC, u32_at};
-
-    let bounds = |shader: HostShader| {
-        let c = Container::parse(&shader.dxil).unwrap();
-        let psv = c.part(FourCC::PSV0).unwrap().data;
-        // WaveLaneCountMin and Max follow the size dword and the stage data.
-        (u32_at(psv, 20).unwrap(), u32_at(psv, 24).unwrap())
-    };
     let compare = vopc(0xC5, 0, 0); // v_cmp_ne_u32 vcc, s0, v0
     let mut per_lane = vec![compare];
     per_lane.extend_from_slice(&select(VCC));
@@ -362,11 +385,11 @@ fn a_select_on_a_numeric_mask_needs_console_lanes_but_a_compare_alone_does_not()
     mixed.extend_from_slice(&select(6));
     for (host_wave32, width) in [(true, 32), (false, 64)] {
         assert_eq!(
-            bounds(selected_lanes(&per_lane, host_wave32)),
+            wave_bounds(selected_lanes(&per_lane, host_wave32)),
             (0, u32::MAX)
         );
         for code in [&select(2)[..], &mixed] {
-            assert_eq!(bounds(selected_lanes(code, host_wave32)), (width, width));
+            assert_eq!(wave_bounds(selected_lanes(code, host_wave32)), (width, width));
         }
     }
 }
@@ -446,6 +469,13 @@ fn a_select_in_the_second_half_of_a_wave64_reads_the_high_mask_word() {
                 );
             }
         }
+    }
+    // Without any mask operation, both halves must still read guest thread zero.
+    let varying = first_lane(vop2(0x25, 3, 0, 141), true);
+    let got = run_words(&host, &varying, [0; 4], 64).expect("first-lane readback");
+    assert_eq!(got.len(), 64);
+    for (lane, word) in got.into_iter().enumerate() {
+        assert_eq!(word, 13, "lane {lane} read its own half");
     }
     eprintln!("both halves matched both select masks and first-lane broadcasts");
 }

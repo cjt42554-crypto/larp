@@ -5460,6 +5460,7 @@ impl<'a> Lower<'a> {
             s.coherent_views = true;
         }
         let mut console_lanes = false;
+        let mut linear_uniform = None;
         // LDS accesses get a group barrier each (a console wave split in two host waves)
         let mut split_lds = false;
         // with `split_lds`, LDS accesses in lane branches: the blocks every lane runs, and
@@ -5486,6 +5487,32 @@ impl<'a> Lower<'a> {
             }
             // each host wave on its own, with no barrier but the console's ([`super::by_hash::OWN_BARRIERS`])
             let own_barriers = own_barriers.is_some() && LOCAL_WAVES.get();
+            // The first lane can differ between host and console waves even when
+            // nothing else reads a lane. Only introduce an exchange where every
+            // thread reaches every read together. Check this once, on first use.
+            let straight = std::cell::LazyCell::new(|| {
+                let [block] = p.blocks.as_slice() else { return false };
+                let width = if p.wave64 { 64 } else { 32 };
+                block.exit == Exit::End
+                    && block.preds.is_empty()
+                    && cs.threads.iter().product::<u32>().is_multiple_of(width)
+                    && cs.lds_bytes() == 0
+                    && !LOCAL_WAVES.get()
+                    && !in_lane_pairs()
+                    && x.res.waterfall.reads.is_empty()
+                    && x.st.guards[0].iter().all(Option::is_none)
+                    && !block.insts.iter().any(|i| i.name() == "s_barrier")
+            });
+            let mut varying_first = |inst: &Inst| {
+                if !*straight {
+                    return false;
+                }
+                let Fields::Valu(v) = &inst.fields else { return false };
+                let Some(&Operand::Vector { reg, .. }) = v.src.first() else { return false };
+                let Some(value) = inst.read(Reg::V(reg)) else { return false };
+                let same = linear_uniform.get_or_insert_with(|| lane_uniform(p, x.st, &[true]));
+                !same.contains(&value)
+            };
             // Code reading other lanes needs the console's wave size and
             // lane order; so do lane masks read as numbers, and LDS shared
             // within one wave, where the console compiler leaves out barriers.
@@ -5497,6 +5524,7 @@ impl<'a> Lower<'a> {
                     || n.contains("permute")
                     || n.starts_with("v_mbcnt")
                     || matches!(n, "v_readlane_b32" | "v_writelane_b32")
+                    || (n == "v_readfirstlane_b32" && varying_first(i))
                     || matches!(&i.fields, Fields::Valu(v) if v.dpp.is_some())
                     || reads_mask_as_data(x.st, i)
             }) || *masks
@@ -5519,6 +5547,7 @@ impl<'a> Lower<'a> {
                     let n = i.name();
                     n.starts_with("v_mbcnt")
                         || matches!(n, "v_readlane_b32" | "v_writelane_b32")
+                        || (n == "v_readfirstlane_b32" && varying_first(i))
                         || n.starts_with("ds_permute")
                         || reads_mask_as_data(x.st, i)
                 }) || *masks
@@ -5809,7 +5838,9 @@ impl<'a> Lower<'a> {
             local_ok: false,
             local_any: LOCAL_ANY.get(),
             uniform: match &exchange {
-                Some((_, false, all)) if !LOCAL_WAVES.get() => lane_uniform(p, x.st, all),
+                Some((_, false, all)) if !LOCAL_WAVES.get() => {
+                    linear_uniform.unwrap_or_else(|| lane_uniform(p, x.st, all))
+                }
                 _ => HashSet::new(),
             },
             whole_blocks: &fixed.whole_blocks,
