@@ -1,0 +1,65 @@
+--- a/crates/larp-shader/src/emit/buffer_tests.rs
++++ b/crates/larp-shader/src/emit/buffer_tests.rs
+@@ -2987,6 +2987,16 @@
+             0xD766_0004, VCC_LO | ((128 + 11) << 9), // v_mbcnt_hi v4, vcc_lo, 11
+             store | (1 << 12), fields, // buffer_store_dwordx4 v[1:4], v5, offen
+         ];
++        let mut wrong = 0usize;
++        let mut checked = 0usize;
++        let dump = |host: u32, guest: u32, data: &[u8]| {
++            use std::fmt::Write;
++            let mut bytes = String::new();
++            for value in data {
++                write!(&mut bytes, "{value:02x}").unwrap();
++            }
++            eprintln!("WAVE_CODE {host} {guest} {bytes}");
++        };
+         for host_width in [32u32, 64] {
+             if !caps.WaveOps.as_bool()
+                 || !(caps.WaveLaneCountMin..=caps.WaveLaneCountMax).contains(&host_width)
+@@ -3000,6 +3010,10 @@
+                 .expect("host wave count and lane index readback");
+             assert_eq!(physical.len(), 64);
+             // No assumption about how the driver maps group IDs to host lanes.
++            dump(host_width, 0, &probe.dxil);
++            for (i, &word) in physical.iter().enumerate() {
++                eprintln!("WAVE_HOST {host_width} {i} {} {}", word >> 16, word & 0xffff);
++            }
+             physical.sort_unstable();
+             for (i, word) in physical.into_iter().enumerate() {
+                 assert_eq!(
+@@ -3030,6 +3044,7 @@
+                         host_width
+                     );
+                 }
++                dump(host_width, guest_width, &shader.dxil);
+                 for selected in [3u32, 19] {
+                     let got = run_words(&host, &shader, [selected, 0, 0, 0], 64 * 4)
+                         .expect("guest mbcnt lane readback");
+@@ -3038,15 +3053,20 @@
+                         let lane = i as u32 % guest_width;
+                         let high = lane.saturating_sub(32);
+                         let sparse = u32::from(high > selected);
+-                        assert_eq!(
+-                            values, &[5 + lane.min(32), 7 + high, lane, 11 + sparse],
+-                            "host wave{host_width}, guest wave{guest_width}, guest thread {i}, selected {selected}"
++                        let expected = [5 + lane.min(32), 7 + high, lane, 11 + sparse];
++                        eprintln!(
++                            "WAVE_ROW {host_width} {guest_width} {selected} {i} {} {} {} {}",
++                            values[0], values[1], values[2], values[3]
+                         );
++                        wrong += usize::from(values != expected);
++                        checked += 1;
+                     }
+                 }
+-                eprintln!("host wave{host_width}, guest wave{guest_width}: 64 lanes matched in both dispatches");
+-            }
+-        }
++            }
++        }
++        eprintln!("WAVE_RESULT {checked} {wrong}");
++        assert!(checked > 0);
++        assert_eq!(wrong, 0, "unexpected per-thread mbcnt records");
+     }
+
+     #[test]

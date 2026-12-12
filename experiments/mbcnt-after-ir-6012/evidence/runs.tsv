@@ -1,0 +1,13 @@
+card	run	mode	checked	mismatches	status
+radeon	1	rows	384	0	ok
+radeon	1	moved	384	80	FAILED
+radeon	2	rows	384	0	ok
+radeon	2	moved	384	80	FAILED
+radeon	3	rows	384	0	ok
+radeon	3	moved	384	80	FAILED
+nvidia	1	rows	256	0	ok
+nvidia	1	moved	256	40	FAILED
+nvidia	2	rows	256	0	ok
+nvidia	2	moved	256	40	FAILED
+nvidia	3	rows	256	0	ok
+nvidia	3	moved	256	40	FAILED
