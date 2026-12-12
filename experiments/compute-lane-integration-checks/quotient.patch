@@ -1,0 +1,15 @@
+diff --git a/crates/larp-shader/src/emit/buffer_tests.rs b/crates/larp-shader/src/emit/buffer_tests.rs
+index 78d2b3021875c8680d62961a6b2aeca62e2a9605..eaf4fc47373d253267a98a1719f76ee21546919e 100644
+--- a/crates/larp-shader/src/emit/buffer_tests.rs
++++ b/crates/larp-shader/src/emit/buffer_tests.rs
+@@ -2589,5 +2589,9 @@ pub(super) mod gpu {
+             for a in 0..d {
+                 let fa = a as f32;
+-                let got = fa.mul_add(hi, fa * lo).to_bits();
++                let low = fa * lo;
++                // The high product is exact in f64. For these codes the widened sum
++                // rounds to the fused f32 result without relying on the host's fmaf.
++                let wide = f64::from(fa) * f64::from(hi) + f64::from(low);
++                let got = (wide as f32).to_bits();
+                 let want = super::nearest(a, d);
+                 assert_eq!(got, want, "FMA norm_quotient w={w} a={a}: got {got:#010x}, want {want:#010x}");
