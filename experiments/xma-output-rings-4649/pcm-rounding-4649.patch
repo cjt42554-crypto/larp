@@ -1,0 +1,72 @@
+diff --git a/crates/larp-formats/src/xma.rs b/crates/larp-formats/src/xma.rs
+index cb0ce20..74d1e53 100644
+--- a/crates/larp-formats/src/xma.rs
++++ b/crates/larp-formats/src/xma.rs
+@@ -1852,6 +1852,31 @@ fn append_i16_mono(src: &[f32], out: &mut Vec<i16>) {
+     append_i16_mono_scalar(src, out);
+ }
+
++/// Converts 8 `f32` PCM samples to `i32` in `[-32768, 32767]` matching scalar
++/// [`to_i16`] bit-for-bit, including ties-away-from-zero rounding, `±Inf`
++/// saturation, and `NaN -> 0`.
++#[cfg(target_arch = "x86_64")]
++#[target_feature(enable = "avx2")]
++#[inline]
++unsafe fn pcm_to_i32_avx2(v: std::arch::x86_64::__m256) -> std::arch::x86_64::__m256i {
++    use std::arch::x86_64::{
++        _CMP_ORD_Q, _mm256_add_ps, _mm256_and_ps, _mm256_cmp_ps, _mm256_cvttps_epi32,
++        _mm256_max_ps, _mm256_min_ps, _mm256_mul_ps, _mm256_or_ps, _mm256_set1_ps,
++    };
++    let scale = _mm256_set1_ps(32768.0);
++    let lo_bound = _mm256_set1_ps(-32768.0);
++    let hi_bound = _mm256_set1_ps(32767.0);
++    let sign_mask = _mm256_set1_ps(-0.0);
++    // Largest f32 strictly below 0.5: `trunc(c + copysign(0x3effffff, c))` matches
++    // `f32::round` (ties away from zero) for every finite `c` in `[-32768.0, 32767.0]`.
++    let half_down = _mm256_set1_ps(f32::from_bits(0x3eff_ffff));
++    let scaled = _mm256_mul_ps(v, scale);
++    let clamped = _mm256_max_ps(_mm256_min_ps(scaled, hi_bound), lo_bound);
++    let rounded = _mm256_add_ps(clamped, _mm256_or_ps(_mm256_and_ps(clamped, sign_mask), half_down));
++    let non_nan = _mm256_cmp_ps::<_CMP_ORD_Q>(v, v);
++    _mm256_cvttps_epi32(_mm256_and_ps(rounded, non_nan))
++}
++
+ #[cfg(target_arch = "x86_64")]
+ #[target_feature(enable = "avx2")]
+ unsafe fn append_i16_mono_avx2(src: &[f32], out: &mut Vec<i16>) {
+@@ -1861,14 +1886,11 @@ unsafe fn append_i16_mono_avx2(src: &[f32], out: &mut Vec<i16>) {
+     let mut k = 0;
+     // SAFETY: Caller reserved at least `n` elements in `out` beyond `base`.
+     unsafe {
+-        let scale = _mm256_set1_ps(32768.0);
+-        let lo = _mm256_set1_ps(-32768.0);
+-        let hi = _mm256_set1_ps(32767.0);
+         let dst = out.as_mut_ptr().add(base);
+         while k + 16 <= n {
+-            let v0 = _mm256_min_ps(_mm256_max_ps(_mm256_mul_ps(_mm256_loadu_ps(src.as_ptr().add(k)), scale), lo), hi);
+-            let v1 = _mm256_min_ps(_mm256_max_ps(_mm256_mul_ps(_mm256_loadu_ps(src.as_ptr().add(k + 8)), scale), lo), hi);
+-            let packed = _mm256_packs_epi32(_mm256_cvtps_epi32(v0), _mm256_cvtps_epi32(v1));
++            let a = pcm_to_i32_avx2(_mm256_loadu_ps(src.as_ptr().add(k)));
++            let b = pcm_to_i32_avx2(_mm256_loadu_ps(src.as_ptr().add(k + 8)));
++            let packed = _mm256_packs_epi32(a, b);
+             let ordered = _mm256_permute4x64_epi64(packed, 0b11_01_10_00);
+             _mm256_storeu_si256(dst.add(k).cast(), ordered);
+             k += 16;
+@@ -1908,15 +1930,10 @@ unsafe fn append_i16_stereo_avx2(left: &[f32], right: &[f32], out: &mut Vec<i16>
+     let mut k = 0;
+     // SAFETY: Caller reserved at least `n * 2` elements in `out` beyond `base`.
+     unsafe {
+-        let scale = _mm256_set1_ps(32768.0);
+-        let lo = _mm256_set1_ps(-32768.0);
+-        let hi = _mm256_set1_ps(32767.0);
+         let dst = out.as_mut_ptr().add(base);
+         while k + 8 <= n {
+-            let lv = _mm256_min_ps(_mm256_max_ps(_mm256_mul_ps(_mm256_loadu_ps(left.as_ptr().add(k)), scale), lo), hi);
+-            let rv = _mm256_min_ps(_mm256_max_ps(_mm256_mul_ps(_mm256_loadu_ps(right.as_ptr().add(k)), scale), lo), hi);
+-            let li = _mm256_cvtps_epi32(lv);
+-            let ri = _mm256_cvtps_epi32(rv);
++            let li = pcm_to_i32_avx2(_mm256_loadu_ps(left.as_ptr().add(k)));
++            let ri = pcm_to_i32_avx2(_mm256_loadu_ps(right.as_ptr().add(k)));
+             let lo32 = _mm256_unpacklo_epi32(li, ri);
+             let hi32 = _mm256_unpackhi_epi32(li, ri);
+             let interleaved = _mm256_packs_epi32(lo32, hi32);

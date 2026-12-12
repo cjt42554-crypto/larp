@@ -1,0 +1,5 @@
+TIE step=-2 frame=1 lane=651 raw=3ca02000 value=640.5 away=641 even=640
+TIE step=6 frame=1 lane=525 raw=3f005d00 value=16430.5 away=16431 even=16430
+TIE step=15 frame=2 lane=947 raw=3d67d000 value=1854.5 away=1855 even=1854
+TIE step=25 frame=2 lane=353 raw=3ea25200 value=10388.5 away=10389 even=10388
+TIE step=27 frame=2 lane=715 raw=3ec53a00 value=12622.5 away=12623 even=12622

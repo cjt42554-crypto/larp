@@ -1,0 +1,141 @@
+--- a/crates/larp-formats/src/xma.rs
++++ b/crates/larp-formats/src/xma.rs
+@@ -1852,6 +1852,31 @@
+     append_i16_mono_scalar(src, out);
+ }
+
++/// Converts 8 `f32` PCM samples to `i32` in `[-32768, 32767]` matching scalar
++/// [`to_i16`] bit-for-bit, including ties-away-from-zero rounding, `±Inf`
++/// saturation, and `NaN -> 0`.
++#[cfg(target_arch = "x86_64")]
++#[target_feature(enable = "avx2")]
++#[inline]
++unsafe fn pcm_to_i32_avx2(v: std::arch::x86_64::__m256) -> std::arch::x86_64::__m256i {
++    use std::arch::x86_64::{
++        _CMP_ORD_Q, _mm256_add_ps, _mm256_and_ps, _mm256_cmp_ps, _mm256_cvttps_epi32,
++        _mm256_max_ps, _mm256_min_ps, _mm256_mul_ps, _mm256_or_ps, _mm256_set1_ps,
++    };
++    let scale = _mm256_set1_ps(32768.0);
++    let lo_bound = _mm256_set1_ps(-32768.0);
++    let hi_bound = _mm256_set1_ps(32767.0);
++    let sign_mask = _mm256_set1_ps(-0.0);
++    // Largest f32 strictly below 0.5: `trunc(c + copysign(0x3effffff, c))` matches
++    // `f32::round` (ties away from zero) for every finite `c` in `[-32768.0, 32767.0]`.
++    let half_down = _mm256_set1_ps(f32::from_bits(0x3eff_ffff));
++    let scaled = _mm256_mul_ps(v, scale);
++    let clamped = _mm256_max_ps(_mm256_min_ps(scaled, hi_bound), lo_bound);
++    let rounded = _mm256_add_ps(clamped, _mm256_or_ps(_mm256_and_ps(clamped, sign_mask), half_down));
++    let non_nan = _mm256_cmp_ps::<_CMP_ORD_Q>(v, v);
++    _mm256_cvttps_epi32(_mm256_and_ps(rounded, non_nan))
++}
++
+ #[cfg(target_arch = "x86_64")]
+ #[target_feature(enable = "avx2")]
+ unsafe fn append_i16_mono_avx2(src: &[f32], out: &mut Vec<i16>) {
+@@ -1861,14 +1886,11 @@
+     let mut k = 0;
+     // SAFETY: Caller reserved at least `n` elements in `out` beyond `base`.
+     unsafe {
+-        let scale = _mm256_set1_ps(32768.0);
+-        let lo = _mm256_set1_ps(-32768.0);
+-        let hi = _mm256_set1_ps(32767.0);
+         let dst = out.as_mut_ptr().add(base);
+         while k + 16 <= n {
+-            let v0 = _mm256_min_ps(_mm256_max_ps(_mm256_mul_ps(_mm256_loadu_ps(src.as_ptr().add(k)), scale), lo), hi);
+-            let v1 = _mm256_min_ps(_mm256_max_ps(_mm256_mul_ps(_mm256_loadu_ps(src.as_ptr().add(k + 8)), scale), lo), hi);
+-            let packed = _mm256_packs_epi32(_mm256_cvtps_epi32(v0), _mm256_cvtps_epi32(v1));
++            let a = pcm_to_i32_avx2(_mm256_loadu_ps(src.as_ptr().add(k)));
++            let b = pcm_to_i32_avx2(_mm256_loadu_ps(src.as_ptr().add(k + 8)));
++            let packed = _mm256_packs_epi32(a, b);
+             let ordered = _mm256_permute4x64_epi64(packed, 0b11_01_10_00);
+             _mm256_storeu_si256(dst.add(k).cast(), ordered);
+             k += 16;
+@@ -1908,15 +1930,10 @@
+     let mut k = 0;
+     // SAFETY: Caller reserved at least `n * 2` elements in `out` beyond `base`.
+     unsafe {
+-        let scale = _mm256_set1_ps(32768.0);
+-        let lo = _mm256_set1_ps(-32768.0);
+-        let hi = _mm256_set1_ps(32767.0);
+         let dst = out.as_mut_ptr().add(base);
+         while k + 8 <= n {
+-            let lv = _mm256_min_ps(_mm256_max_ps(_mm256_mul_ps(_mm256_loadu_ps(left.as_ptr().add(k)), scale), lo), hi);
+-            let rv = _mm256_min_ps(_mm256_max_ps(_mm256_mul_ps(_mm256_loadu_ps(right.as_ptr().add(k)), scale), lo), hi);
+-            let li = _mm256_cvtps_epi32(lv);
+-            let ri = _mm256_cvtps_epi32(rv);
++            let li = pcm_to_i32_avx2(_mm256_loadu_ps(left.as_ptr().add(k)));
++            let ri = pcm_to_i32_avx2(_mm256_loadu_ps(right.as_ptr().add(k)));
+             let lo32 = _mm256_unpacklo_epi32(li, ri);
+             let hi32 = _mm256_unpackhi_epi32(li, ri);
+             let interleaved = _mm256_packs_epi32(lo32, hi32);
+@@ -3079,6 +3096,35 @@
+         assert_eq!(read_frame(&data, HEADER_BITS + 64).unwrap().next, None);
+     }
+
++    /// Check the samples returned by decode, before it moves the overlap for
++    /// the next call. Step -2 exercises a half-LSB in the first stereo frame.
++    #[test]
++    fn decoded_stereo_pcm_matches_scalar_on_the_complete_frame() {
++        let (mut decoder, frame, bits) = stereo_frame_with_step(-2);
++        let mut reference = Decoder::new(2, 48_000);
++        for number in 0..2 {
++            let mut actual = Vec::new();
++            decoder.decode(&frame, bits, &mut actual).unwrap();
++            let mut reader = Bits::new(&frame, 0, bits);
++            let length = reader.read(LENGTH_BITS) as usize;
++            reference.frame(&mut reader, length).unwrap();
++            let mut expected = Vec::new();
++            append_i16_stereo_scalar(
++                &reference.ch[0].out[..FRAME_SAMPLES],
++                &reference.ch[1].out[..FRAME_SAMPLES],
++                &mut expected,
++            );
++            assert_eq!(actual.len(), 2 * FRAME_SAMPLES);
++            assert_eq!(expected.len(), actual.len());
++            for (lane, (&got, &want)) in actual.iter().zip(&expected).enumerate() {
++                assert_eq!(got, want, "frame {number}, interleaved lane {lane}");
++            }
++            for channel in &mut reference.ch[..2] {
++                channel.out.copy_within(FRAME_SAMPLES.., 0);
++            }
++        }
++    }
++
+     /// Verifies AVX2 `window_overlap` and PCM `i16` conversion parity against
+     /// their scalar paths, reporting peak and RMS error across subframe sizes
+     /// and decoded XMA2 stereo frame output.
+@@ -3107,6 +3153,7 @@
+         let mut left: Vec<f32> = vec![
+             -1.5, -1.0, -0.5, -1.5 / 32768.0, -0.5 / 32768.0, 0.0,
+             0.5 / 32768.0, 1.5 / 32768.0, 0.5, 32766.5 / 32768.0, 1.0, 1.5,
++            640.5 / 32768.0, -640.5 / 32768.0, f32::NAN, f32::INFINITY, f32::NEG_INFINITY,
+         ];
+         left.extend((0..4096).map(|i| ((i as f32) * 0.037).sin() * 0.999));
+         let right: Vec<f32> = left
+@@ -3127,7 +3174,7 @@
+             .sum::<f64>()
+             / mono_sc.len() as f64)
+             .sqrt();
+-        assert!(mono_peak <= 1, "mono PCM peak diff {mono_peak} LSB");
++        assert!(mono_peak == 0, "mono PCM peak diff {mono_peak} LSB");
+         assert!(mono_rms < 0.05, "mono PCM RMS diff {mono_rms:.6} LSB");
+
+         let (mut stereo_sc, mut stereo_avx) = (Vec::new(), Vec::new());
+@@ -3142,7 +3189,7 @@
+             .sum::<f64>()
+             / stereo_sc.len() as f64)
+             .sqrt();
+-        assert!(stereo_peak <= 1, "stereo PCM peak diff {stereo_peak} LSB");
++        assert!(stereo_peak == 0, "stereo PCM peak diff {stereo_peak} LSB");
+         assert!(stereo_rms < 0.05, "stereo PCM RMS diff {stereo_rms:.6} LSB");
+
+         // Multi-frame valid XMA2 stereo decode: verify AVX2 PCM conversion
+@@ -3168,7 +3215,7 @@
+             );
+             pcm_sc.extend_from_slice(&prev_sc);
+             let frame_peak = prev_sc.iter().zip(&prev_avx).map(|(a, b)| a.abs_diff(*b)).max().unwrap_or(0);
+-            assert!(frame_peak <= 1, "XMA2 stereo overlap peak diff {frame_peak} LSB");
++            assert!(frame_peak == 0, "XMA2 stereo overlap peak diff {frame_peak} LSB");
+         }
+         assert!(pcm_avx.iter().any(|&s| s != 0));
+         assert!(pcm_sc.iter().any(|&s| s != 0));

@@ -1,0 +1,5 @@
+mutation	exit_code	check
+position	1	unexpected record order
+paired_delta	1	bad paired statistic
+zero_pcm_digest	1	expected literal zero PCM
+pump_count	1	unexpected work counts

@@ -1,0 +1,4 @@
+arm	first_submitter_rc	worker_rc	kind	ordinal	float_bits	scaled_pcm	away_oracle	pcm
+f21a0d60	1	1	non-tie	1	b513372b	-0.0179706420749	0	-1
+f21a0d60	2	2	non-tie	5	b7bf1827	-0.746462285519	-1	0
+f21a0d60	3	3	non-tie	5	b7bf1823	-0.7464620471	-1	0

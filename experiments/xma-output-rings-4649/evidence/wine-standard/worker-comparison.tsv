@@ -1,0 +1,17 @@
+reference	candidate	first_submitter_rc	worker_rc	lanes	float_bit_differences	pcm_differences	peak_pcm
+145c1169	06e452d9	0	0	4096	0	0	0
+145c1169	06e452d9	1	0	4096	0	0	0
+145c1169	06e452d9	2	0	4096	0	0	0
+145c1169	06e452d9	3	0	4096	0	0	0
+06e452d9	f21a0d60	0	0	4096	0	0	0
+06e452d9	f21a0d60	1	0	4096	0	0	0
+06e452d9	f21a0d60	2	0	4096	0	0	0
+06e452d9	f21a0d60	3	0	4096	0	0	0
+f21a0d60	4649-preserve-pcm	0	0	4096	0	0	0
+f21a0d60	4649-preserve-pcm	1	0	4096	0	0	0
+f21a0d60	4649-preserve-pcm	2	0	4096	0	0	0
+f21a0d60	4649-preserve-pcm	3	0	4096	0	0	0
+06e452d9	4649-preserve-pcm	0	0	4096	0	0	0
+06e452d9	4649-preserve-pcm	1	0	4096	0	0	0
+06e452d9	4649-preserve-pcm	2	0	4096	0	0	0
+06e452d9	4649-preserve-pcm	3	0	4096	0	0	0

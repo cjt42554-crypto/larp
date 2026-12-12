@@ -1,0 +1,73 @@
+--- a/crates/larp-formats/src/xma.rs
++++ b/crates/larp-formats/src/xma.rs
+@@ -3079,6 +3079,35 @@
+         assert_eq!(read_frame(&data, HEADER_BITS + 64).unwrap().next, None);
+     }
+
++    /// Check the samples returned by decode, before it moves the overlap for
++    /// the next call. Step -2 exercises a half-LSB in the first stereo frame.
++    #[test]
++    fn decoded_stereo_pcm_matches_scalar_on_the_complete_frame() {
++        let (mut decoder, frame, bits) = stereo_frame_with_step(-2);
++        let mut reference = Decoder::new(2, 48_000);
++        for number in 0..2 {
++            let mut actual = Vec::new();
++            decoder.decode(&frame, bits, &mut actual).unwrap();
++            let mut reader = Bits::new(&frame, 0, bits);
++            let length = reader.read(LENGTH_BITS) as usize;
++            reference.frame(&mut reader, length).unwrap();
++            let mut expected = Vec::new();
++            append_i16_stereo_scalar(
++                &reference.ch[0].out[..FRAME_SAMPLES],
++                &reference.ch[1].out[..FRAME_SAMPLES],
++                &mut expected,
++            );
++            assert_eq!(actual.len(), 2 * FRAME_SAMPLES);
++            assert_eq!(expected.len(), actual.len());
++            for (lane, (&got, &want)) in actual.iter().zip(&expected).enumerate() {
++                assert_eq!(got, want, "frame {number}, interleaved lane {lane}");
++            }
++            for channel in &mut reference.ch[..2] {
++                channel.out.copy_within(FRAME_SAMPLES.., 0);
++            }
++        }
++    }
++
+     /// Verifies AVX2 `window_overlap` and PCM `i16` conversion parity against
+     /// their scalar paths, reporting peak and RMS error across subframe sizes
+     /// and decoded XMA2 stereo frame output.
+@@ -3107,6 +3136,7 @@
+         let mut left: Vec<f32> = vec![
+             -1.5, -1.0, -0.5, -1.5 / 32768.0, -0.5 / 32768.0, 0.0,
+             0.5 / 32768.0, 1.5 / 32768.0, 0.5, 32766.5 / 32768.0, 1.0, 1.5,
++            640.5 / 32768.0, -640.5 / 32768.0, f32::NAN, f32::INFINITY, f32::NEG_INFINITY,
+         ];
+         left.extend((0..4096).map(|i| ((i as f32) * 0.037).sin() * 0.999));
+         let right: Vec<f32> = left
+@@ -3127,7 +3157,7 @@
+             .sum::<f64>()
+             / mono_sc.len() as f64)
+             .sqrt();
+-        assert!(mono_peak <= 1, "mono PCM peak diff {mono_peak} LSB");
++        assert!(mono_peak == 0, "mono PCM peak diff {mono_peak} LSB");
+         assert!(mono_rms < 0.05, "mono PCM RMS diff {mono_rms:.6} LSB");
+
+         let (mut stereo_sc, mut stereo_avx) = (Vec::new(), Vec::new());
+@@ -3142,7 +3172,7 @@
+             .sum::<f64>()
+             / stereo_sc.len() as f64)
+             .sqrt();
+-        assert!(stereo_peak <= 1, "stereo PCM peak diff {stereo_peak} LSB");
++        assert!(stereo_peak == 0, "stereo PCM peak diff {stereo_peak} LSB");
+         assert!(stereo_rms < 0.05, "stereo PCM RMS diff {stereo_rms:.6} LSB");
+
+         // Multi-frame valid XMA2 stereo decode: verify AVX2 PCM conversion
+@@ -3168,7 +3198,7 @@
+             );
+             pcm_sc.extend_from_slice(&prev_sc);
+             let frame_peak = prev_sc.iter().zip(&prev_avx).map(|(a, b)| a.abs_diff(*b)).max().unwrap_or(0);
+-            assert!(frame_peak <= 1, "XMA2 stereo overlap peak diff {frame_peak} LSB");
++            assert!(frame_peak == 0, "XMA2 stereo overlap peak diff {frame_peak} LSB");
+         }
+         assert!(pcm_avx.iter().any(|&s| s != 0));
+         assert!(pcm_sc.iter().any(|&s| s != 0));

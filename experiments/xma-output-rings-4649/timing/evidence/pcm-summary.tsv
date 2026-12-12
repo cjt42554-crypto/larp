@@ -1,0 +1,11 @@
+logical_cpu	arm	voice_ring_receipts	words	differing_words	largest_reported_lsb_difference	different_voices
+11	145c1169	46	29824000	0	0	0
+11	06e452d9	46	29824000	0	0	0
+11	buffered	46	29824000	0	0	0
+11	f21a0d60	46	29824000	20	1	20
+11	4649-preserve-pcm	46	29824000	0	0	0
+29	145c1169	46	29824000	0	0	0
+29	06e452d9	46	29824000	0	0	0
+29	buffered	46	29824000	0	0	0
+29	f21a0d60	46	29824000	20	1	20
+29	4649-preserve-pcm	46	29824000	0	0	0

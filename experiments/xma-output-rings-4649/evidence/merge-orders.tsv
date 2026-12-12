@@ -1,0 +1,7 @@
+attempt	git_status	tree	conflicts
+main-first-xma	0	5c6b191fc39e1f0bf4ff844ffda09bfee6e214cb	-
+main-first-combined	1	ebec3f12dde9d072f0bbf58381d9d6759eb46a38	crates/larp-hle/src/modules/dsp/convolution.rs
+xma-first-then-combined	1	476157b341bbe9ee240680411e299a746d61120f	crates/larp-formats/src/xma.rs,crates/larp-hle/src/modules/dsp/convolution.rs
+combined-first-then-xma	1	4b635f91182522683d13d5167fef007cb3761a9e	crates/larp-formats/src/xma.rs
+raw-heads-xma-first	1	87f663a485d193d868d7147130a0009fa3d5c152	crates/larp-formats/src/xma.rs,crates/larp-hle/src/modules/dsp/convolution.rs
+raw-heads-combined-first	1	06b2d0530867ebef41a48031f82f751fe2c0476f	crates/larp-formats/src/xma.rs,crates/larp-hle/src/modules/dsp/convolution.rs

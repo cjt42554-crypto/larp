@@ -1,0 +1,3 @@
+mode	patterns_per_arm	arms	disagreements	cpu	elapsed_seconds
+probe	71303488	3	0	18	0.015884
+full	4294967296	3	0	18	0.846389

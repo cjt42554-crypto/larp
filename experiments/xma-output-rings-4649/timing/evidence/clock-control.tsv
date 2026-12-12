@@ -1,0 +1,3 @@
+logical_cpu	processes	timed_pump_calls	min_clock_cpu50_ns	max_clock_cpu50_ns	min_removed_pct	median_removed_pct	max_removed_pct
+11	1800	31327800	130	180	0.047	2.269	37.995
+29	1800	31327800	130	180	0.048	2.210	42.293

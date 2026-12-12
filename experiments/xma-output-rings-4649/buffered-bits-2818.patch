@@ -1,0 +1,181 @@
+diff --git a/crates/larp-formats/src/xma.rs b/crates/larp-formats/src/xma.rs
+index 5ce2655..3904900 100644
+--- a/crates/larp-formats/src/xma.rs
++++ b/crates/larp-formats/src/xma.rs
+@@ -277,31 +277,56 @@ struct Bits<'a> {
+     data: &'a [u8],
+     pos: usize,
+     end: usize,
++    /// Next bits left-aligned (MSB = next bit to read), valid for top `avail` bits.
++    buf: u64,
++    avail: u32,
+ }
+
+-impl Bits<'_> {
++impl<'a> Bits<'a> {
+     #[inline(always)]
+-    fn peek32(&self) -> u32 {
++    fn new(data: &'a [u8], pos: usize, end: usize) -> Self {
++        Bits { data, pos, end, buf: 0, avail: 0 }
++    }
++
++    #[inline(always)]
++    fn refill(&mut self) {
+         let byte = self.pos >> 3;
+         let shift = self.pos & 7;
+         if let Some(chunk) = self.data.get(byte..byte + 8) {
+-            let raw = u64::from_be_bytes(chunk.try_into().unwrap());
+-            ((raw << shift) >> 32) as u32
++            let raw = u64::from_be_bytes(chunk.try_into().expect("eight-byte refill window"));
++            self.buf = raw << shift;
++            self.avail = 64 - shift as u32;
+         } else {
+-            self.peek32_tail(byte, shift)
++            self.refill_tail(byte, shift);
+         }
+     }
+
+     #[cold]
+     #[inline(never)]
+-    fn peek32_tail(&self, byte: usize, shift: usize) -> u32 {
+-        let mut buf = [0u8; 8];
++    fn refill_tail(&mut self, byte: usize, shift: usize) {
++        let mut tmp = [0u8; 8];
+         if let Some(tail) = self.data.get(byte..) {
+             let n = tail.len().min(8);
+-            buf[..n].copy_from_slice(&tail[..n]);
++            tmp[..n].copy_from_slice(&tail[..n]);
+         }
+-        let raw = u64::from_be_bytes(buf);
+-        ((raw << shift) >> 32) as u32
++        let raw = u64::from_be_bytes(tmp);
++        self.buf = raw << shift;
++        self.avail = 64 - shift as u32;
++    }
++
++    #[inline(always)]
++    fn peek32(&mut self) -> u32 {
++        if self.avail < 32 {
++            self.refill();
++        }
++        (self.buf >> 32) as u32
++    }
++
++    #[inline(always)]
++    fn consume_known(&mut self, n: u32) {
++        self.buf <<= n;
++        self.avail -= n;
++        self.pos += n as usize;
+     }
+
+     #[inline(always)]
+@@ -309,14 +334,38 @@ impl Bits<'_> {
+         if n == 0 {
+             return 0;
+         }
+-        let v = self.peek32() >> (32 - n);
++        if self.avail < n {
++            self.refill();
++        }
++        let v = (self.buf >> (64 - n)) as u32;
++        self.buf <<= n;
++        self.avail -= n;
+         self.pos += n as usize;
+         v
+     }
+
+     #[inline(always)]
+     fn bit(&mut self) -> bool {
+-        self.read(1) != 0
++        if self.avail == 0 {
++            self.refill();
++        }
++        let b = (self.buf as i64) < 0;
++        self.buf <<= 1;
++        self.avail -= 1;
++        self.pos += 1;
++        b
++    }
++
++    #[inline(always)]
++    fn skip(&mut self, n: usize) {
++        self.pos += n;
++        if n < self.avail as usize {
++            self.buf <<= n as u32;
++            self.avail -= n as u32;
++        } else {
++            self.buf = 0;
++            self.avail = 0;
++        }
+     }
+
+     #[inline(always)]
+@@ -430,7 +479,7 @@ impl Vlc {
+             let idx = ((v << VLC_PRIMARY_BITS) >> (32 - sub_bits)) as usize;
+             e = self.sub[base + idx];
+         }
+-        bits.pos += (e >> 24) as usize;
++        bits.consume_known(e >> 24);
+         (e & 0x00ff_ffff) as i32 - VLC_SYM_BIAS
+     }
+ }
+@@ -958,14 +1007,7 @@ impl Decoder {
+     /// Decodes one frame (`frame.data`, `frame.bits`) and appends
+     /// `FRAME_SAMPLES` interleaved samples per channel to `out`.
+     pub fn decode(&mut self, data: &[u8], bits: usize, out: &mut Vec<i16>) -> Result<(), Error> {
+-        let mut b = Bits {
+-            data,
+-            pos: 0,
+-            // Past the data there are only zeros to read. A count beyond it
+-            // would never let a stereo tile header overread, and its loop
+-            // takes no subframe on zero bits, so it would spin for good.
+-            end: bits.min(data.len().saturating_mul(8)),
+-        };
++        let mut b = Bits::new(data, 0, bits.min(data.len().saturating_mul(8)));
+         let len = b.read(LENGTH_BITS) as usize;
+         let result = self.frame(&mut b, len);
+         if result.is_err() {
+@@ -1360,7 +1402,7 @@ impl Decoder {
+                 let len = b.read(4);
+                 fill = b.read(len) as usize + 1;
+             }
+-            b.pos += fill;
++            b.skip(fill);
+         }
+         if b.bit() {
+             return Err(Error("reserved bit"));
+@@ -2009,11 +2051,7 @@ mod tests {
+                 let i = t.codes.partition_point(|entry| entry.0 <= v) - 1;
+                 let (_, exp_len, exp_sym) = t.codes[i];
+                 let data = v.to_be_bytes();
+-                let mut bits = Bits {
+-                    data: &data,
+-                    pos: 0,
+-                    end: 32,
+-                };
++                let mut bits = Bits::new(&data, 0, 32);
+                 let got_sym = t.read(&mut bits);
+                 assert_eq!((got_sym, bits.pos), (exp_sym, exp_len as usize), "v={v:#010x}");
+             }
+@@ -2088,7 +2126,7 @@ mod tests {
+     #[test]
+     fn stereo_fixture_declares_the_coded_payload_and_two_trailer_bits() {
+         let (mut decoder, frame, bits) = stereo_frame();
+-        let mut reader = Bits { data: &frame, pos: 0, end: bits };
++        let mut reader = Bits::new(&frame, 0, bits);
+         let declared = reader.read(LENGTH_BITS) as usize;
+         assert_eq!(declared, bits);
+         decoder.frame(&mut reader, declared).unwrap();
+@@ -2269,11 +2307,7 @@ mod tests {
+             let mut sum = 0i64;
+             let started = std::time::Instant::now();
+             for step in 0..vlc_iters {
+-                let mut b = Bits {
+-                    data: &vlc_buf,
+-                    pos: (step * 17) % ((vlc_buf.len() - 8) * 8),
+-                    end: vlc_buf.len() * 8,
+-                };
++                let mut b = Bits::new(&vlc_buf, (step * 17) % ((vlc_buf.len() - 8) * 8), vlc_buf.len() * 8);
+                 for t in tables {
+                     sum = sum.wrapping_add(i64::from(t.read(&mut b)));
+                 }

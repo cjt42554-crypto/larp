@@ -1,0 +1,3 @@
+mutation	rejected_arm	bits	expected	actual	exit_status
+half-bias	4649-preserve-pcm	377fffff	0	1	101
+nan-mask	count-halves	7f800001	0	-32768	101

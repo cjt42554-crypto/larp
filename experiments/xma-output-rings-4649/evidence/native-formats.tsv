@@ -1,0 +1,7 @@
+arm	formats_passed	formats_failed	formats_ignored	xma_passed	xma_ignored	non_finite_carry_test
+145c1169	88	0	6	24	4	PASS
+06e452d9	90	0	7	26	5	PASS
+f21a0d60	88	0	6	24	4	-
+buffered	90	0	7	26	5	PASS
+4649-exact-pcm	88	0	6	24	4	-
+4649-preserve-pcm	88	0	6	24	4	-
