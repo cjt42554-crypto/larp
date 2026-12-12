@@ -1,0 +1,165 @@
+--- a/crates/larp-shader/src/emit/lower.rs
++++ b/crates/larp-shader/src/emit/lower.rs
+@@ -3731,5 +3731,6 @@
+                         && !name.starts_with("v_cmpx")
+                         && !name.starts_with("v_div_fmas")
+-                        && !name.contains("lane") =>
++                        && !name.contains("lane")
++                        && !numeric_select(inst, st) =>
+                 {
+                     let reads_dst = matches!(
+@@ -4688,7 +4689,21 @@
+ }
+
+-/// Masks held as numbers or constant lane sets in guards or lane branches: the lane tests its
+-/// own bit by its console lane.
+-fn lane_constant_masks(st: &Structured) -> bool {
++/// The mask a select reads, including an SGPR holding ordinary numeric data.
++fn select_mask(inst: &Inst) -> Option<Value> {
++    let Fields::Valu(v) = &inst.fields else { return None };
++    let &Operand::Scalar { code, .. } = v.src.get(2)? else { return None };
++    if code == NULL || inst.name() != "v_cndmask_b32" {
++        return None;
++    }
++    inst.read(Reg::S(code))
++}
++
++/// The number may be the same in every lane, yet each lane tests a different bit.
++pub(super) fn numeric_select(inst: &Inst, st: &Structured) -> bool {
++    select_mask(inst).is_some_and(|m| !st.masks.contains_key(&m))
++}
++
++/// Guards, branches and selects test their own bit of numeric masks by console lane.
++fn lane_constant_masks(p: &Program, st: &Structured) -> bool {
+     let whens = st.exits.iter().filter_map(|e| match *e {
+         LaneExit::Branch { when, .. } => Some(when),
+@@ -4696,8 +4711,13 @@
+     });
+     let mut work: Vec<Bool> = st.guards.iter().flatten().flatten().copied().chain(whens).collect();
+-    // Through lane-mask joins too: an edge that brings a number or a constant lane set needs
+-    // the lane's own bit of it.
+-    // shortcut: masks only selects read (`v_cndmask_b32`, carries in) are not followed; such
+-    // a program still stops with "a constant lane mask" or "an opaque lane mask".
++    // A select may be the only use of the mask. A numeric SGPR is read directly
++    // by the select. A tracked condition may itself depend on a numeric mask.
++    for value in p.blocks.iter().flat_map(|b| &b.insts).filter_map(select_mask) {
++        match st.masks.get(&value) {
++            Some(&condition) => work.push(condition),
++            None => return true,
++        }
++    }
++    // Through lane-mask joins too: an edge may bring a number or a constant lane set.
+     let (mut seen, mut joins) = (HashSet::new(), HashSet::new());
+     while let Some(g) = work.pop() {
+@@ -5441,4 +5461,5 @@
+         }
+         let mut console_lanes = false;
++        let mut linear_uniform = None;
+         // LDS accesses get a group barrier each (a console wave split in two host waves)
+         let mut split_lds = false;
+@@ -5467,7 +5488,34 @@
+             // each host wave on its own, with no barrier but the console's ([`super::by_hash::OWN_BARRIERS`])
+             let own_barriers = own_barriers.is_some() && LOCAL_WAVES.get();
++            // The first lane can differ between host and console waves even when
++            // nothing else reads a lane. Only introduce an exchange where every
++            // thread reaches every read together. Check this once, on first use.
++            let straight = std::cell::LazyCell::new(|| {
++                let [block] = p.blocks.as_slice() else { return false };
++                let width = if p.wave64 { 64 } else { 32 };
++                block.exit == Exit::End
++                    && block.preds.is_empty()
++                    && cs.threads.iter().product::<u32>().is_multiple_of(width)
++                    && cs.lds_bytes() == 0
++                    && !LOCAL_WAVES.get()
++                    && !in_lane_pairs()
++                    && x.res.waterfall.reads.is_empty()
++                    && x.st.guards[0].iter().all(Option::is_none)
++                    && !block.insts.iter().any(|i| i.name() == "s_barrier")
++            });
++            let mut varying_first = |inst: &Inst| {
++                if !*straight {
++                    return false;
++                }
++                let Fields::Valu(v) = &inst.fields else { return false };
++                let Some(&Operand::Vector { reg, .. }) = v.src.first() else { return false };
++                let Some(value) = inst.read(Reg::V(reg)) else { return false };
++                let same = linear_uniform.get_or_insert_with(|| lane_uniform(p, x.st, &[true]));
++                !same.contains(&value)
++            };
+             // Code reading other lanes needs the console's wave size and
+             // lane order; so do lane masks read as numbers, and LDS shared
+             // within one wave, where the console compiler leaves out barriers.
++            let masks = std::cell::LazyCell::new(|| lane_constant_masks(p, x.st));
+             console_lanes = insts().any(|i| {
+                 let n = i.name();
+@@ -5477,7 +5525,8 @@
+                     || n.starts_with("v_mbcnt")
+                     || matches!(n, "v_readlane_b32" | "v_writelane_b32")
++                    || (n == "v_readfirstlane_b32" && varying_first(i))
+                     || matches!(&i.fields, Fields::Valu(v) if v.dpp.is_some())
+                     || reads_mask_as_data(x.st, i)
+-            }) || lane_constant_masks(x.st)
++            }) || *masks
+                 // (a branch the wave takes together asks the wave)
+                 || !x.st.wide.is_empty();
+@@ -5499,7 +5548,8 @@
+                     n.starts_with("v_mbcnt")
+                         || matches!(n, "v_readlane_b32" | "v_writelane_b32")
++                        || (n == "v_readfirstlane_b32" && varying_first(i))
+                         || n.starts_with("ds_permute")
+                         || reads_mask_as_data(x.st, i)
+-                }) || lane_constant_masks(x.st)
++                }) || *masks
+                     || !x.st.wide.is_empty();
+                 if !crosses && (s.lds_dwords == 0 || group <= 32) {
+@@ -5789,5 +5839,7 @@
+             local_any: LOCAL_ANY.get(),
+             uniform: match &exchange {
+-                Some((_, false, all)) if !LOCAL_WAVES.get() => lane_uniform(p, x.st, all),
++                Some((_, false, all)) if !LOCAL_WAVES.get() => {
++                    linear_uniform.unwrap_or_else(|| lane_uniform(p, x.st, all))
++                }
+                 _ => HashSet::new(),
+             },
+--- a/crates/larp-shader/src/emit/alike.rs
++++ b/crates/larp-shader/src/emit/alike.rs
+@@ -198,5 +198,5 @@
+                 continue;
+             }
+-            if alike_nowhere(inst) {
++            if alike_nowhere(inst, st) {
+                 continue;
+             }
+@@ -560,5 +560,5 @@
+                 _ => {}
+             }
+-            if alike_nowhere(inst) {
++            if alike_nowhere(inst, st) {
+                 return (false, false);
+             }
+@@ -567,5 +567,5 @@
+         }
+         // a load at an address alike in every lane reads one value
+-        Fields::Buffer { .. } | Fields::Image { .. } if !alike_nowhere(inst) => {
++        Fields::Buffer { .. } | Fields::Image { .. } if !alike_nowhere(inst, st) => {
+             (operands() && guard(), false)
+         }
+@@ -576,8 +576,8 @@
+ /// Whether [`rule`] takes what `inst` writes as alike nowhere, whatever else is alike and
+ /// wherever the wave stands: the DPP and SDWA forms, `v_mbcnt`, `v_cmpx`, the lane operations
+-/// but the first-lane and lane reads, a VALU that names EXEC as a source (a lane mask read lane
+-/// by lane), and the memory instructions but buffer and image loads (LDS loads, stores and
+-/// atomics). [`Alike::makers`] neither marks nor follows such a value.
+-fn alike_nowhere(inst: &Inst) -> bool {
++/// but the first-lane and lane reads, a select on a numeric mask, a VALU that names EXEC as a
++/// source (a lane mask read lane by lane), and the memory instructions but buffer and image
++/// loads (LDS loads, stores and atomics). [`Alike::makers`] neither marks nor follows such a value.
++fn alike_nowhere(inst: &Inst, st: &Structured) -> bool {
+     let name = inst.name();
+     match &inst.fields {
+@@ -593,4 +593,5 @@
+                     || name.starts_with("v_cmpx")
+                     || name.contains("lane")
++                    || super::lower::numeric_select(inst, st)
+                     || reads_exec)
+         }

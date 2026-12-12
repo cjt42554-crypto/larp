@@ -1,0 +1,3 @@
+variant	status	minimum	maximum	filtered
+red	failed	0	4294967295	228
+green	passed	NA	NA	228

@@ -1,0 +1,9 @@
+card	variant	result	lane	got	expected
+nvidia	wave-red-debug	failed	32	45	13
+nvidia	wave-green-debug	passed	NA	NA	NA
+nvidia	wave-red-opt	failed	32	45	13
+nvidia	wave-green-opt	passed	NA	NA	NA
+radeon	wave-red-debug	passed	NA	NA	NA
+radeon	wave-green-debug	passed	NA	NA	NA
+radeon	wave-red-opt	passed	NA	NA	NA
+radeon	wave-green-opt	passed	NA	NA	NA
