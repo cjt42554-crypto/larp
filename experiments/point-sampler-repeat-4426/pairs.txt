@@ -1,0 +1,14 @@
+signed-imul
+high-imul
+imul-insert
+insert-recip
+recip-plainbits
+narrow-imul
+narrow-insert
+narrow-recip
+narrow-plainbits
+biased-imul
+biased-insert
+biased-recip
+biased-plainbits
+biased-narrow

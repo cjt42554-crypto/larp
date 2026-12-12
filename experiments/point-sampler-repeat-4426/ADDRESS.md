@@ -1,0 +1,9 @@
+# Physical point-sampler address readbacks
+
+Each variant is paired with the `signed` two-product integer reference on both recorded adapters. The fixture uses a one-level `R32_FLOAT` texture where texel `x` stores the exact value `65536 + x`, and a separate zero border value. The captured grid covers widths 20, 80, and 16,384, the wrap, mirror, clamp, mirror-once and border modes, and offsets 0, −8 and +7. The matrix also toggles the listed-shader gate and truncating sampler bit. The coordinate corpus places adjacent binary32 words on both sides of cell boundaries and includes signed zero, subnormals, guard boundary values and nonfinite controls. [Address fixture](fixtures/mip_hybrid_check.rs).
+
+For an in-range finite coordinate `u`, the independent reference rounds the exact product `u × width × 256` to a nearest-even integer, then floors after dividing by 256. It applies the immediate integer offset and the chosen address mode to obtain an expected sampled word. The implementation uses exact rational arithmetic on decoded binary32 inputs. [Address verifier](tools/verify_address.py).
+
+Each variant/adapter capture contains 18,360 unique input keys. Of these, 4,365 are directly checked against the independent formula, 13,770 exercise listed/truncation gates, and 225 are outside the finite-coordinate guard. All ten captures matched their signed table byte for byte, including controls. The 183,600 matching rows include 43,650 independent oracle matches. All 600 candidate shader validations passed DXV. [Address results](results/address.tsv), [raw address tables](evidence/address/), [address shader validation metadata](evidence/address-containers.tsv).
+
+The capture resolves an address into the sampled texel value. It uses the finite widths and combinations above for device validation. The broader integer and binary32 center reasoning uses the explicit CPU arithmetic model. [Arithmetic proof and counterexamples](proof/README.md).

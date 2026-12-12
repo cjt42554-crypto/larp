@@ -1,0 +1,15 @@
+pair	cells	ab_ba_sign_reversals	max_ab_ba_gap_4096_pp	max_ab_ba_gap_16384_pp	max_adjacent_balance_shift_pp
+signed-imul	16	0	0.6941	0.1894	0.3292
+high-imul	16	0	0.3374	0.0743	0.3004
+imul-insert	16	0	0.6296	0.1748	0.2937
+insert-recip	16	8	0.1060	0.0606	0.0936
+recip-plainbits	16	0	0.6734	0.0457	0.2056
+narrow-imul	16	0	0.2408	0.1969	0.3477
+narrow-insert	16	0	0.3909	0.1969	0.2429
+narrow-recip	16	0	0.1044	0.1439	0.3347
+narrow-plainbits	16	0	0.2415	0.0256	0.2420
+biased-imul	16	0	2.7768	0.8668	0.6140
+biased-insert	16	0	1.1112	0.3232	1.4490
+biased-recip	16	0	1.9514	0.2231	1.4823
+biased-plainbits	16	0	21.6056	0.3583	4.6231
+biased-narrow	16	0	2.2265	0.1888	0.3600

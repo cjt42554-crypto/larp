@@ -1,0 +1,15 @@
+pair	campaign
+signed-imul	initial
+high-imul	initial
+imul-insert	initial
+insert-recip	initial
+recip-plainbits	initial
+narrow-imul	scoped-rerun
+narrow-insert	scoped-rerun
+narrow-recip	scoped-rerun
+narrow-plainbits	scoped-rerun
+biased-imul	initial
+biased-insert	initial
+biased-recip	initial
+biased-plainbits	initial
+biased-narrow	scoped-rerun

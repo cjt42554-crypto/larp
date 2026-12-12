@@ -1,0 +1,15 @@
+pair	campaign
+signed-imul	single-run
+high-imul	single-run
+imul-insert	single-run
+insert-recip	single-run
+recip-plainbits	single-run
+narrow-imul	single-run
+narrow-insert	single-run
+narrow-recip	single-run
+narrow-plainbits	single-run
+biased-imul	single-run
+biased-insert	single-run
+biased-recip	single-run
+biased-plainbits	single-run
+biased-narrow	single-run
