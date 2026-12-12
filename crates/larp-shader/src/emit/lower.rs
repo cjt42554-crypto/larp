@@ -6464,7 +6464,7 @@ impl<'a> Lower<'a> {
                     && fixed.left.is_empty()
                     && FirstReads::supports(p, &fixed.readers)
                 {
-                    first_reads = Some(Box::new(FirstReads::new(&mut s, group)));
+                    first_reads = Some(Box::new(FirstReads::new(&mut s, group, p)));
                 } else {
                     console_lanes = true;
                 }
@@ -9962,8 +9962,12 @@ impl<'a> Lower<'a> {
 
     /// A group barrier with an LDS fence in `block`.
     fn group_sync(&mut self, block: usize) {
+        self.group_sync_mode(block, MEETING_MODE);
+    }
+
+    fn group_sync_mode(&mut self, block: usize, mode: u32) {
         self.meets.push(self.ir_block(block));
-        let mode = self.s.m.i32(MEETING_MODE);
+        let mode = self.s.m.i32(mode);
         let void = self.s.t.void;
         self.s.op(block, "barrier", Attr::NoDuplicate, void, 80, &[mode]);
     }
@@ -19288,8 +19292,9 @@ impl<'a> Lower<'a> {
         }
         let site = (b, i);
         let guard = self.guard(b, i)?;
-        let c = self.cur;
         let store = name.starts_with("buffer_store_");
+        let published = if store { self.final_word()? } else { None };
+        let c = self.cur;
         // DXIL atomic operations: add, and, or, xor, signed and unsigned
         // min and max, exchange; compare-exchange apart.
         let atomic = match name.strip_prefix("buffer_atomic_") {
@@ -19636,8 +19641,10 @@ impl<'a> Lower<'a> {
         }
         if store {
             let regs = if d16 { count.div_ceil(2) } else { count };
-            let mut vals =
-                self.vgprs(inst, data.as_ref().ok_or("buffer store data")?, regs as u8)?;
+            let mut vals = match published {
+                Some(value) => vec![value],
+                None => self.vgprs(inst, data.as_ref().ok_or("buffer store data")?, regs as u8)?,
+            };
             if d16 {
                 // Moving halves (`halves`), each 16 bits as they are.
                 // Otherwise d16 data is taken as f16, widened for the 32-bit
