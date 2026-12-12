@@ -1,0 +1,10 @@
+00581af22f1573f1fd5fab9ccc336cc5d3feaae02228a55ca8ee10ad5b33ddc3  ./README.md
+05a85e5c68ee6e69f8f9186eb50287dd2671e7b419f4ad09b6b8e403385e30de  ./check.rs
+c6dc77ce3043f6509dfa30c4019bf6e357f96a2609cf5d05f030b4a6526163f0  ./evidence/dependency-tests.tsv
+2f3eec73fc088dce5cad5be2031db23e8beac048aeb130acc0a40b0945ac38d4  ./evidence/environment.tsv
+867bb9ffcdfac9e02730164fc43c69bb0c3fc192bcfaebd5b5afff56b86ff2a0  ./evidence/matrix.tsv
+86247647d85355840fc68b06b5a6e28158a30613ceac85f8883a8972e6d29f0a  ./fast-bcpack-prefix.patch
+4e961e104d5ede4cdf60c6630380f5176af9de658c137a06022a5a8d4fb267a2  ./larp-wrapper.patch
+677e2780db2fddc44786bc7985519d04d5427da3cdc9f2cc1bc72292fe7826f3  ./reproduce.sh
+0fb2cdb7464ba2201bfc04f9e340dde5d637f89cd6b44b9128193a6ae733d9fa  ./sources.sha256
+c587d5adea79419131704e1c30ff550b7e055128a3080ba49706fc0803c9a748  ./summarize.py

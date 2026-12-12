@@ -1,0 +1,12 @@
+field	value
+processor	AMD Ryzen 9 9955HX 16-Core Processor
+system	Linux 7.0.0-48-generic x86_64
+rustc	rustc 1.100.1 (20ddd0171 2026-11-25)
+qemu	qemu-x86_64 version 10.2.1 (Debian 1:10.2.1+ds-1ubuntu3.4)
+flags	rustc -O with default baseline x86-64 target, QEMU -cpu max,avx2=off
+larp-formats (original)	test result: ok. 73 passed; 0 failed; 4 ignored; 0 measured; 0 filtered out; finished in 2.07s
+fast-bcpack (original)	test result: ok. 9 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.82s
+larp-formats (patched)	test result: ok. 73 passed; 0 failed; 4 ignored; 0 measured; 0 filtered out; finished in 2.04s
+fast-bcpack (patched)	test result: ok. 9 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.84s
+nonzero-tail regression (old decode)	test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 76 filtered out; finished in 0.00s
+nonzero-tail regression (decode_prefix)	test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 76 filtered out; finished in 0.00s

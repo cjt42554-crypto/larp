@@ -1,0 +1,204 @@
+--- a/src/format.rs
++++ b/src/format.rs
+@@ -124,10 +124,22 @@
+         chunk: &[u8],
+         blocks: usize,
+     ) -> Result<crate::rans::LaneOutput, crate::rans::DecodeError> {
++        self.decode_symbols_with_tail::<false>(chunk, blocks)
++    }
++
++    pub(crate) fn decode_symbols_with_tail<const ALLOW_TRAILING_BYTES: bool>(
++        self,
++        chunk: &[u8],
++        blocks: usize,
++    ) -> Result<crate::rans::LaneOutput, crate::rans::DecodeError> {
+         let target = blocks
+             .checked_mul(self.symbols_per_block())
+             .ok_or_else(|| crate::rans::DecodeError::Invalid("symbol count overflow".into()))?;
+-        let lanes = crate::rans::decode_slice(chunk, self.alphabet_bits(), target)?;
++        let lanes = if ALLOW_TRAILING_BYTES {
++            crate::rans::decode_lanes_simd(chunk, self.alphabet_bits(), target)
++        } else {
++            crate::rans::decode_slice(chunk, self.alphabet_bits(), target)
++        }?;
+         for (lane, &bits) in self.alphabet_bits().iter().enumerate() {
+             // A max instead of `any`: it vectorizes.
+             if lanes.lane(lane).iter().fold(0, |m, &s| m.max(s)) >= 1u16 << (bits + 1) {
+--- a/src/lib.rs
++++ b/src/lib.rs
+@@ -90,6 +90,22 @@
+ /// a CPU with AVX2 a thread decodes a chunk no larger than one it decoded
+ /// before without allocating.
+ pub fn decode(bc: u8, src: &[u8], dst: &mut [u8], tables: &Tables) -> Result<(), Error> {
++    decode_with_tail::<false>(bc, src, dst, tables)
++}
++
++/// Like [`decode`], accepting any bytes after the lanes finish decoding
++/// the requested blocks. A stream that runs out still returns an error
++/// and leaves `dst` untouched.
++pub fn decode_prefix(bc: u8, src: &[u8], dst: &mut [u8], tables: &Tables) -> Result<(), Error> {
++    decode_with_tail::<true>(bc, src, dst, tables)
++}
++
++fn decode_with_tail<const ALLOW_TRAILING_BYTES: bool>(
++    bc: u8,
++    src: &[u8],
++    dst: &mut [u8],
++    tables: &Tables,
++) -> Result<(), Error> {
+     use format::Mode;
+     let mode = match bc {
+         1 => Mode::Bc1,
+@@ -109,14 +125,17 @@
+     }
+     needs_bc2(mode, tables)?;
+     let done = RECORDS.with_borrow_mut(|records| {
+-        let done = decode_records(mode, src, dst, tables, records).is_some();
++        let done = decode_records::<ALLOW_TRAILING_BYTES>(mode, src, dst, tables, records)
++            .is_some();
+         if records.capacity() > RETAINED_RECORDS {
+             *records = Vec::new();
+         }
+         done
+     });
+     if !done {
+-        dst.copy_from_slice(&decode_chunk_lanes(mode, src, dst.len() / size, tables)?.blocks);
++        dst.copy_from_slice(
++            &decode_chunk_lanes::<ALLOW_TRAILING_BYTES>(mode, src, dst.len() / size, tables)?.blocks,
++        );
+     }
+     Ok(())
+ }
+@@ -157,7 +176,7 @@
+     needs_bc2(mode, tables)?;
+     if let Some(mut out) = zeroed(blocks.checked_mul(mode.block_bytes())) {
+         if let Some((dictionary_refs, consumed, cycles)) =
+-            decode_records(mode, chunk, &mut out, tables, &mut Vec::new())
++            decode_records::<false>(mode, chunk, &mut out, tables, &mut Vec::new())
+         {
+             return Ok(DecodedChunk {
+                 blocks: out,
+@@ -168,7 +187,7 @@
+             });
+         }
+     }
+-    decode_chunk_lanes(mode, chunk, blocks, tables)
++    decode_chunk_lanes::<false>(mode, chunk, blocks, tables)
+ }
+
+ fn needs_bc2(mode: format::Mode, tables: &Tables) -> Result<(), rans::DecodeError> {
+@@ -189,14 +208,14 @@
+     Some(v)
+ }
+
+-fn decode_chunk_lanes(
++fn decode_chunk_lanes<const ALLOW_TRAILING_BYTES: bool>(
+     mode: format::Mode,
+     chunk: &[u8],
+     blocks: usize,
+     t: &Tables,
+ ) -> Result<DecodedChunk, rans::DecodeError> {
+     use format::Mode;
+-    let lanes = mode.decode_symbols(chunk, blocks)?;
++    let lanes = mode.decode_symbols_with_tail::<ALLOW_TRAILING_BYTES>(chunk, blocks)?;
+     let (blocks, dictionary_refs, unfitted_blocks) = match mode {
+         Mode::Bc6h => {
+             let r = bc6h::assemble(&lanes, &t.bc6h)?;
+@@ -243,7 +262,7 @@
+ /// give them, into `out` (whole blocks): the dictionary references, the
+ /// bytes consumed and the clocks. `None`, with `out` untouched, sends the
+ /// chunk down the general path, which also reports every error.
+-fn decode_records(
++fn decode_records<const ALLOW_TRAILING_BYTES: bool>(
+     mode: format::Mode,
+     chunk: &[u8],
+     out: &mut [u8],
+@@ -251,7 +270,7 @@
+     records: &mut Vec<u8>,
+ ) -> Option<(usize, usize, u64)> {
+     use format::Mode;
+-    let (consumed, cycles) = rans::decode_records(
++    let (consumed, cycles) = rans::decode_records::<ALLOW_TRAILING_BYTES>(
+         chunk,
+         mode.alphabet_bits(),
+         out.len() / mode.block_bytes(),
+@@ -296,10 +315,10 @@
+                 padded.extend([0, 0, 0, 7]);
+                 inputs.push(padded);
+                 for input in &inputs {
+-                    let lanes = decode_chunk_lanes(mode, input, blocks, t);
++                    let lanes = decode_chunk_lanes::<false>(mode, input, blocks, t);
+                     let mut out = vec![0; blocks * mode.block_bytes()];
+                     let Some((dictionary_refs, consumed, cycles)) =
+-                        decode_records(mode, input, &mut out, t, &mut Vec::new())
++                        decode_records::<false>(mode, input, &mut out, t, &mut Vec::new())
+                     else {
+                         assert!(out.iter().all(|&b| b == 0), "{mode:?}: a refusal wrote");
+                         continue;
+@@ -319,7 +338,7 @@
+                     );
+                 }
+             }
+-            if rans::decode_records(&[0], &[0], 1, 1, &mut Vec::new()).is_some()
++            if rans::decode_records::<false>(&[0], &[0], 1, 1, &mut Vec::new()).is_some()
+                 || cfg!(target_arch = "x86_64")
+             {
+                 assert!(
+--- a/src/rans.rs
++++ b/src/rans.rs
+@@ -1157,10 +1157,11 @@
+ }
+
+ /// The lanes of a chunk as one record per block (see `avx2::decode_records`),
+-/// with [`decode_slice`]'s padding check: the bytes consumed and the clocks.
++/// returning the bytes consumed and the clocks. Unless trailing bytes
++/// are allowed, it applies [`decode_slice`]'s zero-padding check.
+ /// `None` where the vector decoder is missing or the chunk needs the general
+ /// path.
+-pub(crate) fn decode_records(
++pub(crate) fn decode_records<const ALLOW_TRAILING_BYTES: bool>(
+     data: &[u8],
+     alphabet_bits: &[u8],
+     blocks: usize,
+@@ -1172,9 +1173,7 @@
+         // SAFETY: the CPU has the features `avx2::decode_records` is built for.
+         let (consumed, cycles) =
+             unsafe { avx2::decode_records(data, alphabet_bits, blocks, per, records) }?;
+-        return data[consumed..]
+-            .iter()
+-            .all(|&b| b == 0)
++        return (ALLOW_TRAILING_BYTES || data[consumed..].iter().all(|&b| b == 0))
+             .then_some((consumed, cycles));
+     }
+     let _ = (data, alphabet_bits, blocks, per, records);
+--- a/tests/decode.rs
++++ b/tests/decode.rs
+@@ -85,3 +85,28 @@
+     );
+     assert!(dst.iter().all(|&b| b == 7));
+ }
++
++#[test]
++fn only_the_prefix_entry_point_accepts_nonzero_padding() {
++    let tables = encode::tables(9);
++    for mode in Mode::ALL {
++        for blocks in [1, 17, 255, 256, 257] {
++            let (packed, _) = encode::synthetic(mode, 11, blocks, 300, &tables);
++            let clean = fast_bcpack::decode_chunk(mode, &packed, blocks, &tables).unwrap();
++            let prefix = &packed[..clean.consumed];
++            let mut padded = prefix.to_vec();
++            padded.extend([0, 0x81, 0, 0x7f]);
++
++            let mut dst = vec![0x55; blocks * mode.block_bytes()];
++            assert!(fast_bcpack::decode(bc(mode), &padded, &mut dst, &tables).is_err());
++            assert!(dst.iter().all(|&b| b == 0x55));
++            fast_bcpack::decode_prefix(bc(mode), &padded, &mut dst, &tables).unwrap();
++            assert_eq!(dst, clean.blocks, "{mode:?} with {blocks} blocks");
++
++            dst.fill(0x83);
++            let short = &prefix[..prefix.len() - 1];
++            assert!(fast_bcpack::decode_prefix(bc(mode), short, &mut dst, &tables).is_err());
++            assert!(dst.iter().all(|&b| b == 0x83));
++        }
++    }
++}

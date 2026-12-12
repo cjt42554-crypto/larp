@@ -1,0 +1,11 @@
+Test file	Passed	Failed	Ignored
+src/lib.rs	9	0	0
+tests/allocations.rs	1	0	0
+tests/audit.rs	6	0	0
+tests/bc1_complete.rs	1	0	0
+tests/bc2.rs	3	0	0
+tests/bc6h.rs	9	0	0
+tests/decode.rs	5	0	0
+tests/modes.rs	6	0	0
+tests/roundtrip.rs	11	0	0
+tests/table_file.rs	5	0	0

@@ -1,0 +1,72 @@
+--- a/crates/larp-formats/src/bcpack.rs
++++ b/crates/larp-formats/src/bcpack.rs
+@@ -25,14 +25,15 @@
+     }
+ }
+
+-/// Unpacks `src`, a stream of BC format `bc`, into `dst`, whose length gives
+-/// the block count. `dst` is left untouched on an error. Each thread keeps the
+-/// crate's record buffer, in host memory, between calls: up to 8 MiB, the
+-/// records of a 4 MiB BC6H or BC7 request. So on a CPU with AVX2 a warm
+-/// worker decodes without allocating; the scalar fallback allocates on every
+-/// call.
++/// The size of `dst` determines how many blocks of format `bc` to unpack.
++/// Bytes after the last one needed by the lanes are ignored. On any error,
++/// including a truncated stream, `dst` stays unchanged.
++///
++/// Each thread retains up to 8 MiB of record storage between calls, enough
++/// for a 4 MiB BC6H or BC7 request. A warm AVX2 worker can reuse that space.
++/// The scalar fallback allocates on each call.
+ pub fn decode(bc: u8, src: &[u8], dst: &mut [u8], tables: &Tables) -> Result<(), Error> {
+-    fast_bcpack::decode(bc, src, dst, &tables.0)
++    fast_bcpack::decode_prefix(bc, src, dst, &tables.0)
+ }
+
+ #[cfg(test)]
+@@ -62,13 +63,15 @@
+     }
+
+     #[test]
+-    fn refuses_a_nonzero_byte_after_the_stream() {
++    fn ignores_bytes_after_the_last_bc1_or_bc4_block() {
+         let tables = Tables::builtin().unwrap();
+-        let mut packed = unhex(BC1);
+-        packed.push(1);
+-        let mut out = [7; 8];
+-        assert!(decode(1, &packed, &mut out, &tables).is_err());
+-        assert_eq!(out, [7; 8]);
++        for (bc, packed, expected) in [(1, BC1, "00000000aaaaaaaa"), (4, BC4, "8080499224499224")] {
++            let mut packed = unhex(packed);
++            packed.extend([0, 0xa5, 0xff]);
++            let mut out = [7; 8];
++            decode(bc, &packed, &mut out, &tables).unwrap();
++            assert_eq!(out.as_slice(), unhex(expected), "BC{bc}");
++        }
+     }
+
+     #[test]
+@@ -298,15 +301,18 @@
+                 continue;
+             }
+             for cut in [1, packed.len() / 2] {
++                let sentinel = if cut == 1 { 0x39 } else { 0x83 };
++                out.fill(sentinel);
+                 let truncated = decode(case.bc, &packed[..cut], &mut out, &tables);
+                 assert!(truncated.is_err(), "{} cut at {cut}", case.name);
++                assert!(out.iter().all(|&byte| byte == sentinel), "{} cut at {cut}", case.name);
+             }
+-            let mut padded = [&packed[..], &[0; 8]].concat();
+-            decode(case.bc, &padded, &mut out, &tables).expect(case.name);
+-            assert_eq!(fnv(&out), case.hash, "{} padded with zeros", case.name);
+-            padded.push(1);
+-            let tail = decode(case.bc, &padded, &mut out, &tables);
+-            assert!(tail.is_err(), "{} with a nonzero tail", case.name);
++            for tail in [[0; 8], [0, 0, 0x81, 0, 0xff, 0, 0, 1]] {
++                let padded = [&packed[..], &tail].concat();
++                out.fill(0xfb);
++                decode(case.bc, &padded, &mut out, &tables).expect(case.name);
++                assert_eq!(fnv(&out), case.hash, "{} with tail {tail:02x?}", case.name);
++            }
+         }
+     }
+ }
