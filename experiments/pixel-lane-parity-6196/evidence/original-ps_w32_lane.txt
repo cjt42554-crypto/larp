@@ -1,0 +1,4 @@
+error: Output Semantic 'SV_Coverage' should have a packing location of -1.
+error: SV_Coverage must be uint.
+Function: main: error: Not all elements of output SV_Coverage were written.
+Validation failed.
