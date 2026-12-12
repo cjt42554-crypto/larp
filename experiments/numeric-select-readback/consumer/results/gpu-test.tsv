@@ -1,0 +1,7 @@
+card	variant	result	lane	got	expected
+nvidia	retest-opt	failed	32	29	13
+nvidia	clean-opt	passed	NA	NA	NA
+nvidia	clean-debug	passed	NA	NA	NA
+radeon	retest-opt	passed	NA	NA	NA
+radeon	clean-opt	passed	NA	NA	NA
+radeon	clean-debug	passed	NA	NA	NA

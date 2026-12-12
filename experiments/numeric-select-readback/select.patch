@@ -1,0 +1,57 @@
+--- a/crates/larp-shader/src/emit/lower.rs
++++ b/crates/larp-shader/src/emit/lower.rs
+@@ -4688,7 +4688,6 @@
+ }
+
+-/// Masks held as numbers or constant lane sets in guards or lane branches: the lane tests its
+-/// own bit by its console lane.
+-fn lane_constant_masks(st: &Structured) -> bool {
++/// Guards, branches and selects test their own bit of numeric masks by console lane.
++fn lane_constant_masks(p: &Program, st: &Structured) -> bool {
+     let whens = st.exits.iter().filter_map(|e| match *e {
+         LaneExit::Branch { when, .. } => Some(when),
+@@ -4696,8 +4695,20 @@
+     });
+     let mut work: Vec<Bool> = st.guards.iter().flatten().flatten().copied().chain(whens).collect();
+-    // Through lane-mask joins too: an edge that brings a number or a constant lane set needs
+-    // the lane's own bit of it.
+-    // shortcut: masks only selects read (`v_cndmask_b32`, carries in) are not followed; such
+-    // a program still stops with "a constant lane mask" or "an opaque lane mask".
++    // A select may be the only use of the mask. A numeric SGPR is read directly
++    // by the select. A tracked condition may itself depend on a numeric mask.
++    for inst in p.blocks.iter().flat_map(|b| &b.insts) {
++        let Fields::Valu(v) = &inst.fields else { continue };
++        let Some(&Operand::Scalar { code, .. }) = v.src.get(2) else { continue };
++        if inst.name() != "v_cndmask_b32" || code == NULL {
++            continue;
++        }
++        let Some(value) = inst.read(Reg::S(code)) else { continue };
++        if let Some(&condition) = st.masks.get(&value) {
++            work.push(condition);
++        } else if !p.wave64 || inst.read(Reg::S(code + 1)).is_some() {
++            return true;
++        }
++    }
++    // Through lane-mask joins too: an edge may bring a number or a constant lane set.
+     let (mut seen, mut joins) = (HashSet::new(), HashSet::new());
+     while let Some(g) = work.pop() {
+@@ -5470,4 +5481,5 @@
+             // lane order; so do lane masks read as numbers, and LDS shared
+             // within one wave, where the console compiler leaves out barriers.
++            let masks = std::cell::LazyCell::new(|| lane_constant_masks(p, x.st));
+             console_lanes = insts().any(|i| {
+                 let n = i.name();
+@@ -5479,5 +5491,5 @@
+                     || matches!(&i.fields, Fields::Valu(v) if v.dpp.is_some())
+                     || reads_mask_as_data(x.st, i)
+-            }) || lane_constant_masks(x.st)
++            }) || *masks
+                 // (a branch the wave takes together asks the wave)
+                 || !x.st.wide.is_empty();
+@@ -5501,5 +5513,5 @@
+                         || n.starts_with("ds_permute")
+                         || reads_mask_as_data(x.st, i)
+-                }) || lane_constant_masks(x.st)
++                }) || *masks
+                     || !x.st.wide.is_empty();
+                 if !crosses && (s.lds_dwords == 0 || group <= 32) {
