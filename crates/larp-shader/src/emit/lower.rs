@@ -4587,7 +4587,7 @@ pub(super) fn lane_uniform(p: &Program, st: &Structured, all: &[bool]) -> HashSe
         }
         for (i, inst) in block.insts.iter().enumerate() {
             let name = inst.name();
-            let ops: Vec<Operand> = match &inst.fields {
+            let mut ops = match &inst.fields {
                 Fields::Valu(v)
                     if v.dpp.is_none()
                         && v.sdwa.is_none()
@@ -4597,42 +4597,42 @@ pub(super) fn lane_uniform(p: &Program, st: &Structured, all: &[bool]) -> HashSe
                         && !name.contains("lane")
                         && !numeric_select(inst, st) =>
                 {
-                    let reads_dst = matches!(
-                        name,
-                        "v_fmac_f32" | "v_mac_f32" | "v_fmac_f16" | "v_mac_f16" | "v_swap_b32" | "v_swap_b16"
-                    ) || name.starts_with("v_dot");
-                    let mut ops = v.src.to_vec();
-                    if reads_dst && let Some(dst) = v.dst {
-                        ops.push(dst);
-                    }
-                    ops
+                    // A swap or dot can also read its destination as a normal operand.
+                    let extra =
+                        matches!(name, "v_swap_b32" | "v_swap_b16") || name.starts_with("v_dot");
+                    v.src.iter().chain(v.dst.as_ref().filter(|_| extra))
                 }
                 _ => continue,
             };
             if st.guards[b][i].is_some() {
                 continue; // lanes outside EXEC keep another value
             }
-            let alike = ops.iter().all(|op| match *op {
-                    Operand::Vector { reg, .. } => {
-                        // every dword of the operand the instruction reads from that register on
-                        let read: Vec<Value> = inst
-                            .reads
-                            .iter()
-                            .filter(|r| matches!(r.0, Reg::V(x) if x >= reg))
-                            .map(|r| r.1)
-                            .collect();
-                        !read.is_empty() && read.iter().all(|x| same.contains(x))
-                    }
-                    // a scalar is one value; a lane mask is not, unless a compare of such values made it
-                    Operand::Scalar { code, dwords } if code != NULL => {
-                        (code..code.saturating_add(dwords)).all(|c| {
-                            inst.read(Reg::S(c)).is_none_or(|x| !is_mask(x) || same.contains(&x))
-                        })
-                    }
-                    // VCCZ/EXECZ/SCC/LDS_DIRECT and interpolation attributes are not lane-uniform.
-                    Operand::Const(251..=254) | Operand::Attr { .. } => false,
-                    _ => true,
-                });
+            // With full EXEC too, preserved bits and accumulators come from the old SSA value.
+            if super::made::old_reads(inst)
+                .any(|reg| !inst.read(reg).is_some_and(|x| same.contains(&x)))
+            {
+                continue;
+            }
+            let alike = ops.all(|op| match *op {
+                Operand::Vector { reg, .. } => {
+                    // every dword of the operand the instruction reads from that register on
+                    let mut read = inst
+                        .reads
+                        .iter()
+                        .filter(|r| matches!(r.0, Reg::V(x) if x >= reg))
+                        .peekable();
+                    read.peek().is_some() && read.all(|r| same.contains(&r.1))
+                }
+                // a scalar is one value; a lane mask is not, unless a compare of such values made it
+                Operand::Scalar { code, dwords } if code != NULL => {
+                    (code..code.saturating_add(dwords)).all(|c| {
+                        inst.read(Reg::S(c)).is_none_or(|x| !is_mask(x) || same.contains(&x))
+                    })
+                }
+                // VCCZ/EXECZ/SCC/LDS_DIRECT and interpolation attributes are not lane-uniform.
+                Operand::Const(251..=254) | Operand::Attr { .. } => false,
+                _ => true,
+            });
             if alike {
                 same.extend(inst.writes.iter().filter(|w| w.0 != Reg::Scc).map(|w| w.1));
             }

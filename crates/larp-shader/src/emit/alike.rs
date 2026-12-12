@@ -499,10 +499,9 @@ fn rule(
         let lo = st.highs.get(&v).copied().unwrap_or(v);
         st.masks.get(&lo).is_some_and(|&m| bool_alike(a, m, b))
     };
-    // every register the instruction reads as an operand (not EXEC, which masks it, nor the
-    // old value of a VGPR it writes, which only lanes outside EXEC keep)
+    // EXEC masks the write. A partial write still reads the old destination in active lanes.
     let operands = || {
-        let regs = crate::ir::operand_reads(p, inst);
+        let regs = super::made::operands(p, inst);
         inst.reads.iter().filter(|r| regs.contains(&r.0) && !exec(r.0)).all(|&(reg, x)| match reg {
             Reg::S(_) if is_mask(x) => mask_alike(x),
             _ => a.holds(x, b),

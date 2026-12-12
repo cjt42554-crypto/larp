@@ -136,15 +136,41 @@ pub(super) fn partial(name: &str) -> bool {
         .is_some_and(|t| t.ends_with("16") || t.ends_with('8'))
 }
 
-/// The registers an instruction reads as operands ([`crate::ir::operand_reads`]) and, for
-/// one that adds into its destination (`v_fmac_f32` and the like), the destination: its old
-/// value is an operand there, which the lowering reads as one.
+/// The VGPRs whose old value `inst` reads in the lanes it writes, as the lowering reads it:
+/// an accumulator (`v_fmac_f32`, `v_mac_*`, `v_dot*c`), `v_writelane_b32` (the other lanes
+/// keep theirs), an M0-relative destination (only one register changes) or a
+/// partial write (a 16-bit result, preserving SDWA or `_d16` load).
+/// [`crate::ir::operand_reads`] leaves them out.
+pub(super) fn old_reads(inst: &Inst) -> impl Iterator<Item = Reg> + '_ {
+    let name = inst.name();
+    let keeps = match &inst.fields {
+        Fields::Valu(v) => {
+            name.contains("mac_")
+                || name.starts_with("v_dot") && name.contains("c_")
+                || matches!(name, "v_writelane_b32" | "v_movreld_b32" | "v_movrelsd_b32")
+                || match v.sdwa {
+                    Some(s) => s.dst_sel < 6 && s.dst_unused == 2,
+                    None => partial(name),
+                }
+        }
+        _ => {
+            (name.contains("load") || name.contains("read"))
+                && (name.ends_with("_d16") || name.ends_with("_d16_hi"))
+        }
+    };
+    inst.writes
+        .iter()
+        .map(|w| w.0)
+        .filter(move |r| keeps && matches!(r, Reg::V(_)))
+}
+
+/// The registers `inst` reads as operands, with the old values of [`old_reads`].
 pub(super) fn operands(p: &Program, inst: &Inst) -> Vec<Reg> {
     let mut regs = crate::ir::operand_reads(p, inst);
-    let name = inst.name();
-    let accumulates = name.contains("mac_") || name.starts_with("v_dot") && name.contains("c_");
-    if accumulates && let Fields::Valu(v) = &inst.fields && let Some(Operand::Vector { reg, .. }) = v.dst {
-        regs.push(Reg::V(reg));
+    for r in old_reads(inst) {
+        if !regs.contains(&r) {
+            regs.push(r);
+        }
     }
     regs
 }
