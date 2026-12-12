@@ -76,6 +76,8 @@ fn build() -> &'static [u8; 32] {
         // (Lane pairing has waves of 64 made on waves of 32: the host's own
         // width decides more, `host_waves_of_64`.)
         hash.update(&[u8::from(larp_shader::emit::host_waves_of_64())]);
+        // The same wave width can use different legacy multiply forms.
+        hash.update(&[u8::from(larp_shader::emit::legacy_mul_selects_operands())]);
         hash.update(&larp_shader::emit::host_float_bits().to_le_bytes());
         // And whether the host is NVIDIA's, whose graphics stages read user
         // data at rows the driver cannot know (`larp_shader::emit::USER_ZERO`).

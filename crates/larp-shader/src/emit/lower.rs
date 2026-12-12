@@ -2379,6 +2379,11 @@ pub fn host_amd_on_wine() -> bool {
     HOST_AMD_ON_WINE.load(std::sync::atomic::Ordering::Relaxed)
 }
 
+/// The legacy multiply form used by both the translator and its cache keys.
+pub fn legacy_mul_selects_operands() -> bool {
+    host_waves_of_64() && host_amd_on_wine()
+}
+
 /// Whether a program of `stage` adds the host's zero to its user-data rows: on NVIDIA, in the
 /// stages of a graphics pipeline (`super::shader::USER_ZERO`); compute programs and other
 /// GPUs read their rows as before.
@@ -5562,7 +5567,7 @@ impl<'a> Lower<'a> {
         // non-zero constant a plain product, and a driver that does not fold
         // the form multiplies the zero as it is. AMD's Windows compiler does not fold it
         // and gives more selects than the form below (RGA, gfx1030; #5294).
-        if host_waves_of_64() && host_amd_on_wine() {
+        if legacy_mul_selects_operands() {
             let az = self.s.m.cmp(c, pred::OEQ, a, zero);
             let a2 = if self.s.m.float_k(b).is_some() {
                 a
