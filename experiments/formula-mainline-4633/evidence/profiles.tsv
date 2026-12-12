@@ -1,0 +1,5 @@
+adapter	heap_size	pci_id	device	driver	vkd3d_build	reported_descriptor_sizes	conversion_mode	status	hresult
+nvidia	1000000	10de:2d59	NVIDIA GeForce RTX 5060 Laptop GPU	NVIDIA 620.73.4	020fc9441762f67+ (v3.1-102-g020fc9441-GE-Proton(dirty)+).	32 / 32	nearest	tested	-
+nvidia	2097152	10de:2d59	NVIDIA GeForce RTX 5060 Laptop GPU	NVIDIA 620.73.4	020fc9441762f67+ (v3.1-102-g020fc9441-GE-Proton(dirty)+).	32 / 32	-	heap_creation_rejected	0x80070057
+radeon	1000000	1002:13c0	AMD Ryzen 9 9955HX 16-Core Processor (RADV RAPHAEL_MENDOCINO)	radv 26.2.4	020fc9441762f67+ (v3.1-102-g020fc9441-GE-Proton(dirty)+).	64 / 16	toward-zero	tested	-
+radeon	2097152	1002:13c0	AMD Ryzen 9 9955HX 16-Core Processor (RADV RAPHAEL_MENDOCINO)	radv 26.2.4	020fc9441762f67+ (v3.1-102-g020fc9441-GE-Proton(dirty)+).	64 / 16	toward-zero	tested	-

@@ -1,0 +1,7 @@
+fixture	same_slot	earlier_slot	later_slot	cross_lane_writes	cross_round
+short-g1	0	2816	704	0	0
+short-g8	0	22528	5632	0	0
+long-g1	0	13193	8969	0	4973
+long-g8	0	105544	71752	0	39784
+snapshot-g1	5396	10651	6115	0	4973
+snapshot-g4	21584	42604	24460	0	19892

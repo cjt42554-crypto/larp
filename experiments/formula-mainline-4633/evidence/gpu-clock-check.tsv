@@ -1,0 +1,4 @@
+adapter	heap_size	frequency_hz	clock_tick_above_u32	recorded_pairs	valid_pairs
+nvidia	1000000	1000000000	True	1024	1024
+radeon	1000000	100000000	True	1024	1024
+radeon	2097152	100000000	True	1024	1024

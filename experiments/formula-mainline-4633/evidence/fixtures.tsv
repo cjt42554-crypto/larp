@@ -1,0 +1,13 @@
+fixture	kind	groups	group_offset	width	rounds	operation_slots	same_slot	earlier_slot	later_slot	cross_lane_writes	cross_round	cached_seed_words	packed_seed_words	cache_reads	backing_reads	output_writes
+rounding-g1	calibration	1	0	64	2	2	0	0	0	0	0	4096	4096	3072	0	1024
+short-g1	timed	1	0	64	3	3	0	0	0	0	1024	4096	4096	5120	0	1024
+short-g8	timed	8	0	64	3	24	0	0	0	0	8192	4096	4096	26624	14336	8192
+long-g1	timed	1	0	64	4	26	0	0	0	0	1728	4096	4096	20818	0	1024
+long-g8	timed	8	0	64	4	208	0	0	0	0	13824	4096	4096	91483	75061	8192
+partial-g1	values	1	0	64	2	2	0	0	0	0	8	16	16	7	9	8
+edge-g1	values	1	0	64	2	2	0	0	0	0	8	4096	4116	4	12	8
+split-g1	values	1	1	64	2	2	0	0	0	0	8	4096	20	4	12	8
+zero-width-g1	values	1	0	0	1	0	0	0	0	0	0	12	12	0	0	0
+zero-round-g1	values	1	0	64	0	0	0	0	0	0	0	12	12	0	0	0
+slot-snapshot-g1	diagnostic	1	0	64	2	2	128	0	0	0	0	4096	4096	256	0	128
+slot-chain-g1	diagnostic	1	0	64	1	2	0	64	0	0	0	4096	4096	256	0	64

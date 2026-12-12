@@ -1,0 +1,5 @@
+arm	heap_size	static_barrier_calls	barrier_mode	groupshared_atomic_umax_seq_cst_sites
+mainline	1000000	1	11	0
+mainline	2097152	1	11	0
+pr	1000000	5	11	1
+pr	2097152	5	11	1

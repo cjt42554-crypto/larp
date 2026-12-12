@@ -1,0 +1,6 @@
+scope	dispatches	readback_words	failing_dispatches	wrong_words
+round_safe	210	3348360	0	0
+initial_all	354	4106376	2	256
+diagnostic_combined	1296	6822144	3	384
+additional_diagnostic	1152	6064128	1	128
+all_combined	1506	10170504	3	384
