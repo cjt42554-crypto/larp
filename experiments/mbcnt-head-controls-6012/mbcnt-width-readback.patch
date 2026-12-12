@@ -1,0 +1,177 @@
+--- a/crates/larp-shader/src/emit/buffer_tests.rs
++++ b/crates/larp-shader/src/emit/buffer_tests.rs
+@@ -2046,4 +2046,8 @@
+     /// validated where `dxil.dll` is.
+     fn build_two_view_cs(body: &[u32]) -> HostShader {
++        build_two_view_cs_with(body, 32, false)
++    }
++
++    fn build_two_view_cs_with(body: &[u32], threads: u32, wave64: bool) -> HostShader {
+         let mut words = vec![s_mov_b32(5, 0x80)];
+         words.extend_from_slice(&s_load_dwordx4(8, 4));
+@@ -2062,5 +2066,5 @@
+         let native = NativeProgram {
+             stage: HwStage::Cs,
+-            wave64: false,
++            wave64,
+             vgprs: 8,
+             layout: vec![
+@@ -2069,5 +2073,5 @@
+             ],
+             used: vec![used(0), used(8)],
+-            io: StageIo::Cs(ComputeIo { rsrc2: 5 << 1, threads: [32, 1, 1] }),
++            io: StageIo::Cs(ComputeIo { rsrc2: 5 << 1, threads: [threads, 1, 1] }),
+             code: words.iter().flat_map(|w| w.to_le_bytes()).collect(),
+         };
+@@ -2896,4 +2900,151 @@
+             let got = run(&host, &hi_shader, &[[0, 0, 0, 0]], None).expect("hardware mbcnt_hi");
+             assert_eq!(got[0], 7, "hardware v_mbcnt_hi(-1, 7) on lane 0 must be 7");
++        }
++    }
++
++    /// Independent DXIL control. It records the host's wave intrinsics at
++    /// raw group-thread addresses and never enters the guest lowering.
++    fn host_wave_readback_shader(width: u32) -> HostShader {
++        use super::super::bitcode::{Attr, Bin, Term};
++        use super::super::shader::{Shader, flags};
++
++        let mut s = Shader::new(false);
++        s.threads = Some([64, 1, 1]);
++        s.wave_size = Some(width);
++        s.flags |= flags::WAVE_OPS;
++        let b = s.entry;
++        let i32t = s.t.i32;
++        let slot = s.m.i32(0);
++        let view = s.heap_handle(b, slot, false, false, (11 | 0x1000, 0));
++        let thread = s.op(b, "flattenedThreadIdInGroup.i32", Attr::ReadNone, i32t, 96, &[]);
++        let lane = s.op(b, "waveGetLaneIndex", Attr::ReadOnly, i32t, 111, &[]);
++        let count = s.op(b, "waveGetLaneCount", Attr::ReadOnly, i32t, 112, &[]);
++        let byte_shift = s.m.i32(2);
++        let at = s.m.bin(b, Bin::Shl, thread, byte_shift);
++        let tag_shift = s.m.i32(16);
++        let tag = s.m.bin(b, Bin::Shl, count, tag_shift);
++        let value = s.m.bin(b, Bin::Or, tag, lane);
++        let undef = s.m.undef(i32t);
++        let mask = s.m.i8(1);
++        let align = s.m.i32(4);
++        s.op(b, "rawBufferStore.i32", Attr::NoUnwind, s.t.void, 140,
++            &[view, at, undef, value, undef, undef, undef, mask, align]);
++        s.m.terminate(b, Term::Ret);
++        HostShader {
++            stage: HwStage::Cs,
++            dxil: s.finish(),
++            user_data: Vec::new(),
++            samplers: Vec::new(),
++            static_samplers: Vec::new(),
++            root_cbvs: Vec::new(),
++            root_srvs: Vec::new(),
++            root_uavs: Vec::new(),
++            root_indexed_views: Vec::new(),
++            half_views: Vec::new(),
++            half_accesses: 0,
++            lds_meetings: [0; 2],
++            constant_reads: Vec::new(),
++            slot_views: Vec::new(),
++        }
++    }
++
++    #[test]
++    #[ignore = "requires a hardware D3D12 device with wave32 or wave64"]
++    fn mbcnt_readback_distinguishes_host_and_guest_wave_widths() {
++        let _one = super::super::host::GPU_TEST_LOCK
++            .lock()
++            .unwrap_or_else(|e| e.into_inner());
++        let host = match device(false) {
++            Ok(host) => host,
++            Err(e) => {
++                eprintln!("skipping mbcnt wave-width readback: {e}");
++                return;
++            }
++        };
++        let mut caps = D3D12_FEATURE_DATA_D3D12_OPTIONS1::default();
++        // SAFETY: caps is the correct writable structure and lives through the call.
++        let support = unsafe {
++            host.device.CheckFeatureSupport(
++                D3D12_FEATURE_D3D12_OPTIONS1,
++                (&raw mut caps).cast(),
++                size_of_val(&caps) as u32,
++            )
++        };
++        if let Err(e) = support {
++            eprintln!("skipping mbcnt wave-width readback: {e}");
++            return;
++        }
++
++        let [store, fields] = mubuf(0x1E, 1, 5, 8, false, 0);
++        let body = [
++            host_float_tests::vop2(0x1A, 5, 0, 128 + 4), // v_lshlrev_b32 v5, 4, v0
++            0xD765_0001, 193 | ((128 + 5) << 9), // v_mbcnt_lo v1, -1, 5
++            0xD766_0002, 193 | ((128 + 7) << 9), // v_mbcnt_hi v2, -1, 7
++            0xD765_0003, 193 | (128 << 9), // v_mbcnt_lo v3, -1, 0
++            0xD766_0003, 193 | (259 << 9), // v_mbcnt_hi v3, -1, v3
++            0x7C00_0000 | (0xC2 << 17), // v_cmp_eq_u32 vcc, s0, v0
++            // The upper guest half counts a bit produced in the lower half.
++            0xD766_0004, VCC_LO | ((128 + 11) << 9), // v_mbcnt_hi v4, vcc_lo, 11
++            store | (1 << 12), fields, // buffer_store_dwordx4 v[1:4], v5, offen
++        ];
++        for host_width in [32u32, 64] {
++            if !caps.WaveOps.as_bool()
++                || !(caps.WaveLaneCountMin..=caps.WaveLaneCountMax).contains(&host_width)
++            {
++                eprintln!("host WaveSize({host_width}) unavailable; skipped");
++                continue;
++            }
++            let probe = host_wave_readback_shader(host_width);
++            validate_dxil(&probe.dxil, "host-only wave-width probe");
++            let mut physical = run_words(&host, &probe, [0; 4], 64)
++                .expect("host wave count and lane index readback");
++            assert_eq!(physical.len(), 64);
++            // No assumption about how the driver maps group IDs to host lanes.
++            physical.sort_unstable();
++            for (i, word) in physical.into_iter().enumerate() {
++                assert_eq!(
++                    word, (host_width << 16) | (i as u32 * host_width / 64),
++                    "host WaveSize({host_width}) raw wave intrinsic sample {i}"
++                );
++            }
++
++            let guests: &[u32] = if host_width == 32 { &[32, 64] } else { &[64] };
++            for &guest_width in guests {
++                let shader = {
++                    struct Reset(Option<bool>);
++                    impl Drop for Reset {
++                        fn drop(&mut self) {
++                            lower::TEST_HOST_WAVE32.set(self.0);
++                        }
++                    }
++                    let _guard = Reset(lower::TEST_HOST_WAVE32.replace(Some(host_width == 32)));
++                    build_two_view_cs_with(&body, 64, guest_width == 64)
++                };
++                validate_dxil(&shader.dxil, "translated guest mbcnt width probe");
++                let c = crate::dxbc::Container::parse(&shader.dxil).expect("test DXIL container");
++                let psv = c.part(crate::dxbc::FourCC::PSV0).expect("test pipeline validation data");
++                // PSVRuntimeInfo0 follows the size dword, with the wave range at +16/+20.
++                for offset in [20, 24] {
++                    assert_eq!(
++                        crate::dxbc::u32_at(psv.data, offset).expect("PSV0 wave bounds"),
++                        host_width
++                    );
++                }
++                for selected in [3u32, 19] {
++                    let got = run_words(&host, &shader, [selected, 0, 0, 0], 64 * 4)
++                        .expect("guest mbcnt lane readback");
++                    assert_eq!(got.len(), 64 * 4);
++                    for (i, values) in got.chunks_exact(4).enumerate() {
++                        let lane = i as u32 % guest_width;
++                        let high = lane.saturating_sub(32);
++                        let sparse = u32::from(high > selected);
++                        assert_eq!(
++                            values, &[5 + lane.min(32), 7 + high, lane, 11 + sparse],
++                            "host wave{host_width}, guest wave{guest_width}, guest thread {i}, selected {selected}"
++                        );
++                    }
++                }
++                eprintln!("host wave{host_width}, guest wave{guest_width}: 64 lanes matched in both dispatches");
++            }
+         }
+     }
