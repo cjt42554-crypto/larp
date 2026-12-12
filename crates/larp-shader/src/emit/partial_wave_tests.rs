@@ -481,3 +481,89 @@ fn a_16_bit_wave_sum_where_not_every_lane_runs_is_the_console_tree_on_a_64_lane_
         eprintln!("no SM 6.6 device with 64-lane waves; not run");
     }
 }
+
+/// Each half write keeps the other half of the old value, even with all lanes enabled.
+#[test]
+fn a_partial_write_can_retain_a_lane_dependent_half() {
+    use crate::ir::Reg;
+
+    // Two equal inline sources. OP_SEL bit 3 selects the high destination half.
+    let mut high = vop3(0x303, 3, 129, 129, 0); // v_add_nc_u16 v3, 1, 1
+    high[0] |= 1 << 14;
+    let low = vop3(0x303, 3, 129, 129, 0);
+    for (input, half, equal) in [
+        (vop1(1, 3, 128), low, true), // v_mov_b32 v3, 0
+        (vop1(1, 3, 128), high, true),
+        (vop1(1, 3, 256), high, false), // v_mov_b32 v3, v0
+        (0x3406_0090, low, false),      // v_lshlrev_b32 v3, 16, v0
+    ] {
+        let words = [input, half[0], half[1], S_ENDPGM];
+        let code: Vec<_> = words.into_iter().flat_map(u32::to_le_bytes).collect();
+        let p = ir::build(&code, true, 8).unwrap();
+        let st = structure::structure(&p).unwrap();
+        let inst = &p.blocks[0].insts[1];
+        assert_eq!(inst.name(), "v_add_nc_u16");
+        let out = inst.write(Reg::V(3)).unwrap();
+        let direct = lower::lane_uniform(&p, &st, &[true]).contains(&out);
+        let tracked = super::alike::find(&p, &st, &[]).unwrap().holds(out, 0);
+        assert_eq!((direct, tracked), (equal, equal), "{words:08x?}");
+    }
+}
+
+/// The register actually written is indexed by M0. The other registers keep their values.
+#[test]
+fn an_indexed_write_can_leave_the_lane_number_in_place() {
+    use crate::ir::{M0, Reg};
+
+    let inputs = [
+        s_mov_b32(u32::from(M0), 129), // s_mov_b32 m0, 1
+        vop1(1, 6, 141),               // v_mov_b32 v6, 13
+        vop1(1, 7, 141),               // v_mov_b32 v7, 13
+    ];
+    for op in [
+        vop1(0x42, 0, 256 + 7), // v_movreld_b32 v0, v7
+        vop1(0x44, 0, 256 + 6), // v_movrelsd_b32 v0, v6
+    ] {
+        let code: Vec<_> = inputs
+            .into_iter()
+            .chain([op, S_ENDPGM])
+            .flat_map(u32::to_le_bytes)
+            .collect();
+        let p = ir::build(&code, true, 8).unwrap();
+        let st = structure::structure(&p).unwrap();
+        let inst = &p.blocks[0].insts[inputs.len()];
+        let preserved = inst.write(Reg::V(0)).unwrap();
+        assert!(!lower::lane_uniform(&p, &st, &[true]).contains(&preserved));
+        assert!(
+            !super::alike::find(&p, &st, &[])
+                .unwrap()
+                .holds(preserved, 0)
+        );
+    }
+}
+
+/// A destination may also be an explicit operand. Count that dependency only once.
+#[test]
+fn old_values_obey_the_write_mask_and_accumulator_semantics() {
+    use crate::ir::Reg;
+
+    for (code, kept) in [
+        (vec![0x5606_0af2], true),               // v_fmac_f32 v3, 1.0, v5
+        (vec![0x5606_06f2], true),               // v_fmac_f32 v3, 1.0, v3
+        (vec![0x4a06_0af9, 0x0606_1404], true),  // SDWA add into word 0, preserve word 1
+        (vec![0x4a06_0af9, 0x0606_0404], false), // SDWA add into word 0, pad word 1
+        (vec![vop1(1, 3, 141)], false),          // v_mov_b32 v3, 13
+    ] {
+        let bytes: Vec<_> = code
+            .iter()
+            .copied()
+            .chain([S_ENDPGM])
+            .flat_map(u32::to_le_bytes)
+            .collect();
+        let p = ir::build(&bytes, true, 8).unwrap();
+        let inst = &p.blocks[0].insts[0];
+        let operands = super::made::operands(&p, inst);
+        let count = operands.iter().filter(|&&r| r == Reg::V(3)).count();
+        assert_eq!(count, usize::from(kept), "{code:08x?}");
+    }
+}
